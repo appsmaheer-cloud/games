@@ -70,7 +70,7 @@ const httpServer = http.createServer((req, res) => {
 
   if (pathname === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, game: "Adventure Ayah & Anak", stage: 2 }));
+    res.end(JSON.stringify({ ok: true, game: "Adventure Ayah & Anak", stage: 3 }));
     return;
   }
 

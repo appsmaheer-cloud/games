@@ -104,7 +104,6 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--gold-soft);
-  letter-spacing: 0.03em;
 }
 
 .text-input {
@@ -116,12 +115,6 @@ body {
   color: var(--text-main);
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.text-input:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(240, 190, 103, 0.18);
 }
 
 .role-grid {
@@ -142,18 +135,11 @@ body {
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s, border-color 0.18s, background 0.18s;
-}
-
-.role-card:hover {
-  background: rgba(255, 255, 255, 0.08);
-  transform: translateY(-1px);
 }
 
 .role-card.selected {
   border-color: var(--gold);
   background: rgba(240, 190, 103, 0.14);
-  box-shadow: 0 0 18px rgba(240, 190, 103, 0.18);
 }
 
 .role-card strong {
@@ -172,19 +158,16 @@ body {
   padding: 2px 7px;
   border-radius: 999px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .role-ayah {
   background: rgba(226, 139, 59, 0.25);
   color: #ffc585;
 }
-
 .role-anak {
   background: rgba(107, 213, 225, 0.22);
   color: #9bf0fb;
 }
-
 .role-pemanah {
   background: rgba(107, 211, 156, 0.22);
   color: #9df2c4;
@@ -208,22 +191,9 @@ body {
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  letter-spacing: 0.02em;
-  box-shadow: 0 8px 24px rgba(229, 154, 60, 0.32);
-  transition: transform 0.15s, filter 0.15s;
 }
 
-.btn-primary:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.btn-primary:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-/* In-Game HUD */
+/* HUD */
 .hud {
   position: fixed;
   inset: 0;
@@ -233,23 +203,22 @@ body {
 
 .hud-top-left {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  top: 12px;
+  left: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .hall-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(18, 15, 26, 0.78);
+  background: rgba(18, 15, 26, 0.8);
   border: 1px solid rgba(240, 190, 103, 0.34);
-  backdrop-filter: blur(6px);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--gold-soft);
 }
@@ -262,72 +231,90 @@ body {
   box-shadow: 0 0 8px var(--gold);
 }
 
+.hall-dot.shadow {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
 .room-tag {
   padding: 2px 7px;
   border-radius: 6px;
   background: rgba(240, 190, 103, 0.18);
   color: var(--gold);
   font-size: 11px;
-  letter-spacing: 0.06em;
 }
 
 .wave-tag {
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(107, 213, 225, 0.18);
-  color: #9bf0fb;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
   font-size: 11px;
   font-weight: 700;
 }
 
-.party-list {
+.wave-tag.shadow {
+  background: rgba(56, 189, 248, 0.24);
+  color: #7dd3fc;
+}
+
+.party-list,
+.puzzle-tracker {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .party-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(18, 15, 26, 0.76);
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(18, 15, 26, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 12px;
-  color: var(--text-main);
+  font-size: 11px;
 }
 
 .party-chip.me {
   border-color: rgba(240, 190, 103, 0.55);
 }
-
 .party-chip.downed {
   border-color: #facc15;
-  background: rgba(92, 68, 12, 0.8);
+  background: rgba(92, 68, 12, 0.82);
 }
 
 .party-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .party-hp {
-  font-size: 11px;
   color: #86efac;
   font-variant-numeric: tabular-nums;
 }
 
-.party-chip.downed .party-hp {
-  color: #fde047;
-  font-weight: 700;
+.pz-chip {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(18, 15, 26, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pz-chip.done {
+  border-color: #4ade80;
+  background: rgba(22, 101, 52, 0.55);
+  color: #bbf7d0;
+  font-weight: 600;
 }
 
 .synergy-bar-wrap {
-  width: 245px;
-  padding: 7px 11px;
-  border-radius: 11px;
+  width: 235px;
+  padding: 6px 10px;
+  border-radius: 10px;
   background: rgba(18, 15, 26, 0.76);
   border: 1px solid rgba(240, 190, 103, 0.28);
 }
@@ -335,27 +322,18 @@ body {
 .synergy-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   font-size: 11px;
   color: var(--text-muted);
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .synergy-header strong {
   color: var(--gold-soft);
 }
 
-.synergy-header kbd {
-  padding: 0 5px;
-  border-radius: 4px;
-  background: rgba(240, 190, 103, 0.22);
-  color: var(--gold-soft);
-  font-family: inherit;
-}
-
 .synergy-track {
   width: 100%;
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
@@ -363,87 +341,250 @@ body {
 
 .synergy-fill {
   height: 100%;
-  border-radius: 999px;
   background: linear-gradient(90deg, #38bdf8, #facc15);
-  transition: width 0.2s ease;
 }
 
 .hud-top-right {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 12px;
+  right: 14px;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 520px;
   pointer-events: auto;
 }
 
 .fps-pill {
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: 999px;
-  background: rgba(18, 15, 26, 0.72);
+  background: rgba(18, 15, 26, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
 .hud-btn {
-  padding: 6px 12px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid rgba(240, 190, 103, 0.4);
-  background: rgba(18, 15, 26, 0.78);
+  background: rgba(18, 15, 26, 0.8);
   color: var(--gold-soft);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .hud-btn:hover {
-  background: rgba(240, 190, 103, 0.18);
+  background: rgba(240, 190, 103, 0.2);
+}
+
+.btn-shadow {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+.btn-shadow.active {
+  background: rgba(14, 165, 233, 0.32);
+  color: #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+}
+
+/* Family Co-op Chat */
+.chat-box {
+  position: absolute;
+  left: 14px;
+  bottom: 48px;
+  width: 268px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(16, 14, 24, 0.78);
+  border: 1px solid rgba(240, 190, 103, 0.24);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-log {
+  max-height: 78px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chat-line strong {
+  color: var(--gold-soft);
+}
+
+.chat-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.qchat-btn {
+  padding: 3px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(107, 213, 225, 0.35);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-form {
+  display: flex;
+  gap: 5px;
+}
+
+.chat-form input {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 7, 14, 0.8);
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+}
+
+.chat-form button {
+  padding: 5px 9px;
+  border: none;
+  border-radius: 7px;
+  background: var(--gold);
+  color: #1c1409;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .hud-banner {
   position: absolute;
-  top: 72px;
+  top: 76px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: 640px;
+  text-align: center;
   padding: 8px 18px;
-  border-radius: 999px;
-  background: rgba(20, 17, 29, 0.88);
+  border-radius: 14px;
+  background: rgba(18, 15, 28, 0.92);
   border: 1px solid var(--gold);
   color: var(--gold-soft);
   font-size: 13px;
-  font-weight: 700;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
 
 .hud-bottom-hint {
   position: absolute;
-  bottom: 14px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  padding: 7px 16px;
+  gap: 10px;
+  padding: 5px 14px;
   border-radius: 999px;
   background: rgba(18, 15, 26, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
 .hud-bottom-hint kbd {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
   background: rgba(240, 190, 103, 0.2);
   color: var(--gold-soft);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
+}
+
+/* Keypad Modal */
+.keypad-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 6, 14, 0.68);
+  z-index: 40;
+}
+
+.keypad-panel {
+  width: 310px;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(20, 17, 29, 0.95);
+  border: 1px solid var(--gold);
+  text-align: center;
+}
+
+.keypad-panel h3 {
+  color: var(--gold-soft);
+  font-size: 17px;
+  margin-bottom: 6px;
+}
+
+.keypad-panel p {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.keypad-display {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(8, 7, 14, 0.9);
+  border: 1px solid rgba(240, 190, 103, 0.35);
+  color: #fde047;
+  margin-bottom: 12px;
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.keypad-grid button {
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keypad-grid button.kp-ok {
+  background: rgba(34, 197, 94, 0.32);
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.kp-close {
+  width: 100%;
+  padding: 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
 /* Touch Controls */
@@ -456,10 +597,10 @@ body {
 
 .joy-zone {
   position: absolute;
-  left: 22px;
-  bottom: 24px;
-  width: 132px;
-  height: 132px;
+  left: 20px;
+  bottom: 20px;
+  width: 124px;
+  height: 124px;
   pointer-events: auto;
   touch-action: none;
 }
@@ -476,67 +617,54 @@ body {
 }
 
 .joy-knob {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #f8dda4, #d48932);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  transform: translate(0, 0);
 }
 
 .touch-actions {
   position: absolute;
-  right: 18px;
-  bottom: 22px;
+  right: 16px;
+  bottom: 18px;
   display: grid;
-  grid-template-columns: repeat(3, 62px);
-  gap: 10px;
-  align-items: end;
+  grid-template-columns: repeat(3, 58px);
+  gap: 8px;
   pointer-events: auto;
 }
 
 .touch-btn {
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   border: 2px solid rgba(240, 190, 103, 0.55);
-  background: rgba(20, 17, 29, 0.72);
+  background: rgba(20, 17, 29, 0.75);
   color: var(--gold-soft);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   touch-action: none;
 }
 
 .touch-attack {
-  width: 72px;
-  height: 72px;
   border-color: #fbbf24;
   background: rgba(217, 119, 6, 0.45);
-  font-size: 12px;
 }
 
-.touch-coop {
-  border-color: #38bdf8;
-  color: #bae6fd;
+.touch-interact {
+  border-color: #fde047;
+  color: #fef08a;
 }
 
-.touch-revive {
-  border-color: #34d399;
-  color: #a7f3d0;
-}
-
-.touch-btn.active {
-  background: rgba(240, 190, 103, 0.42);
-}
-
-@media (max-width: 760px) {
-  .role-grid {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 780px) {
+  .role-grid,
   .field-split {
     grid-template-columns: 1fr;
   }
   .hud-bottom-hint {
     display: none;
+  }
+  .chat-box {
+    bottom: 156px;
+    width: 220px;
   }
 }

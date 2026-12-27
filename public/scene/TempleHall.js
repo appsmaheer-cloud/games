@@ -169,8 +169,14 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   place("pillar_decorated.gltf.glb", 8, 4, -10, 0, 1, true, true);
 
   // --- NORTH BALCONY BACK WALL (z = -14, y = 4..8) ---
-  // Grand central doorway (Gate of the Light Crystal)
-  place("wall_doorway.glb", 0, 4, -14, 0, 1.15, true, true);
+  // Grand central doorway (Gate of the Light Crystal — door swings open in Tahap 3!)
+  const northDoorway = place("wall_doorway.glb", 0, 4, -14, 0, 1.15, true, true);
+  let northDoorLeaf = null;
+  if (northDoorway) {
+    northDoorway.traverse((c) => {
+      if (c.name === "wall_doorway_door") northDoorLeaf = c;
+    });
+  }
   place("wall_archedwindow_open.gltf.glb", -4.3, 4, -14, 0, 1, true, true);
   place("wall_archedwindow_open.gltf.glb", 4.3, 4, -14, 0, 1, true, true);
   place("wall_arched.gltf.glb", -8.3, 4, -14, 0, 1, true, true);
@@ -235,8 +241,8 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
 
   // --- DECORATIVE PROPS ---
   place("chest_gold.glb", -9.5, 4.0, -9.2, Math.PI * 0.22, 1.0, true, true);
-  place("crates_stacked.gltf.glb", -9.8, 0, 5.5, 0.3, 1.0, true, true);
-  place("barrel_large.gltf.glb", 9.8, 0, 5.2, -0.4, 1.05, true, true);
+  place("crates_stacked.gltf.glb", -10.4, 0, 7.2, 0.3, 1.0, true, true);
+  place("barrel_large.gltf.glb", 9.8, 0, 5.8, -0.4, 1.05, true, true);
   place("rubble_half.gltf.glb", 9.6, 0, -4.4, 1.1, 1.0, true, true);
   place("rubble_half.gltf.glb", -9.8, 0, -4.6, -0.7, 0.95, true, true);
   place("candle_triple.gltf.glb", -3.8, 4.0, -6.2, 0, 1.1, true, true);
@@ -325,7 +331,40 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     });
   }
 
+  let shadowMode = false;
+  let doorOpenTarget = 0;
+
+  function setShadowMode(active) {
+    shadowMode = Boolean(active);
+    if (shadowMode) {
+      scene.fog.color.setHex(0x0b162c);
+      scene.fog.density = 0.019;
+      sun.color.setHex(0x60a5fa);
+      sun.intensity = 1.35;
+      hemi.color.setHex(0x7dd3fc);
+      hemi.groundColor.setHex(0x1e1b4b);
+      pMat.color.setHex(0x67e8f9);
+      scene.backgroundIntensity = 0.28;
+    } else {
+      scene.fog.color.setHex(0x211d2e);
+      scene.fog.density = 0.0155;
+      sun.color.setHex(0xffcf8b);
+      sun.intensity = 2.35;
+      hemi.color.setHex(0xffdfb0);
+      hemi.groundColor.setHex(0x2d2a42);
+      pMat.color.setHex(0xffd27d);
+      scene.backgroundIntensity = 0.62;
+    }
+  }
+
+  function setNorthGateOpen(isOpen) {
+    doorOpenTarget = isOpen ? -Math.PI * 0.62 : 0;
+  }
+
   function update(dt, elapsed) {
+    if (northDoorLeaf) {
+      northDoorLeaf.rotation.y += (doorOpenTarget - northDoorLeaf.rotation.y) * Math.min(1, dt * 4.5);
+    }
     // Flicker torches gently
     for (const tl of torchLights) {
       if (!tl.light.visible) continue;
@@ -359,5 +398,5 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
 
   setQuality(quality);
 
-  return { hallGroup, update, setQuality };
+  return { hallGroup, update, setQuality, setShadowMode, setNorthGateOpen, lib };
 }

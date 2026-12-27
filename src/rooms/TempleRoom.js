@@ -9,6 +9,7 @@ import {
 import {
   HALL_BOUNDS,
   SPAWN_POINTS,
+  PUZZLE_POS,
   STATIC_COLLIDERS,
   STAIR_RAMP,
   STAIR_WALLS,
@@ -35,7 +36,7 @@ const ROLE_STATS = {
   ayah: {
     maxHp: 135,
     range: 2.55,
-    arcCos: 0.15, // wide sword arc
+    arcCos: 0.15,
     damage: [24, 28, 42],
     knockback: [2.4, 2.8, 5.2],
     projectileOn3: null,
@@ -97,6 +98,7 @@ const ENEMY_TYPES = {
 const MOVE_CONFIG = {
   walkSpeed: 4.3,
   runSpeed: 7.4,
+  pushSpeed: 3.1,
   accel: 26.0,
   decel: 22.0,
   airAccel: 11.0,
@@ -119,6 +121,12 @@ function approach(current, target, maxDelta) {
   return current + Math.sign(diff) * maxDelta;
 }
 
+function setKinematicPos(body, x, y, z) {
+  const pos = { x, y, z };
+  body.setTranslation(pos, true);
+  body.setNextKinematicTranslation(pos);
+}
+
 export class TempleRoom extends Room {
   async onCreate(options) {
     this.maxClients = 3;
@@ -132,6 +140,12 @@ export class TempleRoom extends Room {
     this.setState(new TempleState());
     this.state.roomCode = roomCode;
 
+    // Generate deterministic or random 3-digit Dual-World Seal Code (digits 1..9)
+    // Secret Shadow Digit is ONLY sent privately to Anak when inShadow === true!
+    this.state.puzzle.lightDigit = 4;
+    this.shadowDigitSecret = 7;
+    this.state.puzzle.crystalDigit = 2;
+
     await ensureRapier();
     this.world = new RAPIER.World({ x: 0.0, y: MOVE_CONFIG.gravity, z: 0.0 });
     this.bodies = new Map();
@@ -140,12 +154,13 @@ export class TempleRoom extends Room {
     this.projActors = new Map();
     this.enemySeq = 0;
     this.projSeq = 0;
-    this.waveRespawnTimer = 0;
     this.allDownTimer = 0;
 
     this.buildStaticWorld();
+    this.buildDynamicPuzzleBodies();
     this.spawnWave(1);
 
+    // Player movement & combat inputs
     this.onMessage("input", (client, data) => {
       const inp = this.inputs.get(client.sessionId);
       if (!inp || !data || typeof data !== "object") return;
@@ -156,16 +171,112 @@ export class TempleRoom extends Room {
       inp.mz = len > 1 ? mz / len : mz;
       inp.run = Boolean(data.run);
       inp.revive = Boolean(data.revive);
+      inp.holdInteract = Boolean(data.holdInteract);
       if (data.jump) inp.jumpQueued = true;
       if (data.attack) inp.attackQueued = true;
       if (data.coop) inp.coopQueued = true;
+      if (data.interact) inp.interactQueued = true;
+    });
+
+    // Toggle Shadow World (exclusively for Anak / Penyihir Cilik!)
+    this.onMessage("toggle_shadow", (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.downed) return;
+      if (player.role !== "anak") {
+        client.send("puzzle_notice", {
+          text: "Hanya Anak (Penyihir Cilik) yang dapat melihat & masuk Dunia Bayang!",
+        });
+        return;
+      }
+      player.inShadow = !player.inShadow;
+      client.send("shadow_secret", {
+        inShadow: player.inShadow,
+        shadowDigit: player.inShadow ? this.shadowDigitSecret : null,
+        mirror2TargetStep: player.inShadow ? PUZZLE_POS.mirror2.targetStep : null,
+      });
+      this.broadcast("combat_event", {
+        type: "shadow_shift",
+        playerId: client.sessionId,
+        name: player.name,
+        inShadow: player.inShadow,
+        x: player.x,
+        y: player.y,
+        z: player.z,
+      });
+    });
+
+    // Family Co-op Chat (for guiding Ayah across the Shadow Bridge & sharing digits)
+    this.onMessage("chat", (client, data) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      const text = String(data?.text || "")
+        .trim()
+        .slice(0, 90);
+      if (!text) return;
+      this.broadcast("chat_msg", {
+        senderId: client.sessionId,
+        name: player.name,
+        role: player.role,
+        text,
+      });
+    });
+
+    // Submit 3-Digit Dual-World Keypad Code
+    this.onMessage("submit_code", (client, data) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || player.downed) return;
+      const pz = this.state.puzzle;
+      if (!pz.bridgeSolved) {
+        client.send("puzzle_notice", {
+          text: "Seberangi Jembatan Bayang bersama temanmu dan injak 2 Pelat Altar dulu!",
+        });
+        return;
+      }
+      const dist = Math.hypot(
+        player.x - PUZZLE_POS.keypadAltar.x,
+        player.z - PUZZLE_POS.keypadAltar.z
+      );
+      if (dist > 4.2) {
+        client.send("puzzle_notice", {
+          text: "Dekati Altar Kunci Segel di ujung utara terlebih dahulu.",
+        });
+        return;
+      }
+      const code = String(data?.code || "").replace(/\D/g, "").slice(0, 3);
+      pz.lastAttempt = code;
+      const expected = `${pz.lightDigit}${this.shadowDigitSecret}${pz.crystalDigit}`;
+      if (code === expected) {
+        pz.keypadSolved = true;
+        this.broadcast("combat_event", {
+          type: "all_puzzles_solved",
+          code,
+          solver: player.name,
+        });
+      } else {
+        client.send("puzzle_notice", {
+          text: `Kode ${code || "---"} belum tepat. Gabungkan Angka Cahaya, Angka Bayang (dilihat Anak), dan Angka Kristal!`,
+        });
+      }
+    });
+
+    // Contextual Hint Button ("Ada tombol petunjuk dan ulang agar tidak buntu")
+    this.onMessage("request_hint", (client) => {
+      client.send("puzzle_notice", { text: this.getCurrentHint() });
+    });
+
+    // Reset Active Puzzle Button ("Ulang agar tidak buntu")
+    this.onMessage("reset_puzzle", (client) => {
+      this.resetPuzzleProgress();
+      this.broadcast("puzzle_notice", {
+        text: "Teka-teki dikembalikan ke posisi aman oleh keluarga.",
+      });
     });
 
     this.onMessage("reset_wave", () => {
       this.resetPartyAndWave(this.state.wave || 1);
     });
 
-    // Deterministic test helper (only enabled when options.allowTestHooks or local dev)
+    // Test & debug helpers
     this.onMessage("debug_combat", (client, data) => {
       if (!data || typeof data !== "object") return;
       if (data.action === "force_down") {
@@ -175,11 +286,49 @@ export class TempleRoom extends Room {
         this.state.teamEnergy = 100;
       } else if (data.action === "spawn_wave") {
         this.spawnWave(Number(data.wave) || 1);
+      } else if (data.action === "clear_enemies") {
+        this.clearEnemiesAndProjectiles();
+      } else if (data.action === "teleport") {
+        const phys = this.bodies.get(client.sessionId);
+        const p = this.state.players.get(client.sessionId);
+        if (phys && p) {
+          const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+          const tx = Number(data.x) || 0;
+          const ty = Number(data.y) || 0.15;
+          const tz = Number(data.z) || 0;
+          setKinematicPos(phys.body, tx, ty + footOffset, tz);
+          phys.vx = 0;
+          phys.vy = 0;
+          phys.vz = 0;
+          p.x = tx;
+          p.y = ty;
+          p.z = tz;
+        }
       }
     });
 
-    this.setPatchRate(50); // 20 Hz state sync
+    this.setPatchRate(50);
     this.setSimulationInterval((dtMs) => this.stepSimulation(dtMs / 1000), 1000 / 60);
+  }
+
+  getCurrentHint() {
+    const pz = this.state.puzzle;
+    if (!pz.blockSolved) {
+      return "Petunjuk 1/5: Minta Ayah (Ksatria) mendorong Balok Raksasa di sisi kiri aula menuju Pelat Emas di utaranya!";
+    }
+    if (!pz.leverLatched) {
+      return "Petunjuk 2/5: Satu pemain tahan Tuas di kanan aula agar jeruji terbuka, sementara teman menyeberang menginjak Pengait di dalam!";
+    }
+    if (!pz.mirrorSolved) {
+      return "Petunjuk 3/5: Putar Cermin 1 & Cermin 2 (tombol G) agar sinar matahari memantul ke Kristal Balkon! Anak bisa melihat arah sasaran Cermin 2 di Dunia Bayang (Q).";
+    }
+    if (!pz.bridgeSolved) {
+      return "Petunjuk 4/5: Gerbang Utara terbuka! Anak masuk Dunia Bayang (Q) untuk melihat Jembatan Bayang, lalu pandu Ayah lewat Obrolan ke 2 Pelat Altar Seberang!";
+    }
+    if (!pz.keypadSolved) {
+      return "Petunjuk 5/5: Masukkan 3 angka pada Segel Altar (G): Digit 1 di Prasasti Cahaya (kiri balkon), Digit 2 di Prasasti Bayang (kanan balkon, khusus Anak), Digit 3 di Kristal Fokus!";
+    }
+    return "Semua segel Tahap 3 telah terbuka! Kalian tim keluarga yang hebat!";
   }
 
   buildStaticWorld() {
@@ -196,8 +345,81 @@ export class TempleRoom extends Room {
     };
 
     for (const b of STATIC_COLLIDERS) addBox(b);
+    for (const seg of PUZZLE_POS.shadowBridgeSegments) addBox(seg);
     addBox(STAIR_RAMP);
     for (const b of STAIR_WALLS) addBox(b);
+  }
+
+  buildDynamicPuzzleBodies() {
+    const worldGroup = (0x0001 << 16) | 0xffff;
+
+    // 1. Movable Heavy Block
+    const bPos = PUZZLE_POS.blockStart;
+    this.blockBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(bPos.x, 1.05, bPos.z)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(
+        PUZZLE_POS.blockHalfSize,
+        1.05,
+        PUZZLE_POS.blockHalfSize
+      ).setCollisionGroups(worldGroup),
+      this.blockBody
+    );
+
+    // 2. East Alcove Gate (moves down below floor when open)
+    const eg = PUZZLE_POS.eastGateCollider;
+    this.eastGateBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(eg.cx, eg.cy, eg.cz)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(eg.hx, eg.hy, eg.hz).setCollisionGroups(worldGroup),
+      this.eastGateBody
+    );
+
+    // 3. North Balcony Doorway Gate (moves down/aside when open)
+    const ng = PUZZLE_POS.northGateCollider;
+    this.northGateBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ng.cx, ng.cy, ng.cz)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(ng.hx, ng.hy, ng.hz).setCollisionGroups(worldGroup),
+      this.northGateBody
+    );
+  }
+
+  resetPuzzleProgress() {
+    const pz = this.state.puzzle;
+    if (!pz.northGateOpen) {
+      // Reset Hall puzzles (Block & Mirrors; keep latch if already latched unless unsolved)
+      pz.blockX = PUZZLE_POS.blockStart.x;
+      pz.blockZ = PUZZLE_POS.blockStart.z;
+      pz.blockSolved = false;
+      setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
+      pz.mirror1Step = 0;
+      pz.mirror2Step = 3;
+      pz.mirrorSolved = false;
+    } else {
+      // Bring any chasm travelers safely back to North Balcony edge
+      const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+      let idx = 0;
+      this.state.players.forEach((p, id) => {
+        if (p.z < -13.0) {
+          const sx = (idx - 0.5) * 1.6;
+          p.x = sx;
+          p.y = 4.15;
+          p.z = -12.4;
+          const phys = this.bodies.get(id);
+          if (phys) {
+            setKinematicPos(phys.body, sx, 4.15 + footOffset, -12.4);
+            phys.vx = 0;
+            phys.vy = 0;
+            phys.vz = 0;
+          }
+          idx++;
+        }
+      });
+    }
   }
 
   clearEnemiesAndProjectiles() {
@@ -310,11 +532,7 @@ export class TempleRoom extends Room {
       const phys = this.bodies.get(id);
       if (phys) {
         const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
-        phys.body.setNextKinematicTranslation({
-          x: spawn.x,
-          y: spawn.y + footOffset,
-          z: spawn.z,
-        });
+        setKinematicPos(phys.body, spawn.x, spawn.y + footOffset, spawn.z);
         phys.vx = 0;
         phys.vy = 0;
         phys.vz = 0;
@@ -331,9 +549,7 @@ export class TempleRoom extends Room {
     const taken = new Set();
     this.state.players.forEach((p) => taken.add(p.role));
     const req = String(requested || "").toLowerCase();
-    if (VALID_ROLES.includes(req) && !taken.has(req)) {
-      return req;
-    }
+    if (VALID_ROLES.includes(req) && !taken.has(req)) return req;
     for (const r of VALID_ROLES) {
       if (!taken.has(r)) return r;
     }
@@ -362,6 +578,7 @@ export class TempleRoom extends Room {
     player.downed = false;
     player.reviveProgress = 0;
     player.comboStep = 0;
+    player.inShadow = false;
     this.state.players.set(client.sessionId, player);
 
     const centerY = spawn.y + MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
@@ -386,6 +603,7 @@ export class TempleRoom extends Room {
     controller.setApplyImpulsesToDynamicBodies(true);
 
     this.bodies.set(client.sessionId, {
+      client,
       body,
       collider,
       controller,
@@ -395,7 +613,6 @@ export class TempleRoom extends Room {
       wasGrounded: true,
       landTimer: 0,
       jumpStartTimer: 0,
-      // Combat timers
       comboStep: 0,
       comboWindowTimer: 0,
       attackTimer: 0,
@@ -407,6 +624,8 @@ export class TempleRoom extends Room {
       invulnTimer: 1.0,
       coopTimer: 0,
       standupTimer: 0,
+      pushingTimer: 0,
+      pushNoticeCooldown: 0,
     });
 
     this.inputs.set(client.sessionId, {
@@ -414,9 +633,11 @@ export class TempleRoom extends Room {
       mz: 0,
       run: false,
       revive: false,
+      holdInteract: false,
       jumpQueued: false,
       attackQueued: false,
       coopQueued: false,
+      interactQueued: false,
     });
   }
 
@@ -462,12 +683,11 @@ export class TempleRoom extends Room {
     st.hp = Math.max(0, st.hp - dmg);
     actor.hitstopTimer = 0.08;
     actor.hitTimer = 0.3;
-    actor.attackTimer = 0; // interrupt enemy windup on hit
+    actor.attackTimer = 0;
     const kLen = Math.hypot(knockDirX, knockDirZ) || 1;
     actor.knockVx = (knockDirX / kLen) * knockSpeed;
     actor.knockVz = (knockDirZ / kLen) * knockSpeed;
 
-    // Charge shared Co-op Energy
     this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 14);
 
     this.broadcast("combat_event", {
@@ -537,7 +757,6 @@ export class TempleRoom extends Room {
     const dmg = stats.damage[idx];
     const knock = stats.knockback[idx];
 
-    // Auto-aim slightly toward nearest enemy within 4.5m in front hemisphere
     let aimYaw = player.yaw;
     let bestDist = 4.6;
     this.state.enemies.forEach((en, eid) => {
@@ -575,7 +794,6 @@ export class TempleRoom extends Room {
       }
     });
 
-    // Ranged finisher bolt/dart for Anak & Pemanah (or light pulse on Anak attacks)
     if (player.role === "anak" || (stats.projectileOn3 && phys.comboStep === 3)) {
       const pKind = player.role === "anak" ? "light_bolt" : "arrow_dart";
       const pDmg = phys.comboStep === 3 ? dmg : Math.round(dmg * 0.85);
@@ -593,16 +811,12 @@ export class TempleRoom extends Room {
       );
     }
 
-    if (hitAny) {
-      // Brief hitstop ("hentakan singkat saat kena")
-      phys.hitstopTimer = 0.075;
-    }
+    if (hitAny) phys.hitstopTimer = 0.075;
   }
 
   tryTriggerCoopSkill(sessionId, player, phys) {
     if (this.state.teamEnergy < 100 || player.downed) return false;
 
-    // Find living allies within 8.5m
     const partners = [];
     this.state.players.forEach((other, oid) => {
       if (oid === sessionId || other.downed) return;
@@ -610,7 +824,6 @@ export class TempleRoom extends Room {
       if (dist <= 8.5) partners.push({ id: oid, state: other });
     });
 
-    // Require at least 1 living partner nearby when 2+ players are in the room
     if (this.state.players.size >= 2 && partners.length === 0) {
       this.broadcast("combat_event", {
         type: "coop_need_partner",
@@ -646,7 +859,6 @@ export class TempleRoom extends Room {
     const cy = sumY / participantIds.length;
     const cz = sumZ / participantIds.length;
 
-    // Massive radiant shockwave hitting enemies within 8.0m
     this.state.enemies.forEach((en, eid) => {
       const act = this.enemyActors.get(eid);
       if (!act || act.dying) return;
@@ -669,6 +881,228 @@ export class TempleRoom extends Room {
     return true;
   }
 
+  handlePlayerInteractPress(sessionId, player) {
+    const pz = this.state.puzzle;
+
+    // 1. Rotate Mirror 1 (West-center nave)
+    const dM1 = Math.hypot(player.x - PUZZLE_POS.mirror1.x, player.z - PUZZLE_POS.mirror1.z);
+    if (dM1 <= 2.3 && player.y < 2.0) {
+      pz.mirror1Step = (pz.mirror1Step + 1) % 8;
+      this.evaluateMirrorPuzzle();
+      return;
+    }
+
+    // 2. Rotate Mirror 2 (East alcove)
+    const dM2 = Math.hypot(player.x - PUZZLE_POS.mirror2.x, player.z - PUZZLE_POS.mirror2.z);
+    if (dM2 <= 2.3 && player.y < 2.0) {
+      pz.mirror2Step = (pz.mirror2Step + 1) % 8;
+      this.evaluateMirrorPuzzle();
+      return;
+    }
+
+    // 3. Open Keypad UI if near North Altar
+    const dKey = Math.hypot(
+      player.x - PUZZLE_POS.keypadAltar.x,
+      player.z - PUZZLE_POS.keypadAltar.z
+    );
+    if (dKey <= 3.6 && player.y > 2.5) {
+      const phys = this.bodies.get(sessionId);
+      phys?.client?.send("open_keypad", {
+        bridgeSolved: pz.bridgeSolved,
+        keypadSolved: pz.keypadSolved,
+      });
+    }
+  }
+
+  evaluateMirrorPuzzle() {
+    const pz = this.state.puzzle;
+    const wasSolved = pz.mirrorSolved;
+    pz.mirrorSolved =
+      pz.eastGateOpen &&
+      pz.mirror1Step === PUZZLE_POS.mirror1.targetStep &&
+      pz.mirror2Step === PUZZLE_POS.mirror2.targetStep;
+
+    if (pz.mirrorSolved && !wasSolved) {
+      this.broadcast("combat_event", {
+        type: "puzzle_solved",
+        puzzle: "mirror",
+        text: "Cermin memantulkan sinar ke Kristal Fokus!",
+      });
+    }
+  }
+
+  stepPuzzles(clampedDt) {
+    const pz = this.state.puzzle;
+
+    // --- PUZZLE 1: Heavy Block pushed ONLY by Ayah (Knight) ---
+    if (!pz.blockSolved) {
+      this.state.players.forEach((player, id) => {
+        if (player.downed || player.y > 1.5) return;
+        const phys = this.bodies.get(id);
+        const inp = this.inputs.get(id);
+        if (!phys || !inp) return;
+        if (phys.pushNoticeCooldown > 0) {
+          phys.pushNoticeCooldown = Math.max(0, phys.pushNoticeCooldown - clampedDt);
+        }
+
+        const dx = pz.blockX - player.x;
+        const dz = pz.blockZ - player.z;
+        const dist = Math.hypot(dx, dz);
+        const hasMove = Math.hypot(inp.mx, inp.mz) > 0.15;
+
+        const inBoxReach = Math.abs(dx) <= 1.75 && Math.abs(dz) <= 1.75;
+        if (inBoxReach && hasMove) {
+          const pushDot = (dx / (dist || 1)) * inp.mx + (dz / (dist || 1)) * inp.mz;
+          if (pushDot > 0.3) {
+            if (player.role !== "ayah") {
+              if (phys.pushNoticeCooldown <= 0) {
+                phys.pushNoticeCooldown = 2.5;
+                phys.client?.send("puzzle_notice", {
+                  text: "Balok batu terlalu berat! Hanya Ayah (Ksatria) yang kuat mendorongnya.",
+                });
+              }
+            } else {
+              let pushX = 0;
+              let pushZ = 0;
+              if (Math.abs(inp.mx) > Math.abs(inp.mz)) {
+                pushX = Math.sign(inp.mx) * MOVE_CONFIG.pushSpeed * clampedDt;
+              } else {
+                pushZ = Math.sign(inp.mz) * MOVE_CONFIG.pushSpeed * clampedDt;
+              }
+              pz.blockX = Math.min(-6.8, Math.max(-10.2, pz.blockX + pushX));
+              pz.blockZ = Math.min(6.5, Math.max(-2.2, pz.blockZ + pushZ));
+              setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
+              phys.pushingTimer = 0.25;
+              player.anim = "push";
+
+              if (
+                Math.hypot(
+                  pz.blockX - PUZZLE_POS.blockPlate.x,
+                  pz.blockZ - PUZZLE_POS.blockPlate.z
+                ) <= 0.75
+              ) {
+                pz.blockX = PUZZLE_POS.blockPlate.x;
+                pz.blockZ = PUZZLE_POS.blockPlate.z;
+                setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
+                pz.blockSolved = true;
+                this.broadcast("combat_event", {
+                  type: "puzzle_solved",
+                  puzzle: "block",
+                  text: "Balok Raksasa mengaktifkan Pelat Gerbang!",
+                });
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // --- PUZZLE 2: Hold Lever while Teammate Crosses into East Alcove ---
+    let anyoneHoldingLever = false;
+    this.state.players.forEach((player, id) => {
+      if (player.downed || player.y > 1.8) return;
+      const dLever = Math.hypot(
+        player.x - PUZZLE_POS.lever.x,
+        player.z - PUZZLE_POS.lever.z
+      );
+      if (dLever <= PUZZLE_POS.lever.radius) {
+        anyoneHoldingLever = true;
+      }
+
+      // Check inner East Latch Plate (only reachable when teammate holds the lever!)
+      if (!pz.leverLatched && (pz.leverHeld || pz.eastGateOpen)) {
+        const dLatch = Math.hypot(
+          player.x - PUZZLE_POS.eastLatchPlate.x,
+          player.z - PUZZLE_POS.eastLatchPlate.z
+        );
+        if (dLatch <= PUZZLE_POS.eastLatchPlate.radius) {
+          pz.leverLatched = true;
+          this.broadcast("combat_event", {
+            type: "puzzle_solved",
+            puzzle: "lever",
+            text: "Pengait Dalam terkunci! Anjungan Cermin Timur terbuka permanen!",
+          });
+        }
+      }
+    });
+
+    pz.leverHeld = anyoneHoldingLever;
+    const shouldEastOpen = pz.leverHeld || pz.leverLatched;
+    if (shouldEastOpen !== pz.eastGateOpen) {
+      pz.eastGateOpen = shouldEastOpen;
+      const eg = PUZZLE_POS.eastGateCollider;
+      setKinematicPos(this.eastGateBody, eg.cx, shouldEastOpen ? -4.5 : eg.cy, eg.cz);
+      this.evaluateMirrorPuzzle();
+    }
+
+    // --- UNLOCK NORTH BALCONY GATE WHEN HALL PUZZLES (1 + 2 + 4) ARE SOLVED ---
+    const shouldNorthOpen = pz.blockSolved && pz.leverLatched && pz.mirrorSolved;
+    if (shouldNorthOpen && !pz.northGateOpen) {
+      pz.northGateOpen = true;
+      const ng = PUZZLE_POS.northGateCollider;
+      setKinematicPos(this.northGateBody, ng.cx, -5.0, ng.cz);
+      this.broadcast("combat_event", {
+        type: "puzzle_solved",
+        puzzle: "north_gate",
+        text: "Gerbang Balkon Utara terbuka menuju Jurang Jembatan Bayang!",
+      });
+    }
+
+    // --- PUZZLE 3: Shadow Bridge Safety Net & Twin North Altar Plates ---
+    let leftPlate = false;
+    let rightPlate = false;
+    const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+
+    this.state.players.forEach((player, id) => {
+      // Gentle Chasm Fall Recovery (no death, teleport safely back to Balcony edge)
+      if (player.z < -13.5 && player.y < 1.75) {
+        const phys = this.bodies.get(id);
+        player.x = 0;
+        player.y = 4.15;
+        player.z = -12.3;
+        if (phys) {
+          setKinematicPos(phys.body, 0, 4.15 + footOffset, -12.3);
+          phys.vx = 0;
+          phys.vy = 0;
+          phys.vz = 0;
+          phys.client?.send("puzzle_notice", {
+            text: "Terpeleset ke kabut jurang! Minta Anak (Dunia Bayang) memandu jalurnya lewat Obrolan.",
+          });
+        }
+      }
+
+      if (!player.downed && player.y > 3.2) {
+        if (
+          Math.hypot(
+            player.x - PUZZLE_POS.altarPlateLeft.x,
+            player.z - PUZZLE_POS.altarPlateLeft.z
+          ) <= PUZZLE_POS.altarPlateLeft.radius
+        ) {
+          leftPlate = true;
+        }
+        if (
+          Math.hypot(
+            player.x - PUZZLE_POS.altarPlateRight.x,
+            player.z - PUZZLE_POS.altarPlateRight.z
+          ) <= PUZZLE_POS.altarPlateRight.radius
+        ) {
+          rightPlate = true;
+        }
+      }
+    });
+
+    pz.altarLeftOccupied = leftPlate;
+    pz.altarRightOccupied = rightPlate;
+    if (leftPlate && rightPlate && !pz.bridgeSolved) {
+      pz.bridgeSolved = true;
+      this.broadcast("combat_event", {
+        type: "puzzle_solved",
+        puzzle: "bridge",
+        text: "Pelat Kembar Seberang aktif! Altar Kunci Angka Dua Dunia terbuka!",
+      });
+    }
+  }
+
   stepPlayers(clampedDt) {
     let livingCount = 0;
     let totalCount = 0;
@@ -680,8 +1114,8 @@ export class TempleRoom extends Room {
       if (!phys || !inp) return;
 
       if (phys.invulnTimer > 0) phys.invulnTimer = Math.max(0, phys.invulnTimer - clampedDt);
+      if (phys.pushingTimer > 0) phys.pushingTimer = Math.max(0, phys.pushingTimer - clampedDt);
 
-      // Hitstop freeze frame on impactful melee contact
       if (phys.hitstopTimer > 0) {
         phys.hitstopTimer = Math.max(0, phys.hitstopTimer - clampedDt);
         return;
@@ -695,19 +1129,24 @@ export class TempleRoom extends Room {
         }
       }
 
-      // Downed state: wait for teammate revive
       if (player.downed) {
         inp.attackQueued = false;
         inp.jumpQueued = false;
         inp.coopQueued = false;
+        inp.interactQueued = false;
         phys.vx = approach(phys.vx, 0, MOVE_CONFIG.decel * clampedDt);
         phys.vz = approach(phys.vz, 0, MOVE_CONFIG.decel * clampedDt);
         phys.vy += MOVE_CONFIG.gravity * clampedDt;
-        phys.controller.computeColliderMovement(phys.collider, {
-          x: phys.vx * clampedDt,
-          y: phys.vy * clampedDt,
-          z: phys.vz * clampedDt,
-        });
+        phys.controller.computeColliderMovement(
+          phys.collider,
+          {
+            x: phys.vx * clampedDt,
+            y: phys.vy * clampedDt,
+            z: phys.vz * clampedDt,
+          },
+          undefined,
+          (0x0002 << 16) | 0x0001
+        );
         const corr = phys.controller.computedMovement();
         const cur = phys.body.translation();
         phys.body.setNextKinematicTranslation({
@@ -726,30 +1165,27 @@ export class TempleRoom extends Room {
 
       livingCount++;
 
-      if (phys.standupTimer > 0) {
-        phys.standupTimer = Math.max(0, phys.standupTimer - clampedDt);
-      }
-      if (phys.hitTimer > 0) {
-        phys.hitTimer = Math.max(0, phys.hitTimer - clampedDt);
-      }
-      if (phys.coopTimer > 0) {
-        phys.coopTimer = Math.max(0, phys.coopTimer - clampedDt);
+      if (phys.standupTimer > 0) phys.standupTimer = Math.max(0, phys.standupTimer - clampedDt);
+      if (phys.hitTimer > 0) phys.hitTimer = Math.max(0, phys.hitTimer - clampedDt);
+      if (phys.coopTimer > 0) phys.coopTimer = Math.max(0, phys.coopTimer - clampedDt);
+
+      if (inp.interactQueued) {
+        inp.interactQueued = false;
+        this.handlePlayerInteractPress(sessionId, player);
       }
 
-      // Co-op Jurus Gabungan input
       if (inp.coopQueued) {
         inp.coopQueued = false;
         this.tryTriggerCoopSkill(sessionId, player, phys);
       }
 
-      // 3-Hit Combo Attack input & state machine
       if (inp.attackQueued && phys.standupTimer <= 0 && phys.coopTimer <= 0) {
         inp.attackQueued = false;
         if (phys.attackTimer <= 0) {
           phys.comboStep = phys.comboWindowTimer > 0 ? (phys.comboStep % 3) + 1 : 1;
           player.comboStep = phys.comboStep;
           phys.attackTimer = phys.comboStep === 3 ? 0.52 : 0.42;
-          phys.attackWindupTimer = 0.12; // ancang-ancang
+          phys.attackWindupTimer = 0.12;
           phys.attackStruck = false;
           phys.comboWindowTimer = 0.95;
         } else if (phys.comboStep < 3) {
@@ -779,12 +1215,13 @@ export class TempleRoom extends Room {
         }
       }
 
-      // Movement (slightly slowed while swinging weapon)
       const busyFactor =
         phys.standupTimer > 0 || phys.coopTimer > 0
           ? 0.15
           : phys.attackTimer > 0
           ? 0.45
+          : phys.pushingTimer > 0
+          ? 0.78
           : 1.0;
       const maxSpd = (inp.run ? MOVE_CONFIG.runSpeed : MOVE_CONFIG.walkSpeed) * busyFactor;
       const targetVx = inp.mx * maxSpd;
@@ -800,7 +1237,6 @@ export class TempleRoom extends Room {
       phys.vx = approach(phys.vx, targetVx, rate * clampedDt);
       phys.vz = approach(phys.vz, targetVz, rate * clampedDt);
 
-      // Forward lunge step on melee swing
       if (phys.attackTimer > 0.24 && !hasInput) {
         phys.vx = Math.sin(player.yaw) * 2.1;
         phys.vz = Math.cos(player.yaw) * 2.1;
@@ -816,11 +1252,16 @@ export class TempleRoom extends Room {
       phys.vy += MOVE_CONFIG.gravity * clampedDt;
       if (phys.vy < -28) phys.vy = -28;
 
-      phys.controller.computeColliderMovement(phys.collider, {
-        x: phys.vx * clampedDt,
-        y: phys.vy * clampedDt,
-        z: phys.vz * clampedDt,
-      });
+      phys.controller.computeColliderMovement(
+        phys.collider,
+        {
+          x: phys.vx * clampedDt,
+          y: phys.vy * clampedDt,
+          z: phys.vz * clampedDt,
+        },
+        undefined,
+        (0x0002 << 16) | 0x0001
+      );
       const corrected = phys.controller.computedMovement();
       const grounded = phys.controller.computedGrounded();
 
@@ -851,7 +1292,6 @@ export class TempleRoom extends Room {
             : normalizeAngle(player.yaw + Math.sign(diff) * maxTurn);
       }
 
-      // Authoritative animation selection
       let anim = "idle";
       if (phys.standupTimer > 0) {
         anim = "standup";
@@ -861,6 +1301,8 @@ export class TempleRoom extends Room {
         anim = "hit";
       } else if (phys.attackTimer > 0) {
         anim = `attack${phys.comboStep || 1}`;
+      } else if (phys.pushingTimer > 0) {
+        anim = "push";
       } else if (!grounded) {
         anim = phys.jumpStartTimer > 0 ? "jump_start" : "jump_idle";
       } else if (phys.landTimer > 0 && horizSpeed < 1.2) {
@@ -886,7 +1328,7 @@ export class TempleRoom extends Room {
       player.anim = anim;
     });
 
-    // Teammate Revive Logic ("Teman jatuh bisa ditolong")
+    // Teammate Revive
     this.state.players.forEach((downedPlayer, downedId) => {
       if (!downedPlayer.downed) return;
       let beingHelped = false;
@@ -895,7 +1337,6 @@ export class TempleRoom extends Room {
         if (helperId === downedId || helper.downed) return;
         const hInp = this.inputs.get(helperId);
         const dist = Math.hypot(helper.x - downedPlayer.x, helper.z - downedPlayer.z);
-        // Revive when within 2.8m and holding F/Tolong (or standing close within 1.7m idle)
         if (dist <= 2.8 && (hInp?.revive || (dist <= 1.75 && helper.speed < 0.6))) {
           beingHelped = true;
         }
@@ -927,7 +1368,6 @@ export class TempleRoom extends Room {
       }
     });
 
-    // Gentle party auto-recovery if everyone falls (anti-buntu ramah keluarga)
     if (totalCount > 0 && livingCount === 0) {
       this.allDownTimer += clampedDt;
       if (this.allDownTimer >= 2.6) {
@@ -966,33 +1406,24 @@ export class TempleRoom extends Room {
         actor.hitstopTimer = Math.max(0, actor.hitstopTimer - clampedDt);
         return;
       }
-
       if (actor.spawnTimer > 0) {
         actor.spawnTimer = Math.max(0, actor.spawnTimer - clampedDt);
         st.anim = "spawn";
         return;
       }
 
-      if (actor.stunTimer > 0) {
-        actor.stunTimer = Math.max(0, actor.stunTimer - clampedDt);
-      }
-      if (actor.hitTimer > 0) {
-        actor.hitTimer = Math.max(0, actor.hitTimer - clampedDt);
-      }
-      if (actor.cooldownTimer > 0) {
-        actor.cooldownTimer = Math.max(0, actor.cooldownTimer - clampedDt);
-      }
+      if (actor.stunTimer > 0) actor.stunTimer = Math.max(0, actor.stunTimer - clampedDt);
+      if (actor.hitTimer > 0) actor.hitTimer = Math.max(0, actor.hitTimer - clampedDt);
+      if (actor.cooldownTimer > 0) actor.cooldownTimer = Math.max(0, actor.cooldownTimer - clampedDt);
 
-      // Decay knockback
       actor.knockVx = approach(actor.knockVx, 0, 18 * clampedDt);
       actor.knockVz = approach(actor.knockVz, 0, 18 * clampedDt);
 
-      // Find nearest living player
       let target = null;
       let targetId = null;
       let bestDist = Infinity;
       this.state.players.forEach((p, pid) => {
-        if (p.downed) return;
+        if (p.downed || p.z < -14.2) return; // Enemies stay inside the main hall
         const d = Math.hypot(p.x - st.x, p.z - st.z);
         if (d < bestDist) {
           bestDist = d;
@@ -1012,7 +1443,6 @@ export class TempleRoom extends Room {
         const dirX = dx / dist;
         const dirZ = dz / dist;
 
-        // Smooth face target
         const desiredYaw = Math.atan2(dirX, dirZ);
         const yDiff = normalizeAngle(desiredYaw - st.yaw);
         const maxTurn = 7.5 * clampedDt;
@@ -1046,7 +1476,6 @@ export class TempleRoom extends Room {
             }
           }
         } else if (spec.ranged) {
-          // Skeleton Mage keeps tactical distance (5.2..7.8m), climbs/descends central stairs if different tier
           if (dist > spec.preferredMax) {
             moveVx = dirX * spec.speed;
             moveVz = dirZ * spec.speed;
@@ -1059,11 +1488,9 @@ export class TempleRoom extends Room {
             actor.cooldownTimer = spec.cooldown;
           }
         } else {
-          // Melee Minion / Warrior: navigate via central stairs if player is on different elevation
           let goalX = target.x;
           let goalZ = target.z;
           if (Math.abs(target.y - st.y) > 1.8) {
-            // Route toward central staircase entry
             goalX = 0;
             goalZ = st.y < 2.0 ? -1.8 : -6.2;
           }
@@ -1087,14 +1514,16 @@ export class TempleRoom extends Room {
       actor.vy += MOVE_CONFIG.gravity * clampedDt;
       if (actor.vy < -25) actor.vy = -25;
 
-      const totalVx = moveVx + actor.knockVx;
-      const totalVz = moveVz + actor.knockVz;
-
-      actor.controller.computeColliderMovement(actor.collider, {
-        x: totalVx * clampedDt,
-        y: actor.vy * clampedDt,
-        z: totalVz * clampedDt,
-      });
+      actor.controller.computeColliderMovement(
+        actor.collider,
+        {
+          x: (moveVx + actor.knockVx) * clampedDt,
+          y: actor.vy * clampedDt,
+          z: (moveVz + actor.knockVz) * clampedDt,
+        },
+        undefined,
+        (0x0004 << 16) | 0x0005
+      );
       const corr = actor.controller.computedMovement();
       const grounded = actor.controller.computedGrounded();
       if (grounded && actor.vy < 0) actor.vy = -0.5;
@@ -1102,7 +1531,7 @@ export class TempleRoom extends Room {
       const cur = actor.body.translation();
       const nx = Math.min(HALL_BOUNDS.maxX, Math.max(HALL_BOUNDS.minX, cur.x + corr.x));
       const ny = cur.y + corr.y;
-      const nz = Math.min(HALL_BOUNDS.maxZ, Math.max(HALL_BOUNDS.minZ, cur.z + corr.z));
+      const nz = Math.min(HALL_BOUNDS.maxZ, Math.max(-13.2, cur.z + corr.z));
       actor.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
 
       const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
@@ -1132,19 +1561,6 @@ export class TempleRoom extends Room {
         this.enemyActors.delete(id);
       }
       this.state.enemies.delete(id);
-    }
-
-    // Automatically spawn next wave after brief breather when hall is cleared
-    if (this.state.enemies.size === 0 && this.state.players.size > 0) {
-      this.waveRespawnTimer += clampedDt;
-      if (this.waveRespawnTimer >= 3.5) {
-        this.waveRespawnTimer = 0;
-        const nextWave = Math.min(9, (this.state.wave || 1) + 1);
-        this.spawnWave(nextWave);
-        this.broadcast("combat_event", { type: "wave_start", wave: nextWave });
-      }
-    } else {
-      this.waveRespawnTimer = 0;
     }
   }
 
@@ -1176,27 +1592,17 @@ export class TempleRoom extends Room {
       }
 
       if (proj.fromPlayerId) {
-        // Player projectile hits enemy
         for (const [eid, en] of this.state.enemies.entries()) {
           const act = this.enemyActors.get(eid);
           if (!act || act.dying) continue;
           const dist = Math.hypot(en.x - st.x, en.z - st.z);
           if (dist <= 0.95 && Math.abs(en.y + 1.0 - st.y) <= 1.35) {
-            this.applyDamageToEnemy(
-              eid,
-              proj.damage,
-              proj.vx,
-              proj.vz,
-              2.5,
-              proj.fromPlayerId,
-              2
-            );
+            this.applyDamageToEnemy(eid, proj.damage, proj.vx, proj.vz, 2.5, proj.fromPlayerId, 2);
             expired.push(id);
             break;
           }
         }
       } else {
-        // Enemy shadow orb hits living player
         for (const [pid, pl] of this.state.players.entries()) {
           if (pl.downed) continue;
           const dist = Math.hypot(pl.x - st.x, pl.z - st.z);
@@ -1218,6 +1624,7 @@ export class TempleRoom extends Room {
   stepSimulation(dt) {
     const clampedDt = Math.min(Math.max(dt, 0.001), 0.05);
     this.stepPlayers(clampedDt);
+    this.stepPuzzles(clampedDt);
     this.stepEnemies(clampedDt);
     this.stepProjectiles(clampedDt);
     this.world.step();

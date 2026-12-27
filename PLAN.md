@@ -18,7 +18,7 @@ Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Pen
   - 3 jenis musuh (KayKit Skeletons), efek asap saat kalah (tanpa darah).
   - Sistem teman jatuh & tolong teman (revive), validasi pukulan & nyawa di server.
 
-- [ ] **Tahap 3 — Dua dunia dan teka-teki**
+- [x] **Tahap 3 — Dua dunia dan teka-teki**
   - Mekanik Dunia Bayang (khusus Anak melihat & masuk) + panduan obrolan untuk Ayah.
   - Teka-teki: dorong balok raksasa ke pelat, tuas ditahan, jembatan bayang, cermin cahaya ke kristal, kunci angka dua dunia.
   - Tombol petunjuk dan ulang agar tidak buntu; semua teka-teki dapat diselesaikan berdua atau bertiga.

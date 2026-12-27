@@ -45,6 +45,7 @@ const BASE_ANIM_MAP = {
   idle: "Idle",
   walk: "Walking_A",
   run: "Running_A",
+  push: "Walking_B",
   jump_start: "Jump_Start",
   jump_idle: "Jump_Idle",
   jump_land: "Jump_Land",
@@ -105,16 +106,19 @@ export class CharacterRig {
 
     this.model = SkeletonUtils.clone(gltf.scene);
     this.model.scale.setScalar(meta.scale);
+    this.meshes = [];
     this.model.traverse((child) => {
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
-        if (child.material) {
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          for (const m of mats) {
-            m.envMapIntensity = 0.9;
-          }
+        child.material = Array.isArray(child.material)
+          ? child.material.map((m) => m.clone())
+          : child.material.clone();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          m.envMapIntensity = 0.9;
         }
+        this.meshes.push(child);
       }
     });
     this.root.add(this.model);
@@ -155,6 +159,24 @@ export class CharacterRig {
     this.plate.sprite.position.y = 2.7 * meta.scale;
     this.root.add(this.plate.sprite);
     this.lastPlateKey = "";
+
+    // Floating Speech Bubble for Family Co-op Chat
+    const bCanvas = document.createElement("canvas");
+    bCanvas.width = 360;
+    bCanvas.height = 72;
+    this.bubbleCtx = bCanvas.getContext("2d");
+    this.bubbleTex = new THREE.CanvasTexture(bCanvas);
+    this.bubbleTex.colorSpace = THREE.SRGBColorSpace;
+    this.bubbleSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.bubbleTex, transparent: true, depthTest: false })
+    );
+    this.bubbleSprite.scale.set(2.5, 0.5, 1);
+    this.bubbleSprite.position.y = 3.35 * meta.scale;
+    this.bubbleSprite.visible = false;
+    this.bubbleSprite.renderOrder = 12;
+    this.root.add(this.bubbleSprite);
+    this.bubbleTimer = 0;
+    this.inShadow = false;
 
     // Build AnimationMixer actions
     this.mixer = new THREE.AnimationMixer(this.model);
@@ -238,12 +260,49 @@ export class CharacterRig {
     tex.needsUpdate = true;
   }
 
+  showChatBubble(text) {
+    const ctx = this.bubbleCtx;
+    ctx.clearRect(0, 0, 360, 72);
+    ctx.fillStyle = "rgba(255, 250, 235, 0.95)";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(10, 8, 340, 54, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#1c1917";
+    ctx.font = "bold 18px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(text.slice(0, 32), 180, 41);
+    this.bubbleTex.needsUpdate = true;
+    this.bubbleSprite.visible = true;
+    this.bubbleTimer = 4.2;
+  }
+
+  applyShadowVisual(inShadow) {
+    if (this.inShadow === inShadow) return;
+    this.inShadow = inShadow;
+    for (const mesh of this.meshes) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m.emissive) {
+          m.emissive.setHex(inShadow ? 0x0ea5e9 : 0x000000);
+          m.emissiveIntensity = inShadow ? 0.55 : 0;
+        }
+        m.transparent = inShadow;
+        m.opacity = inShadow ? 0.78 : 1.0;
+      }
+    }
+  }
+
   syncServerState(p) {
     this.targetPos.set(p.x, p.y, p.z);
     this.targetYaw = p.yaw;
     this.currentSpeed = p.speed || 0;
     this.downed = Boolean(p.downed);
     this.reviveRing.visible = this.downed;
+    this.applyShadowVisual(Boolean(p.inShadow));
 
     if (!this.initialized) {
       this.root.position.copy(this.targetPos);
@@ -284,10 +343,15 @@ export class CharacterRig {
       this.reviveRing.scale.setScalar(pulse);
     }
 
+    if (this.bubbleTimer > 0) {
+      this.bubbleTimer -= dt;
+      if (this.bubbleTimer <= 0) this.bubbleSprite.visible = false;
+    }
+
     const active = this.actions.get(this.currentAnim);
     if (active) {
-      if (this.currentAnim === "walk") {
-        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 3.8, 0.55, 1.35);
+      if (this.currentAnim === "walk" || this.currentAnim === "push") {
+        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 3.2, 0.55, 1.25);
       } else if (this.currentAnim === "run") {
         active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 6.8, 0.75, 1.35);
       } else if (this.currentAnim.startsWith("attack")) {
