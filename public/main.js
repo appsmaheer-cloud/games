@@ -5,6 +5,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildTempleHall } from "/scene/TempleHall.js";
 import { preloadCharacterModels, CharacterRig } from "/scene/CharacterRig.js";
+import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
+import { CombatVfxManager } from "/scene/CombatVfx.js";
 
 const viewport = document.getElementById("viewport");
 const lobbyOverlay = document.getElementById("lobby-overlay");
@@ -17,15 +19,23 @@ const roleCards = Array.from(document.querySelectorAll(".role-card"));
 
 const hud = document.getElementById("hud");
 const hudRoom = document.getElementById("hud-room");
+const hudWave = document.getElementById("hud-wave");
 const hudParty = document.getElementById("hud-party");
+const hudEnergyText = document.getElementById("hud-energy-text");
+const hudEnergyFill = document.getElementById("hud-energy-fill");
+const hudBanner = document.getElementById("hud-banner");
 const hudFps = document.getElementById("hud-fps");
 const btnQuality = document.getElementById("btn-quality");
+const btnResetWave = document.getElementById("btn-reset-wave");
 
 const touchControls = document.getElementById("touch-controls");
 const joyZone = document.getElementById("joy-zone");
 const joyKnob = document.getElementById("joy-knob");
 const btnTouchRun = document.getElementById("btn-touch-run");
 const btnTouchJump = document.getElementById("btn-touch-jump");
+const btnTouchAttack = document.getElementById("btn-touch-attack");
+const btnTouchCoop = document.getElementById("btn-touch-coop");
+const btnTouchRevive = document.getElementById("btn-touch-revive");
 
 const params = new URLSearchParams(window.location.search);
 let selectedRole = params.get("role") || "ayah";
@@ -44,7 +54,6 @@ const ROLE_LABELS = {
   pemanah: "Pemanah",
 };
 
-// Role selection UI
 function syncRoleSelection(role) {
   selectedRole = role;
   roleCards.forEach((c) => c.classList.toggle("selected", c.dataset.role === role));
@@ -78,7 +87,6 @@ const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerH
 camera.position.set(0, 10.5, 16.5);
 camera.lookAt(0, 2.0, -1.0);
 
-// Post-processing (Bloom on High quality)
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
@@ -92,9 +100,21 @@ composer.addPass(renderPass);
 composer.addPass(bloomPass);
 composer.addPass(outputPass);
 
+const vfx = new CombatVfxManager(scene);
+
 let hallApi = null;
 let room = null;
 const rigs = new Map();
+const enemyRigs = new Map();
+let camShakeTimer = 0;
+let camShakeAmp = 0;
+let bannerTimer = 0;
+
+function showBanner(text, duration = 2.4) {
+  hudBanner.textContent = text;
+  hudBanner.classList.remove("hidden");
+  bannerTimer = duration;
+}
 
 function applyQuality(mode) {
   qualityMode = mode;
@@ -113,6 +133,9 @@ btnQuality.addEventListener("click", () => {
 selectQuality.addEventListener("change", () => {
   applyQuality(selectQuality.value);
 });
+btnResetWave.addEventListener("click", () => {
+  if (room) room.send("reset_wave");
+});
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -121,10 +144,20 @@ window.addEventListener("resize", () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- INPUT HANDLING (Keyboard + Touch) ---
+// --- INPUT HANDLING (Keyboard + Mouse + Touch) ---
 const keys = new Set();
-const touchState = { mx: 0, mz: 0, run: false, jumpQueued: false };
+const touchState = {
+  mx: 0,
+  mz: 0,
+  run: false,
+  revive: false,
+  jumpQueued: false,
+  attackQueued: false,
+  coopQueued: false,
+};
 let jumpQueued = false;
+let attackQueued = false;
+let coopQueued = false;
 
 window.addEventListener("keydown", (e) => {
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
@@ -132,13 +165,22 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     e.preventDefault();
     jumpQueued = true;
+  } else if (e.code === "KeyJ" || e.code === "Enter") {
+    attackQueued = true;
+  } else if (e.code === "KeyE" || e.code === "KeyK") {
+    coopQueued = true;
   }
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
 });
 
-// Touch Joystick
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button === 0 && room) {
+    attackQueued = true;
+  }
+});
+
 const isTouchDevice =
   "ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth < 820;
 
@@ -153,19 +195,16 @@ joyZone.addEventListener("pointerdown", (e) => {
   joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   updateJoystick(e.clientX, e.clientY);
 });
-
 joyZone.addEventListener("pointermove", (e) => {
   if (e.pointerId !== joyPointerId) return;
   updateJoystick(e.clientX, e.clientY);
 });
-
 function resetJoystick() {
   joyPointerId = null;
   touchState.mx = 0;
   touchState.mz = 0;
   joyKnob.style.transform = "translate(0px, 0px)";
 }
-
 joyZone.addEventListener("pointerup", resetJoystick);
 joyZone.addEventListener("pointercancel", resetJoystick);
 
@@ -193,6 +232,33 @@ btnTouchJump.addEventListener("pointerdown", () => {
 btnTouchJump.addEventListener("pointerup", () => btnTouchJump.classList.remove("active"));
 btnTouchJump.addEventListener("pointercancel", () => btnTouchJump.classList.remove("active"));
 
+btnTouchAttack.addEventListener("pointerdown", () => {
+  touchState.attackQueued = true;
+  btnTouchAttack.classList.add("active");
+});
+btnTouchAttack.addEventListener("pointerup", () => btnTouchAttack.classList.remove("active"));
+btnTouchAttack.addEventListener("pointercancel", () => btnTouchAttack.classList.remove("active"));
+
+btnTouchCoop.addEventListener("pointerdown", () => {
+  touchState.coopQueued = true;
+  btnTouchCoop.classList.add("active");
+});
+btnTouchCoop.addEventListener("pointerup", () => btnTouchCoop.classList.remove("active"));
+btnTouchCoop.addEventListener("pointercancel", () => btnTouchCoop.classList.remove("active"));
+
+btnTouchRevive.addEventListener("pointerdown", () => {
+  touchState.revive = true;
+  btnTouchRevive.classList.add("active");
+});
+btnTouchRevive.addEventListener("pointerup", () => {
+  touchState.revive = false;
+  btnTouchRevive.classList.remove("active");
+});
+btnTouchRevive.addEventListener("pointercancel", () => {
+  touchState.revive = false;
+  btnTouchRevive.classList.remove("active");
+});
+
 function computeInput() {
   let mx = 0;
   let mz = 0;
@@ -207,27 +273,52 @@ function computeInput() {
   }
 
   const run = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchState.run;
+  const revive = keys.has("KeyF") || touchState.revive;
   const jump = jumpQueued || touchState.jumpQueued;
-  jumpQueued = false;
-  touchState.jumpQueued = false;
+  const attack = attackQueued || touchState.attackQueued;
+  const coop = coopQueued || touchState.coopQueued;
 
-  return { mx, mz, run, jump };
+  jumpQueued = false;
+  attackQueued = false;
+  coopQueued = false;
+  touchState.jumpQueued = false;
+  touchState.attackQueued = false;
+  touchState.coopQueued = false;
+
+  return { mx, mz, run, revive, jump, attack, coop };
 }
 
-// --- PARTY HUD ---
-function renderPartyHud() {
+// --- HUD UPDATES ---
+function renderHudState() {
   if (!room) return;
+  hudRoom.textContent = room.state.roomCode || "KUIL01";
+  hudWave.textContent = `Gelombang ${room.state.wave || 1}`;
+
+  const energy = room.state.teamEnergy ?? 0;
+  hudEnergyFill.style.width = `${energy}%`;
+  hudEnergyText.textContent = energy >= 100 ? "100% · SIAP!" : `${energy}%`;
+
   hudParty.innerHTML = "";
   room.state.players.forEach((p, id) => {
     const chip = document.createElement("div");
-    chip.className = "party-chip" + (id === room.sessionId ? " me" : "");
+    chip.className =
+      "party-chip" +
+      (id === room.sessionId ? " me" : "") +
+      (p.downed ? " downed" : "");
     const dot = document.createElement("span");
     dot.className = "party-dot";
     dot.style.background = ROLE_COLORS[p.role] || "#f0be67";
+
     const label = document.createElement("span");
     label.textContent = `${p.name} (${ROLE_LABELS[p.role] || p.role})`;
+
+    const hpSpan = document.createElement("span");
+    hpSpan.className = "party-hp";
+    hpSpan.textContent = p.downed ? "TOLONG!" : `${p.hp}/${p.maxHp}`;
+
     chip.appendChild(dot);
     chip.appendChild(label);
+    chip.appendChild(hpSpan);
     hudParty.appendChild(chip);
   });
 }
@@ -247,22 +338,19 @@ async function joinTemple(name, role, roomCode) {
       roomCode: roomCode.trim().toUpperCase() || "KUIL01",
     });
 
-    hudRoom.textContent = room.state.roomCode || roomCode;
     lobbyOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
     if (isTouchDevice) touchControls.classList.remove("hidden");
 
-    const addPlayerRig = (p, sessionId) => {
-      if (rigs.has(sessionId)) return;
-      const rig = new CharacterRig(p.role, p.name, sessionId === room.sessionId);
-      rig.syncServerState(p);
-      scene.add(rig.root);
-      rigs.set(sessionId, rig);
-      renderPartyHud();
-    };
-
+    // Players
     room.state.players.onAdd((player, sessionId) => {
-      addPlayerRig(player, sessionId);
+      if (!rigs.has(sessionId)) {
+        const rig = new CharacterRig(player.role, player.name, sessionId === room.sessionId);
+        rig.syncServerState(player);
+        scene.add(rig.root);
+        rigs.set(sessionId, rig);
+      }
+      renderHudState();
       player.onChange(() => {
         const rig = rigs.get(sessionId);
         if (rig) rig.syncServerState(player);
@@ -276,15 +364,78 @@ async function joinTemple(name, role, roomCode) {
         rig.dispose();
         rigs.delete(sessionId);
       }
-      renderPartyHud();
+      renderHudState();
+    });
+
+    // Enemies (3 KayKit Skeleton types)
+    room.state.enemies.onAdd((enemy, enemyId) => {
+      if (!enemyRigs.has(enemyId)) {
+        const erig = new EnemyRig(enemy);
+        scene.add(erig.root);
+        enemyRigs.set(enemyId, erig);
+      }
+      enemy.onChange(() => {
+        const erig = enemyRigs.get(enemyId);
+        if (erig) erig.syncServerState(enemy);
+      });
+    });
+
+    room.state.enemies.onRemove((_enemy, enemyId) => {
+      const erig = enemyRigs.get(enemyId);
+      if (erig) {
+        scene.remove(erig.root);
+        erig.dispose();
+        enemyRigs.delete(enemyId);
+      }
+    });
+
+    // Projectiles
+    room.state.projectiles.onAdd((proj) => {
+      vfx.syncProjectile(proj);
+      proj.onChange(() => vfx.syncProjectile(proj));
+    });
+    room.state.projectiles.onRemove((_proj, projId) => {
+      vfx.removeProjectile(projId);
+    });
+
+    // Combat & Revive Events
+    room.onMessage("combat_event", (ev) => {
+      if (!ev) return;
+      if (ev.type === "hit") {
+        vfx.spawnHitSpark(ev.x, ev.y, ev.z, ev.comboStep || 1);
+        const erig = enemyRigs.get(ev.targetId);
+        if (erig) erig.flashHit();
+        if (ev.comboStep >= 3) {
+          camShakeTimer = 0.14;
+          camShakeAmp = 0.18;
+        }
+      } else if (ev.type === "smoke") {
+        vfx.spawnSmokeCloud(ev.x, ev.y, ev.z);
+      } else if (ev.type === "coop_blast") {
+        const posList = (ev.participants || [])
+          .map((id) => rigs.get(id)?.root?.position)
+          .filter(Boolean);
+        vfx.spawnCoopBlast(ev.x, ev.y, ev.z, posList);
+        camShakeTimer = 0.28;
+        camShakeAmp = 0.32;
+        showBanner("✦ GELOMBANG CAHAYA KELUARGA! ✦", 2.2);
+      } else if (ev.type === "coop_need_partner") {
+        showBanner("Dekati temanmu untuk Jurus Gabungan!", 1.8);
+      } else if (ev.type === "player_downed") {
+        showBanner(`${ev.name} terjatuh! Dekati & tahan F untuk menolong!`, 3.0);
+      } else if (ev.type === "player_revived") {
+        vfx.spawnReviveBurst(ev.x, ev.y, ev.z);
+        showBanner(`${ev.name} bangkit kembali!`, 2.0);
+      } else if (ev.type === "wave_start") {
+        showBanner(`Gelombang ${ev.wave} muncul di Aula!`, 2.2);
+      }
     });
 
     room.onStateChange(() => {
-      room.state.players.forEach((p, id) => {
-        const rig = rigs.get(id);
-        if (rig) rig.syncServerState(p);
-      });
-      hudRoom.textContent = room.state.roomCode || roomCode;
+      room.state.players.forEach((p, id) => rigs.get(id)?.syncServerState(p));
+      room.state.enemies.forEach((e, id) => enemyRigs.get(id)?.syncServerState(e));
+      room.state.projectiles.forEach((pr) => vfx.syncProjectile(pr));
+      renderHudState();
     });
 
     window.__GAME_READY__ = true;
@@ -305,7 +456,6 @@ const camDesiredPos = new THREE.Vector3(0, 9.5, 15.5);
 
 function updateSharedCamera(dt, elapsed) {
   if (rigs.size === 0) {
-    // Gentle atmospheric orbit while in lobby
     const angle = Math.sin(elapsed * 0.18) * 0.35;
     camera.position.set(Math.sin(angle) * 14, 9.2, Math.cos(angle) * 15.5);
     camera.lookAt(0, 2.4, -2.5);
@@ -334,18 +484,25 @@ function updateSharedCamera(dt, elapsed) {
   const cy = sumY / count;
   const cz = sumZ / count;
   const spread = Math.hypot(maxX - minX, maxZ - minZ);
-  const zoomOut = THREE.MathUtils.clamp(spread * 0.48, 0, 7.5);
+  const zoomOut = THREE.MathUtils.clamp(spread * 0.48, 0, 8.0);
 
-  const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.45, cz - 1.4);
+  const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.45, cz - 1.5);
   camDesiredPos.set(
     cx * 0.72,
-    cy + 7.2 + zoomOut * 0.52,
-    cz + 11.2 + zoomOut * 0.78
+    cy + 7.5 + zoomOut * 0.52,
+    cz + 11.5 + zoomOut * 0.78
   );
 
   const smooth = 1 - Math.exp(-4.5 * dt);
   camTarget.lerp(desiredLook, smooth);
   camera.position.lerp(camDesiredPos, smooth);
+
+  if (camShakeTimer > 0) {
+    camShakeTimer = Math.max(0, camShakeTimer - dt);
+    camera.position.x += (Math.random() - 0.5) * camShakeAmp;
+    camera.position.y += (Math.random() - 0.5) * camShakeAmp;
+  }
+
   camera.lookAt(camTarget);
 }
 
@@ -362,11 +519,16 @@ function animate(now) {
   const elapsed = now / 1000;
 
   if (hallApi) hallApi.update(dt, elapsed);
-
-  rigs.forEach((rig) => rig.update(dt));
+  rigs.forEach((rig) => rig.update(dt, elapsed));
+  enemyRigs.forEach((erig) => erig.update(dt));
+  vfx.update(dt);
   updateSharedCamera(dt, elapsed);
 
-  // Send input to authoritative server at 30 Hz
+  if (bannerTimer > 0) {
+    bannerTimer -= dt;
+    if (bannerTimer <= 0) hudBanner.classList.add("hidden");
+  }
+
   if (room) {
     inputAccum += dt;
     if (inputAccum >= 1 / 30) {
@@ -381,25 +543,23 @@ function animate(now) {
     renderer.render(scene, camera);
   }
 
-  // FPS counter
   fpsFrames++;
   fpsTimer += dt;
   if (fpsTimer >= 0.5) {
-    const fps = Math.round(fpsFrames / fpsTimer);
-    hudFps.textContent = `${fps} FPS`;
+    hudFps.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
     fpsFrames = 0;
     fpsTimer = 0;
   }
 }
 
 async function boot() {
-  lobbyStatus.textContent = "Memuat aset aula & karakter KayKit...";
+  lobbyStatus.textContent = "Memuat aset aula, pahlawan & musuh KayKit...";
   btnJoin.disabled = true;
 
   try {
     const autoRoom = params.get("autojoin");
     const hallPromise = buildTempleHall(scene, renderer, qualityMode);
-    await preloadCharacterModels();
+    await Promise.all([preloadCharacterModels(), preloadEnemyModels()]);
 
     if (autoRoom) {
       const autoName = params.get("name") || ROLE_LABELS[selectedRole] || "Petualang";

@@ -23,7 +23,7 @@
     <div class="lobby-panel">
       <div class="lobby-emblem">✦ KUIL KRISTAL CAHAYA ✦</div>
       <h1 class="lobby-title">Adventure Ayah &amp; Anak</h1>
-      <p class="lobby-subtitle">Petualangan Co-op 2–3 Pemain · Tahap 1: Aula Gerbang Cahaya</p>
+      <p class="lobby-subtitle">Petualangan Co-op 2–3 Pemain · Tarung &amp; Tolong Teman</p>
 
       <div class="field-row">
         <label class="field-label" for="input-name">Nama Panggilan</label>
@@ -36,17 +36,17 @@
           <button type="button" class="role-card selected" data-role="ayah">
             <span class="role-badge role-ayah">Ksatria</span>
             <strong>Ayah</strong>
-            <small>Kuat mendorong balok &amp; pelindung</small>
+            <small>Pedang 3-kombo kuat &amp; pelindung</small>
           </button>
           <button type="button" class="role-card" data-role="anak">
             <span class="role-badge role-anak">Penyihir</span>
             <strong>Anak</strong>
-            <small>Melihat &amp; masuk Dunia Bayang</small>
+            <small>Sihir cahaya &amp; penglihat Bayang</small>
           </button>
           <button type="button" class="role-card" data-role="pemanah">
             <span class="role-badge role-pemanah">Pemanah</span>
             <strong>Pemanah</strong>
-            <small>Pemain ke-3 opsional · lincah</small>
+            <small>Serangan cepat &amp; panah cahaya</small>
           </button>
         </div>
       </div>
@@ -78,19 +78,37 @@
         <span class="hall-dot"></span>
         <span id="hud-hall">Aula Gerbang Cahaya</span>
         <span class="room-tag" id="hud-room">KUIL01</span>
+        <span class="wave-tag" id="hud-wave">Gelombang 1</span>
       </div>
+
       <div class="party-list" id="hud-party"></div>
+
+      <div class="synergy-bar-wrap">
+        <div class="synergy-header">
+          <span>Jurus Gabungan (<kbd>E</kbd>)</span>
+          <strong id="hud-energy-text">100% · SIAP!</strong>
+        </div>
+        <div class="synergy-track">
+          <div id="hud-energy-fill" class="synergy-fill" style="width: 100%"></div>
+        </div>
+      </div>
     </div>
 
     <div class="hud-top-right">
       <span class="fps-pill" id="hud-fps">-- FPS</span>
+      <button id="btn-reset-wave" class="hud-btn" type="button" title="Ulang gelombang musuh &amp; pulihkan tim">Ulang Gelombang</button>
       <button id="btn-quality" class="hud-btn" type="button" title="Ubah Kualitas Grafik">Kualitas: Tinggi</button>
     </div>
 
+    <div id="hud-banner" class="hud-banner hidden"></div>
+
     <div class="hud-bottom-hint" id="hud-hint">
-      <span><kbd>WASD</kbd> / <kbd>Panah</kbd> Gerak</span>
+      <span><kbd>WASD</kbd> Gerak</span>
       <span><kbd>Shift</kbd> Lari</span>
       <span><kbd>Spasi</kbd> Lompat</span>
+      <span><kbd>J</kbd> / <kbd>Klik</kbd> Pukul 3x</span>
+      <span><kbd>E</kbd> Jurus Gabungan</span>
+      <span><kbd>F</kbd> Tolong Teman</span>
     </div>
   </div>
 
@@ -102,8 +120,11 @@
       </div>
     </div>
     <div class="touch-actions">
+      <button id="btn-touch-revive" class="touch-btn touch-revive" type="button">TOLONG</button>
+      <button id="btn-touch-coop" class="touch-btn touch-coop" type="button">GABUNG</button>
       <button id="btn-touch-run" class="touch-btn touch-run" type="button">LARI</button>
       <button id="btn-touch-jump" class="touch-btn touch-jump" type="button">LOMPAT</button>
+      <button id="btn-touch-attack" class="touch-btn touch-attack" type="button">PUKUL</button>
     </div>
   </div>
 

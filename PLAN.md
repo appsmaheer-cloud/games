@@ -13,7 +13,7 @@ Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Pen
   - Kontrol keyboard & sentuh (virtual joystick + tombol lompat/lari).
   - Uji 3 pemain serentak + screenshot + commit Tahap 1, lalu tunggu penilaian pengguna.
 
-- [ ] **Tahap 2 — Tarung dan tolong teman**
+- [x] **Tahap 2 — Tarung dan tolong teman**
   - 3 pukulan beruntun (ancang-ancang + hentakan singkat / hitstop), jurus gabungan Ayah & Anak.
   - 3 jenis musuh (KayKit Skeletons), efek asap saat kalah (tanpa darah).
   - Sistem teman jatuh & tolong teman (revive), validasi pukulan & nyawa di server.

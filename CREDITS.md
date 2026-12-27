@@ -24,10 +24,11 @@ Seluruh pustaka dan aset pihak ketiga yang digunakan dalam **Adventure Ayah & An
    - Pembuat: Kay Lousberg (KayKit)
    - Lisensi: **CC0 1.0 Universal (Public Domain)**
    - Digunakan untuk: Arsitektur aula kuil (lantai batu, dinding, tangga, balkon, pilar, gerbang, obor, peti/dekorasi).
-6. **KayKit: Character Pack - Skeletons (1.0)** *(Disiapkan untuk Tahap 2)*
+6. **KayKit: Character Pack - Skeletons (1.0)**
    - Sumber: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0
    - Pembuat: Kay Lousberg (KayKit)
    - Lisensi: **CC0 1.0 Universal (Public Domain)**
+   - Digunakan untuk: 3 jenis musuh Tahap 2 (`Skeleton_Minion`, `Skeleton_Warrior`, `Skeleton_Mage`) beserta senjata & animasi berkerangka bawaan.
 
 ## Material PBR & Pencahayaan HDRI
 7. **Poly Haven**

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test:stage1": "node test/test_stage1.js"
+    "test:stage1": "node test/test_stage1.js",
+    "test:stage2": "node test/test_stage2.js"
   },
   "dependencies": {
     "@colyseus/schema": "^2.0.0",

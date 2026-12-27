@@ -18,6 +18,9 @@ async function run() {
   const r1 = await c1.joinOrCreate("temple", { roomCode: ROOM_CODE, role: "ayah", name: "Ayah Budi" });
   const r2 = await c2.joinOrCreate("temple", { roomCode: ROOM_CODE, role: "anak", name: "Raka" });
   const r3 = await c3.joinOrCreate("temple", { roomCode: ROOM_CODE, role: "pemanah", name: "Sari" });
+  r1.onMessage("combat_event", () => {});
+  r2.onMessage("combat_event", () => {});
+  r3.onMessage("combat_event", () => {});
 
   await sleep(400);
 
