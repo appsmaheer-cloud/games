@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Adventure Ayah &amp; Anak — Aula Gerbang Cahaya</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.js",
+        "three/addons/": "/vendor/jsm/"
+      }
+    }
+  </script>
+  <script src="/vendor/colyseus.js"></script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Lobby / Join Screen -->
+  <div id="lobby-overlay" class="lobby-overlay">
+    <div class="lobby-panel">
+      <div class="lobby-emblem">✦ KUIL KRISTAL CAHAYA ✦</div>
+      <h1 class="lobby-title">Adventure Ayah &amp; Anak</h1>
+      <p class="lobby-subtitle">Petualangan Co-op 2–3 Pemain · Tahap 1: Aula Gerbang Cahaya</p>
+
+      <div class="field-row">
+        <label class="field-label" for="input-name">Nama Panggilan</label>
+        <input id="input-name" class="text-input" type="text" maxlength="18" placeholder="Contoh: Ayah Budi / Raka" value="Ayah" />
+      </div>
+
+      <div class="field-row">
+        <span class="field-label">Pilih Peran</span>
+        <div class="role-grid" id="role-grid">
+          <button type="button" class="role-card selected" data-role="ayah">
+            <span class="role-badge role-ayah">Ksatria</span>
+            <strong>Ayah</strong>
+            <small>Kuat mendorong balok &amp; pelindung</small>
+          </button>
+          <button type="button" class="role-card" data-role="anak">
+            <span class="role-badge role-anak">Penyihir</span>
+            <strong>Anak</strong>
+            <small>Melihat &amp; masuk Dunia Bayang</small>
+          </button>
+          <button type="button" class="role-card" data-role="pemanah">
+            <span class="role-badge role-pemanah">Pemanah</span>
+            <strong>Pemanah</strong>
+            <small>Pemain ke-3 opsional · lincah</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="field-split">
+        <div class="field-row">
+          <label class="field-label" for="input-room">Kode Room</label>
+          <input id="input-room" class="text-input" type="text" maxlength="12" value="KUIL01" />
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="select-quality">Kualitas Grafik</label>
+          <select id="select-quality" class="text-input">
+            <option value="high" selected>Tinggi (HDR + Bloom + Bayangan)</option>
+            <option value="low">Rendah (Hemat HP · 30+ FPS)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="lobby-status" class="lobby-status"></div>
+
+      <button id="btn-join" class="btn-primary" type="button">Masuk Aula Kuil</button>
+    </div>
+  </div>
+
+  <!-- Minimal In-Game HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top-left">
+      <div class="hall-pill">
+        <span class="hall-dot"></span>
+        <span id="hud-hall">Aula Gerbang Cahaya</span>
+        <span class="room-tag" id="hud-room">KUIL01</span>
+      </div>
+      <div class="party-list" id="hud-party"></div>
+    </div>
+
+    <div class="hud-top-right">
+      <span class="fps-pill" id="hud-fps">-- FPS</span>
+      <button id="btn-quality" class="hud-btn" type="button" title="Ubah Kualitas Grafik">Kualitas: Tinggi</button>
+    </div>
+
+    <div class="hud-bottom-hint" id="hud-hint">
+      <span><kbd>WASD</kbd> / <kbd>Panah</kbd> Gerak</span>
+      <span><kbd>Shift</kbd> Lari</span>
+      <span><kbd>Spasi</kbd> Lompat</span>
+    </div>
+  </div>
+
+  <!-- Touch Controls for Mobile / Tablet -->
+  <div id="touch-controls" class="touch-controls hidden">
+    <div id="joy-zone" class="joy-zone">
+      <div class="joy-base">
+        <div id="joy-knob" class="joy-knob"></div>
+      </div>
+    </div>
+    <div class="touch-actions">
+      <button id="btn-touch-run" class="touch-btn touch-run" type="button">LARI</button>
+      <button id="btn-touch-jump" class="touch-btn touch-jump" type="button">LOMPAT</button>
+    </div>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
