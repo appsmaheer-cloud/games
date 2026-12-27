@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Adventure Ayah &amp; Anak — Dua Dunia &amp; Teka-Teki</title>
+  <title>Adventure Ayah &amp; Anak — Ekspedisi Kuil Cahaya</title>
   <link rel="stylesheet" href="/styles.css" />
   <script type="importmap">
     {
@@ -23,7 +23,7 @@
     <div class="lobby-panel">
       <div class="lobby-emblem">✦ KUIL KRISTAL CAHAYA ✦</div>
       <h1 class="lobby-title">Adventure Ayah &amp; Anak</h1>
-      <p class="lobby-subtitle">Petualangan Co-op 2–3 Pemain · Dua Dunia &amp; Teka-Teki</p>
+      <p class="lobby-subtitle">Ekspedisi Co-op 2–3 Pemain · 4 Zona Berantai</p>
 
       <div class="field-row">
         <label class="field-label" for="input-name">Nama Panggilan</label>
@@ -36,17 +36,17 @@
           <button type="button" class="role-card selected" data-role="ayah">
             <span class="role-badge role-ayah">Ksatria</span>
             <strong>Ayah</strong>
-            <small>Kuat mendorong balok &amp; pedang 3-kombo</small>
+            <small>Pedang cepat · dorong &amp; tarik balok</small>
           </button>
           <button type="button" class="role-card" data-role="anak">
             <span class="role-badge role-anak">Penyihir</span>
             <strong>Anak</strong>
-            <small>Melihat &amp; masuk Dunia Bayang (Q)</small>
+            <small>Sihir cahaya · penembus Dunia Bayang</small>
           </button>
           <button type="button" class="role-card" data-role="pemanah">
             <span class="role-badge role-pemanah">Pemanah</span>
             <strong>Pemanah</strong>
-            <small>Serangan cepat &amp; panah cahaya</small>
+            <small>Busur gesit · pemain ke-3 opsional</small>
           </button>
         </div>
       </div>
@@ -59,91 +59,68 @@
         <div class="field-row">
           <label class="field-label" for="select-quality">Kualitas Grafik</label>
           <select id="select-quality" class="text-input">
-            <option value="high" selected>Tinggi (HDR + Bloom + Bayangan)</option>
-            <option value="low">Rendah (Hemat HP · 30+ FPS)</option>
+            <option value="high" selected>Tinggi (HDR + Bloom)</option>
+            <option value="low">Rendah (Hemat HP)</option>
           </select>
         </div>
       </div>
 
       <div id="lobby-status" class="lobby-status"></div>
 
-      <button id="btn-join" class="btn-primary" type="button">Masuk Aula Kuil</button>
+      <button id="btn-join" class="btn-primary" type="button">Mulai Petualangan</button>
     </div>
   </div>
 
-  <!-- Minimal In-Game HUD -->
+  <!-- Clean Minimal In-Game HUD -->
   <div id="hud" class="hud hidden">
     <div class="hud-top-left">
       <div class="hall-pill">
         <span class="hall-dot" id="hud-world-dot"></span>
-        <span id="hud-hall">Aula &amp; Jurang Dua Dunia</span>
+        <span id="hud-zone-name">Zona 1: Halaman Kuil</span>
         <span class="room-tag" id="hud-room">KUIL01</span>
-        <span class="wave-tag" id="hud-world-tag">Dunia Cahaya</span>
       </div>
-
+      <div class="mission-line" id="hud-mission">Misi: Taruh Balok &amp; Drum di Pelat Gerbang</div>
       <div class="party-list" id="hud-party"></div>
-
-      <div class="puzzle-tracker" id="hud-puzzles">
-        <span class="pz-chip" data-pz="block">1. Balok</span>
-        <span class="pz-chip" data-pz="lever">2. Tuas</span>
-        <span class="pz-chip" data-pz="mirror">3. Cermin</span>
-        <span class="pz-chip" data-pz="bridge">4. Jembatan</span>
-        <span class="pz-chip" data-pz="keypad">5. Kunci Angka</span>
-      </div>
-
-      <div class="synergy-bar-wrap">
-        <div class="synergy-header">
-          <span>Jurus Gabungan (<kbd>E</kbd>)</span>
-          <strong id="hud-energy-text">100% · SIAP!</strong>
-        </div>
-        <div class="synergy-track">
-          <div id="hud-energy-fill" class="synergy-fill" style="width: 100%"></div>
-        </div>
-      </div>
     </div>
 
     <div class="hud-top-right">
       <span class="fps-pill" id="hud-fps">-- FPS</span>
-      <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button" title="Masuk / Keluar Dunia Bayang (Q)">Dunia Bayang (Q)</button>
-      <button id="btn-hint" class="hud-btn" type="button" title="Tampilkan petunjuk teka-teki aktif">Petunjuk ?</button>
-      <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang teka-teki agar tidak buntu">Ulang Puzzle</button>
-      <button id="btn-reset-wave" class="hud-btn" type="button" title="Panggil ulang gelombang musuh">Latihan Musuh</button>
-      <button id="btn-quality" class="hud-btn" type="button">Kualitas: Tinggi</button>
+      <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang (Q)</button>
+      <button id="btn-touch-toggle" class="hud-btn" type="button" title="Tampilkan / Sembunyikan Kontrol Sentuh HP">📱 Kontrol HP</button>
+      <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk">?</button>
+      <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang posisi balok/puzzle">↺ Ulang</button>
+      <button id="btn-quality" class="hud-btn" type="button">Tinggi</button>
     </div>
 
-    <!-- Family Co-op Chat (Left-Bottom) -->
-    <div class="chat-box" id="chat-box">
-      <div class="chat-log" id="chat-log"></div>
-      <div class="chat-quick">
-        <button type="button" class="qchat-btn" data-msg="Maju lurus!">Maju</button>
-        <button type="button" class="qchat-btn" data-msg="Geser KIRI!">Kiri</button>
-        <button type="button" class="qchat-btn" data-msg="Geser KANAN!">Kanan</button>
-        <button type="button" class="qchat-btn" data-msg="Berhenti dulu!">Stop</button>
+    <!-- Single Contextual Proximity Prompt (ONLY shown when right next to an object!) -->
+    <div id="context-prompt" class="context-prompt hidden"></div>
+
+    <!-- Collapsible Family Chat Pill -->
+    <div class="chat-widget" id="chat-widget">
+      <button id="btn-chat-toggle" class="chat-toggle-btn" type="button">💬 Obrolan</button>
+      <div id="chat-drawer" class="chat-drawer hidden">
+        <div class="chat-log" id="chat-log"></div>
+        <div class="chat-quick">
+          <button type="button" class="qchat-btn" data-msg="Maju lurus!">Maju</button>
+          <button type="button" class="qchat-btn" data-msg="Belok KIRI!">Kiri</button>
+          <button type="button" class="qchat-btn" data-msg="Geser KANAN!">Kanan</button>
+          <button type="button" class="qchat-btn" data-msg="Stop dulu!">Stop</button>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="80" placeholder="Pesan singkat..." />
+          <button type="submit">Kirim</button>
+        </form>
       </div>
-      <form id="chat-form" class="chat-form">
-        <input id="chat-input" type="text" maxlength="80" placeholder="Pandu teman / bagi angka..." />
-        <button type="submit">Kirim</button>
-      </form>
     </div>
 
     <div id="hud-banner" class="hud-banner hidden"></div>
-
-    <div class="hud-bottom-hint" id="hud-hint">
-      <span><kbd>WASD</kbd> Gerak</span>
-      <span><kbd>Spasi</kbd> Lompat</span>
-      <span><kbd>J</kbd> Pukul</span>
-      <span><kbd>E</kbd> Gabungan</span>
-      <span><kbd>F</kbd> Tolong</span>
-      <span><kbd>G</kbd> Putar/Kunci</span>
-      <span><kbd>Q</kbd> Dunia Bayang (Anak)</span>
-    </div>
   </div>
 
   <!-- 3-Digit Dual-World Keypad Modal -->
   <div id="keypad-modal" class="keypad-modal hidden">
     <div class="keypad-panel">
       <h3>Segel 3 Angka Dua Dunia</h3>
-      <p>Gabungkan Angka I (Cahaya), Angka II (Bayang - Anak), dan Angka III (Kristal Fokus)</p>
+      <p>Angka I (Cahaya) · Angka II (Bayang) · Angka III (Kristal)</p>
       <div id="keypad-display" class="keypad-display">_ _ _</div>
       <div class="keypad-grid" id="keypad-grid">
         <button type="button" data-d="1">1</button>
@@ -163,20 +140,20 @@
     </div>
   </div>
 
-  <!-- Touch Controls for Mobile / Tablet -->
+  <!-- Ergonomic Mobile Action Arc Controls -->
   <div id="touch-controls" class="touch-controls hidden">
     <div id="joy-zone" class="joy-zone">
       <div class="joy-base">
         <div id="joy-knob" class="joy-knob"></div>
       </div>
     </div>
-    <div class="touch-actions">
-      <button id="btn-touch-shadow" class="touch-btn touch-coop" type="button">BAYANG</button>
-      <button id="btn-touch-interact" class="touch-btn touch-interact" type="button">AKSI (G)</button>
-      <button id="btn-touch-revive" class="touch-btn touch-revive" type="button">TOLONG</button>
-      <button id="btn-touch-coop" class="touch-btn touch-coop" type="button">GABUNG</button>
-      <button id="btn-touch-jump" class="touch-btn touch-jump" type="button">LOMPAT</button>
-      <button id="btn-touch-attack" class="touch-btn touch-attack" type="button">PUKUL</button>
+
+    <div class="mobile-arc">
+      <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">BAYANG</button>
+      <button id="btn-touch-coop" class="m-btn m-coop" type="button">GABUNG</button>
+      <button id="btn-touch-action" class="m-btn m-action" type="button">TARIK / G</button>
+      <button id="btn-touch-jump" class="m-btn m-jump" type="button">LOMPAT</button>
+      <button id="btn-touch-attack" class="m-btn m-attack" type="button">PUKUL</button>
     </div>
   </div>
 

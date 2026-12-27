@@ -1,115 +1,116 @@
-// Shared geometric layout for Tahap 1-3:
-// "Aula Gerbang Cahaya" + "Anjungan Cermin Timur" + "Jurang Jembatan Bayang & Altar Segel Utara"
+// Chained 4-Zone Temple Expedition Map (76m continuous 3D world: z = +28 to z = -42)
+// Zona 1: Halaman Gerbang (z = +28 .. +10, y = 0) — Push/Pull Block & Drum -> Courtyard Gate
+// Zona 2: Aula Pilar & Anjungan Cahaya (z = +10 .. -14, y = 0..4) — Hold Lever so Sunbeam reaches Mirror 2 -> Balcony Gate
+// Zona 3: Jurang Jembatan Bayang (z = -14 .. -25, y = 4) — Shadow-only Bridge + Co-op Chat Guidance
+// Zona 4: Pelataran Segel & Pintu Bos (z = -25 .. -40, y = 4) — Elite Guards + Dual-World 3-Digit Seal
 
 export const HALL_BOUNDS = {
   minX: -11.4,
   maxX: 11.4,
-  minZ: -30.2,
-  maxZ: 9.4,
+  minZ: -39.5,
+  maxZ: 27.2,
 };
 
+// Players now begin their expedition in Zona 1: Halaman Gerbang Kuil!
 export const SPAWN_POINTS = {
-  ayah: { x: -2.4, y: 0.15, z: 4.8, yaw: Math.PI },
-  anak: { x: 0.0, y: 0.15, z: 5.4, yaw: Math.PI },
-  pemanah: { x: 2.4, y: 0.15, z: 4.8, yaw: Math.PI },
+  ayah: { x: -2.4, y: 0.15, z: 24.0, yaw: Math.PI },
+  anak: { x: 0.0, y: 0.15, z: 24.8, yaw: Math.PI },
+  pemanah: { x: 2.4, y: 0.15, z: 24.0, yaw: Math.PI },
 };
 
-// Puzzle coordinates (shared between server physics & client 3D visuals)
 export const PUZZLE_POS = {
-  // Puzzle 1: Heavy Block & Pressure Plate (West nave floor)
-  blockStart: { x: -8.4, y: 0.0, z: 4.6 },
-  blockHalfSize: 1.05,
-  blockPlate: { x: -8.4, y: 0.0, z: -1.2, radius: 1.15 },
+  // --- ZONA 1 (Halaman Kuil): Push & Pull Heavy Block (Ayah) + Rolling Drum (Any Hero) ---
+  blockStart: { x: -5.6, y: 0.0, z: 19.6 },
+  blockHalfSize: 0.92,
+  blockPlate: { x: -5.6, y: 0.0, z: 13.6, radius: 0.95 },
 
-  // Puzzle 2: Hold Lever & East Mirror Alcove Gate (East nave floor)
-  lever: { x: 5.0, y: 0.0, z: 4.2, radius: 1.75 },
-  eastGateCollider: { cx: 7.4, cy: 2.0, cz: 0.0, hx: 0.35, hy: 2.0, hz: 2.6 },
-  eastLatchPlate: { x: 9.5, y: 0.0, z: 1.6, radius: 1.35 },
+  drumStart: { x: 5.6, y: 0.0, z: 19.6 },
+  drumRadius: 0.72,
+  drumPlate: { x: 5.6, y: 0.0, z: 13.6, radius: 0.95 },
 
-  // Puzzle 4: Light Beam & 2 Rotating Mirrors -> Focus Crystal
-  lightSource: { x: -11.6, y: 1.35, z: 1.6 },
-  mirror1: { x: -3.6, y: 0.0, z: 1.6, targetStep: 2 }, // East-ish toward Mirror 2
-  mirror2: { x: 9.2, y: 0.0, z: 1.6, targetStep: 7 }, // Up-North-West toward Balcony Focus Crystal
+  // Courtyard Main Entrance Gate into Zona 2 Hall (at z = +10.0, x = -2.6..+2.6)
+  courtyardGateCollider: { cx: 0.0, cy: 2.2, cz: 10.1, hx: 2.6, hy: 2.2, hz: 0.45 },
+
+  // --- ZONA 2 (Aula Pilar): Lever opens East Portcullis so Light Beam reaches Mirror 2 ---
+  lever: { x: 4.6, y: 0.0, z: 4.4, radius: 1.7 },
+  eastGateCollider: { cx: 7.4, cy: 2.0, cz: 0.4, hx: 0.35, hy: 2.0, hz: 2.8 },
+  eastLatchPlate: { x: 9.5, y: 0.0, z: -1.1, radius: 1.3 },
+
+  lightSource: { x: -11.6, y: 1.45, z: 1.6 },
+  mirror1: { x: -3.6, y: 0.0, z: 1.6, targetStep: 2 }, // Aims East through portcullis toward Mirror 2
+  mirror2: { x: 9.2, y: 0.0, z: 1.6, targetStep: 7 }, // Aims North-West up to Balcony Focus Crystal
   focusCrystal: { x: 0.0, y: 4.9, z: -6.1 },
 
-  // North Balcony Gate (opens when Puzzle 1 + 2 + 4 are solved!)
+  // North Balcony Doorway Gate into Zona 3 Chasm (z = -14.1)
   northGateCollider: { cx: 0.0, cy: 6.0, cz: -14.1, hx: 2.4, hy: 2.2, hz: 0.45 },
 
-  // Puzzle 3: Invisible Shadow Bridge zig-zag segments across the North Chasm (y = 4.0)
+  // --- ZONA 3 (Jurang Jembatan Bayang, y = 4.0) ---
   shadowBridgeSegments: [
-    // Seg 1: straight North from gate (x = 0, z = -13.8..-17.6)
-    { cx: 0.0, cy: 3.75, cz: -15.7, hx: 1.35, hy: 0.25, hz: 1.95 },
-    // Seg 2: turn West (x = -4.2..+1.3, z = -17.6)
-    { cx: -1.45, cy: 3.75, cz: -17.6, hx: 2.85, hy: 0.25, hz: 1.25 },
-    // Seg 3: advance North along West lane (x = -4.0, z = -17.6..-21.6)
-    { cx: -4.0, cy: 3.75, cz: -19.6, hx: 1.35, hy: 0.25, hz: 2.05 },
-    // Seg 4: shift East across chasm (x = -4.0..+1.6, z = -21.6)
-    { cx: -1.2, cy: 3.75, cz: -21.6, hx: 2.9, hy: 0.25, hz: 1.25 },
-    // Seg 5: final approach into North Altar (x = +1.4, z = -21.6..-24.8)
-    { cx: 1.4, cy: 3.75, cz: -23.2, hx: 1.35, hy: 0.25, hz: 1.75 },
+    { cx: 0.0, cy: 3.75, cz: -15.7, hx: 1.4, hy: 0.25, hz: 1.95 },
+    { cx: -1.45, cy: 3.75, cz: -17.6, hx: 2.85, hy: 0.25, hz: 1.3 },
+    { cx: -4.0, cy: 3.75, cz: -19.6, hx: 1.4, hy: 0.25, hz: 2.05 },
+    { cx: -1.2, cy: 3.75, cz: -21.6, hx: 2.9, hy: 0.25, hz: 1.3 },
+    { cx: 1.4, cy: 3.75, cz: -23.3, hx: 1.4, hy: 0.25, hz: 1.85 },
   ],
 
-  // Twin co-op arrival plates on the North Chasm Altar
-  altarPlateLeft: { x: -2.2, y: 4.0, z: -26.2, radius: 1.4 },
-  altarPlateRight: { x: 2.2, y: 4.0, z: -26.2, radius: 1.4 },
+  // --- ZONA 4 (Pelataran Segel & Gerbang Ruang Bos, z = -24.6 .. -40.0, y = 4.0) ---
+  altarPlateLeft: { x: -2.4, y: 4.0, z: -26.4, radius: 1.4 },
+  altarPlateRight: { x: 2.4, y: 4.0, z: -26.4, radius: 1.4 },
 
-  // Puzzle 5: 3-Digit Dual-World Runes & Altar Keypad
-  runeLight: { x: -9.2, y: 5.5, z: -13.3 }, // Digit 1: visible in Light World
-  runeShadow: { x: 9.2, y: 5.5, z: -13.3 }, // Digit 2: visible ONLY in Shadow World
-  keypadAltar: { x: 0.0, y: 4.0, z: -28.4, radius: 2.8 },
+  runeLight: { x: -9.2, y: 5.5, z: -13.3 },
+  runeShadow: { x: 9.2, y: 5.5, z: -13.3 },
+  keypadAltar: { x: 0.0, y: 4.0, z: -36.2, radius: 3.2 },
 };
 
-// Static always-on world colliders
 export const STATIC_COLLIDERS = [
-  // Main floor (x: -12..12, z: -10..10, top at y = 0)
-  { cx: 0, cy: -0.5, cz: 0, hx: 12.2, hy: 0.5, hz: 10.5 },
+  // ZONA 1: Courtyard Floor (x: -12..12, z: 10..28, top at y = 0)
+  { cx: 0, cy: -0.5, cz: 19.0, hx: 12.2, hy: 0.5, hz: 9.2 },
+  // Courtyard Outer Perimeter Walls (South z = 28, West x = -12, East x = +12)
+  { cx: 0, cy: 3.0, cz: 28.0, hx: 12.5, hy: 3.5, hz: 0.5 },
+  { cx: -12.2, cy: 3.0, cz: 19.0, hx: 0.5, hy: 3.5, hz: 9.5 },
+  { cx: 12.2, cy: 3.0, cz: 19.0, hx: 0.5, hy: 3.5, hz: 9.5 },
+
+  // Dividing Facade Wall between Zona 1 Courtyard & Zona 2 Hall at z = +10.1 (leaving central 4.8m gate opening!)
+  { cx: -7.4, cy: 4.0, cz: 10.1, hx: 4.9, hy: 4.5, hz: 0.5 },
+  { cx: 7.4, cy: 4.0, cz: 10.1, hx: 4.9, hy: 4.5, hz: 0.5 },
+
+  // ZONA 2: Main Pillared Hall Floor (x: -12..12, z: -10..10, top at y = 0)
+  { cx: 0, cy: -0.5, cz: 0, hx: 12.2, hy: 0.5, hz: 10.2 },
 
   // Elevated North Balcony floor (x: -12..12, z: -14..-6, top at y = 4.0)
   { cx: 0, cy: 3.75, cz: -10.0, hx: 12.2, hy: 0.25, hz: 4.0 },
-
-  // Under-balcony solid stone plinths flanking the central stairs
   { cx: -7.35, cy: 2.0, cz: -10.0, hx: 4.65, hy: 2.0, hz: 4.0 },
   { cx: 7.35, cy: 2.0, cz: -10.0, hx: 4.65, hy: 2.0, hz: 4.0 },
 
-  // North Balcony Wall Left & Right of the Central Doorway (leaving x = -2.1..+2.1 open when gate opens!)
+  // North Balcony Wall Left & Right of Central Doorway (z = -14.2)
   { cx: -7.2, cy: 6.0, cz: -14.2, hx: 5.1, hy: 3.0, hz: 0.5 },
   { cx: 7.2, cy: 6.0, cz: -14.2, hx: 5.1, hy: 3.0, hz: 0.5 },
 
-  // North Chasm Sanctuary Altar platform across the abyss (x: -6..+6, z: -24.6..-30.6, top at y = 4.0)
-  { cx: 0, cy: 3.75, cz: -27.6, hx: 6.2, hy: 0.25, hz: 3.0 },
-  // Altar back & side low railings so players don't walk off the far North edge
-  { cx: 0, cy: 5.0, cz: -30.6, hx: 6.4, hy: 1.5, hz: 0.4 },
-  { cx: -6.2, cy: 5.0, cz: -27.6, hx: 0.4, hy: 1.5, hz: 3.0 },
-  { cx: 6.2, cy: 5.0, cz: -27.6, hx: 0.4, hy: 1.5, hz: 3.0 },
+  // Hall West & East Perimeter Walls (z = -14..+10)
+  { cx: -12.2, cy: 4.0, cz: -2.0, hx: 0.5, hy: 5.0, hz: 12.5 },
+  { cx: 12.2, cy: 4.0, cz: -2.0, hx: 0.5, hy: 5.0, hz: 12.5 },
 
-  // South entrance wall (z = 10)
-  { cx: 0, cy: 4.0, cz: 10.2, hx: 12.5, hy: 5.0, hz: 0.5 },
-  // West wall (x = -12)
-  { cx: -12.2, cy: 4.0, cz: -2.0, hx: 0.5, hy: 5.0, hz: 13.0 },
-  // East wall (x = +12)
-  { cx: 12.2, cy: 4.0, cz: -2.0, hx: 0.5, hy: 5.0, hz: 13.0 },
+  // East Mirror Alcove Side Walls (boxing x = 7.4..12, z = -2.4..+3.2)
+  { cx: 9.7, cy: 2.0, cz: -2.5, hx: 2.4, hy: 2.0, hz: 0.3 },
+  { cx: 9.7, cy: 2.0, cz: 3.3, hx: 2.4, hy: 2.0, hz: 0.3 },
 
-  // East Mirror Alcove permanent side walls (boxing x = 7.4..12, z = -2.6..+2.6 so only the front gate at x = 7.4 enters!)
-  { cx: 9.7, cy: 2.0, cz: -2.7, hx: 2.4, hy: 2.0, hz: 0.3 },
-  { cx: 9.7, cy: 2.0, cz: 2.7, hx: 2.4, hy: 2.0, hz: 0.3 },
-
-  // Balcony stone railings along z = -6.0 (leaving central opening x = -2.4..2.4 for stairs)
+  // Balcony stone railings along z = -6.0
   { cx: -7.2, cy: 4.55, cz: -6.0, hx: 4.7, hy: 0.6, hz: 0.3 },
   { cx: 7.2, cy: 4.55, cz: -6.0, hx: 4.7, hy: 0.6, hz: 0.3 },
 
-  // Giant Nave Pillars (4 main floor pillars)
-  { cx: -6.0, cy: 4.0, cz: 2.0, hx: 1.05, hy: 4.0, hz: 0.9 },
-  { cx: 6.0, cy: 4.0, cz: 2.0, hx: 1.05, hy: 4.0, hz: 0.9 },
-  { cx: -6.0, cy: 4.0, cz: -3.0, hx: 1.05, hy: 4.0, hz: 0.9 },
-  { cx: 6.0, cy: 4.0, cz: -3.0, hx: 1.05, hy: 4.0, hz: 0.9 },
+  // Giant Nave Pillars (4 main floor + 2 balcony)
+  { cx: -6.0, cy: 4.0, cz: 2.0, hx: 0.95, hy: 4.0, hz: 0.85 },
+  { cx: 6.0, cy: 4.0, cz: 2.0, hx: 0.95, hy: 4.0, hz: 0.85 },
+  { cx: -6.0, cy: 4.0, cz: -3.0, hx: 0.95, hy: 4.0, hz: 0.85 },
+  { cx: 6.0, cy: 4.0, cz: -3.0, hx: 0.95, hy: 4.0, hz: 0.85 },
+  { cx: -8.0, cy: 6.0, cz: -10.0, hx: 0.95, hy: 2.2, hz: 0.85 },
+  { cx: 8.0, cy: 6.0, cz: -10.0, hx: 0.95, hy: 2.2, hz: 0.85 },
 
-  // Upper Balcony Pillars (2)
-  { cx: -8.0, cy: 6.0, cz: -10.0, hx: 1.0, hy: 2.2, hz: 0.9 },
-  { cx: 8.0, cy: 6.0, cz: -10.0, hx: 1.0, hy: 2.2, hz: 0.9 },
-
-  // Decorative crates/barrels clusters
-  { cx: -10.4, cy: 0.8, cz: 7.2, hx: 0.9, hy: 0.8, hz: 0.9 },
-  { cx: 9.8, cy: 0.8, cz: 5.8, hx: 1.0, hy: 0.8, hz: 1.0 },
+  // ZONA 4: Expanded Upper Sanctuary Courtyard & Boss Seal Forecourt (x: -8..+8, z: -24.6..-40.0, top at y = 4.0)
+  { cx: 0, cy: 3.75, cz: -32.3, hx: 8.2, hy: 0.25, hz: 7.7 },
+  { cx: 0, cy: 5.5, cz: -40.2, hx: 8.4, hy: 2.0, hz: 0.45 },
+  { cx: -8.2, cy: 5.2, cz: -32.3, hx: 0.4, hy: 1.5, hz: 7.7 },
+  { cx: 8.2, cy: 5.2, cz: -32.3, hx: 0.4, hy: 1.5, hz: 7.7 },
 ];
 
 export const STAIR_RAMP = {

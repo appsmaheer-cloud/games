@@ -35,53 +35,53 @@ const DEFAULT_NAMES = {
 const ROLE_STATS = {
   ayah: {
     maxHp: 135,
-    range: 2.55,
-    arcCos: 0.15,
-    damage: [24, 28, 42],
-    knockback: [2.4, 2.8, 5.2],
+    range: 2.75,
+    arcCos: 0.05,
+    damage: [26, 30, 44],
+    knockback: [2.6, 3.2, 5.6],
     projectileOn3: null,
   },
   anak: {
-    maxHp: 100,
-    range: 2.6,
-    arcCos: 0.2,
-    damage: [18, 22, 34],
-    knockback: [1.8, 2.2, 4.0],
+    maxHp: 105,
+    range: 2.75,
+    arcCos: 0.1,
+    damage: [20, 24, 36],
+    knockback: [2.0, 2.4, 4.2],
     projectileOn3: "light_bolt",
   },
   pemanah: {
-    maxHp: 110,
-    range: 2.45,
-    arcCos: 0.2,
-    damage: [20, 24, 36],
-    knockback: [1.9, 2.3, 4.2],
+    maxHp: 115,
+    range: 2.85,
+    arcCos: 0.1,
+    damage: [22, 26, 38],
+    knockback: [2.0, 2.5, 4.4],
     projectileOn3: "arrow_dart",
   },
 };
 
 const ENEMY_TYPES = {
   minion: {
-    name: "Pengintai Tulang",
-    maxHp: 65,
-    speed: 3.35,
+    name: "Pengintai",
+    maxHp: 60,
+    speed: 3.4,
     attackRange: 1.75,
     windup: 0.35,
     duration: 0.72,
-    cooldown: 1.25,
-    damage: 11,
+    cooldown: 1.3,
+    damage: 10,
   },
   warrior: {
-    name: "Penjaga Perisai",
-    maxHp: 125,
-    speed: 2.35,
+    name: "Penjaga",
+    maxHp: 120,
+    speed: 2.45,
     attackRange: 2.05,
-    windup: 0.52,
-    duration: 0.95,
+    windup: 0.5,
+    duration: 0.92,
     cooldown: 1.75,
-    damage: 18,
+    damage: 16,
   },
   mage: {
-    name: "Perapal Bayang",
+    name: "Perapal",
     maxHp: 75,
     speed: 2.5,
     preferredMin: 5.2,
@@ -90,23 +90,24 @@ const ENEMY_TYPES = {
     windup: 0.5,
     duration: 0.9,
     cooldown: 2.3,
-    damage: 14,
+    damage: 13,
     ranged: true,
   },
 };
 
+// Nimble, light, responsive character physics ("jangan terlalu berat / kaku")
 const MOVE_CONFIG = {
-  walkSpeed: 4.3,
-  runSpeed: 7.4,
-  pushSpeed: 3.1,
-  accel: 26.0,
-  decel: 22.0,
-  airAccel: 11.0,
-  turnSpeed: 10.5,
-  gravity: -23.0,
-  jumpVelocity: 9.2,
-  capsuleHalfHeight: 0.55,
-  capsuleRadius: 0.42,
+  walkSpeed: 5.7, // Agile brisk default jog!
+  runSpeed: 8.6, // Fast sprint!
+  pushSpeed: 3.6, // Smooth responsive push & pull!
+  accel: 52.0,
+  decel: 44.0,
+  airAccel: 22.0,
+  turnSpeed: 16.5,
+  gravity: -25.0,
+  jumpVelocity: 10.3,
+  capsuleHalfHeight: 0.52,
+  capsuleRadius: 0.38,
 };
 
 function normalizeAngle(a) {
@@ -140,11 +141,11 @@ export class TempleRoom extends Room {
     this.setState(new TempleState());
     this.state.roomCode = roomCode;
 
-    // Generate deterministic or random 3-digit Dual-World Seal Code (digits 1..9)
-    // Secret Shadow Digit is ONLY sent privately to Anak when inShadow === true!
     this.state.puzzle.lightDigit = 4;
     this.shadowDigitSecret = 7;
     this.state.puzzle.crystalDigit = 2;
+    this.hallWaveSpawned = false;
+    this.sanctuaryWaveSpawned = false;
 
     await ensureRapier();
     this.world = new RAPIER.World({ x: 0.0, y: MOVE_CONFIG.gravity, z: 0.0 });
@@ -158,9 +159,8 @@ export class TempleRoom extends Room {
 
     this.buildStaticWorld();
     this.buildDynamicPuzzleBodies();
-    this.spawnWave(1);
+    this.spawnZoneEnemies("courtyard");
 
-    // Player movement & combat inputs
     this.onMessage("input", (client, data) => {
       const inp = this.inputs.get(client.sessionId);
       if (!inp || !data || typeof data !== "object") return;
@@ -171,20 +171,30 @@ export class TempleRoom extends Room {
       inp.mz = len > 1 ? mz / len : mz;
       inp.run = Boolean(data.run);
       inp.revive = Boolean(data.revive);
-      inp.holdInteract = Boolean(data.holdInteract);
+      inp.grab = Boolean(data.grab); // Hold G / Aksi to PULL block or drum!
       if (data.jump) inp.jumpQueued = true;
       if (data.attack) inp.attackQueued = true;
       if (data.coop) inp.coopQueued = true;
       if (data.interact) inp.interactQueued = true;
     });
 
-    // Toggle Shadow World (exclusively for Anak / Penyihir Cilik!)
+    // Dedicated 0ms instant attack packet so pressing J / Click / Mobile PUKUL never waits for movement tick!
+    this.onMessage("attack_now", (client, data) => {
+      const inp = this.inputs.get(client.sessionId);
+      if (!inp) return;
+      inp.attackQueued = true;
+      if (typeof data?.yaw === "number" && !Number.isNaN(data.yaw)) {
+        const p = this.state.players.get(client.sessionId);
+        if (p && !p.downed) p.yaw = data.yaw;
+      }
+    });
+
     this.onMessage("toggle_shadow", (client) => {
       const player = this.state.players.get(client.sessionId);
       if (!player || player.downed) return;
       if (player.role !== "anak") {
         client.send("puzzle_notice", {
-          text: "Hanya Anak (Penyihir Cilik) yang dapat melihat & masuk Dunia Bayang!",
+          text: "Hanya Anak (Penyihir) yang bisa masuk Dunia Bayang.",
         });
         return;
       }
@@ -205,13 +215,10 @@ export class TempleRoom extends Room {
       });
     });
 
-    // Family Co-op Chat (for guiding Ayah across the Shadow Bridge & sharing digits)
     this.onMessage("chat", (client, data) => {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
-      const text = String(data?.text || "")
-        .trim()
-        .slice(0, 90);
+      const text = String(data?.text || "").trim().slice(0, 90);
       if (!text) return;
       this.broadcast("chat_msg", {
         senderId: client.sessionId,
@@ -221,14 +228,13 @@ export class TempleRoom extends Room {
       });
     });
 
-    // Submit 3-Digit Dual-World Keypad Code
     this.onMessage("submit_code", (client, data) => {
       const player = this.state.players.get(client.sessionId);
       if (!player || player.downed) return;
       const pz = this.state.puzzle;
       if (!pz.bridgeSolved) {
         client.send("puzzle_notice", {
-          text: "Seberangi Jembatan Bayang bersama temanmu dan injak 2 Pelat Altar dulu!",
+          text: "Injak 2 Pelat Kembar bersama teman di Pelataran Utara dulu.",
         });
         return;
       }
@@ -236,9 +242,9 @@ export class TempleRoom extends Room {
         player.x - PUZZLE_POS.keypadAltar.x,
         player.z - PUZZLE_POS.keypadAltar.z
       );
-      if (dist > 4.2) {
+      if (dist > 4.8) {
         client.send("puzzle_notice", {
-          text: "Dekati Altar Kunci Segel di ujung utara terlebih dahulu.",
+          text: "Dekati Gerbang Segel Utara terlebih dahulu.",
         });
         return;
       }
@@ -254,40 +260,44 @@ export class TempleRoom extends Room {
         });
       } else {
         client.send("puzzle_notice", {
-          text: `Kode ${code || "---"} belum tepat. Gabungkan Angka Cahaya, Angka Bayang (dilihat Anak), dan Angka Kristal!`,
+          text: `Kode ${code || "---"} belum tepat. Gabungkan Angka Cahaya, Bayang, dan Kristal.`,
         });
       }
     });
 
-    // Contextual Hint Button ("Ada tombol petunjuk dan ulang agar tidak buntu")
     this.onMessage("request_hint", (client) => {
       client.send("puzzle_notice", { text: this.getCurrentHint() });
     });
 
-    // Reset Active Puzzle Button ("Ulang agar tidak buntu")
-    this.onMessage("reset_puzzle", (client) => {
+    this.onMessage("reset_puzzle", () => {
       this.resetPuzzleProgress();
       this.broadcast("puzzle_notice", {
-        text: "Teka-teki dikembalikan ke posisi aman oleh keluarga.",
+        text: "Posisi balok, drum & teka-teki aktif direset.",
       });
     });
 
     this.onMessage("reset_wave", () => {
-      this.resetPartyAndWave(this.state.wave || 1);
+      this.spawnActiveZoneWave();
     });
 
-    // Test & debug helpers
     this.onMessage("debug_combat", (client, data) => {
       if (!data || typeof data !== "object") return;
       if (data.action === "force_down") {
         const targetId = data.targetId || client.sessionId;
+        const tPhys = this.bodies.get(targetId);
+        if (tPhys) tPhys.invulnTimer = 0;
         this.applyDamageToPlayer(targetId, 999);
       } else if (data.action === "fill_energy") {
         this.state.teamEnergy = 100;
       } else if (data.action === "spawn_wave") {
-        this.spawnWave(Number(data.wave) || 1);
+        this.spawnZoneEnemies(data.zone || "hall");
       } else if (data.action === "clear_enemies") {
         this.clearEnemiesAndProjectiles();
+      } else if (data.action === "open_courtyard") {
+        this.state.puzzle.blockSolved = true;
+        this.state.puzzle.drumSolved = true;
+        this.state.puzzle.courtyardGateOpen = true;
+        setKinematicPos(this.courtyardGateBody, 0, -5.0, PUZZLE_POS.courtyardGateCollider.cz);
       } else if (data.action === "teleport") {
         const phys = this.bodies.get(client.sessionId);
         const p = this.state.players.get(client.sessionId);
@@ -307,28 +317,25 @@ export class TempleRoom extends Room {
       }
     });
 
-    this.setPatchRate(50);
+    this.setPatchRate(33); // 30 Hz crisp state sync!
     this.setSimulationInterval((dtMs) => this.stepSimulation(dtMs / 1000), 1000 / 60);
   }
 
   getCurrentHint() {
     const pz = this.state.puzzle;
-    if (!pz.blockSolved) {
-      return "Petunjuk 1/5: Minta Ayah (Ksatria) mendorong Balok Raksasa di sisi kiri aula menuju Pelat Emas di utaranya!";
-    }
-    if (!pz.leverLatched) {
-      return "Petunjuk 2/5: Satu pemain tahan Tuas di kanan aula agar jeruji terbuka, sementara teman menyeberang menginjak Pengait di dalam!";
+    if (!pz.courtyardGateOpen) {
+      return "Zona 1 (Halaman): Ayah dorong/tarik (tahan G) Balok Kiri ke pelat kiri, teman dorong/tarik Drum Kanan ke pelat kanan!";
     }
     if (!pz.mirrorSolved) {
-      return "Petunjuk 3/5: Putar Cermin 1 & Cermin 2 (tombol G) agar sinar matahari memantul ke Kristal Balkon! Anak bisa melihat arah sasaran Cermin 2 di Dunia Bayang (Q).";
+      return "Zona 2 (Aula): Arahkan Cermin 1 (G) ke timur. 1 pemain tahan Tuas agar jeruji turun & cahaya tembus ke Cermin 2, teman masuk memutar Cermin 2 ke Kristal Balkon!";
     }
     if (!pz.bridgeSolved) {
-      return "Petunjuk 4/5: Gerbang Utara terbuka! Anak masuk Dunia Bayang (Q) untuk melihat Jembatan Bayang, lalu pandu Ayah lewat Obrolan ke 2 Pelat Altar Seberang!";
+      return "Zona 3 (Jurang): Anak aktifkan Dunia Bayang (Q) untuk melihat Jembatan Bayang & memandu Ayah ke 2 Pelat Kembar Seberang!";
     }
     if (!pz.keypadSolved) {
-      return "Petunjuk 5/5: Masukkan 3 angka pada Segel Altar (G): Digit 1 di Prasasti Cahaya (kiri balkon), Digit 2 di Prasasti Bayang (kanan balkon, khusus Anak), Digit 3 di Kristal Fokus!";
+      return "Zona 4 (Pelataran Segel): Buka kunci 3 angka di Gerbang Utara (G) dari Angka Cahaya (kiri balkon), Bayang (kanan balkon - Anak), & Kristal!";
     }
-    return "Semua segel Tahap 3 telah terbuka! Kalian tim keluarga yang hebat!";
+    return "Seluruh 4 Zona berhasil diselesaikan!";
   }
 
   buildStaticWorld() {
@@ -353,21 +360,41 @@ export class TempleRoom extends Room {
   buildDynamicPuzzleBodies() {
     const worldGroup = (0x0001 << 16) | 0xffff;
 
-    // 1. Movable Heavy Block
-    const bPos = PUZZLE_POS.blockStart;
+    // 1. Courtyard Heavy Stone Block (Ayah push & pull)
+    const bs = PUZZLE_POS.blockStart;
     this.blockBody = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(bPos.x, 1.05, bPos.z)
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(bs.x, 0.92, bs.z)
     );
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(
         PUZZLE_POS.blockHalfSize,
-        1.05,
+        0.92,
         PUZZLE_POS.blockHalfSize
       ).setCollisionGroups(worldGroup),
       this.blockBody
     );
 
-    // 2. East Alcove Gate (moves down below floor when open)
+    // 2. Courtyard Wooden Drum (Any player push & pull!)
+    const ds = PUZZLE_POS.drumStart;
+    this.drumBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ds.x, 0.85, ds.z)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.68, 0.85, 0.68).setCollisionGroups(worldGroup),
+      this.drumBody
+    );
+
+    // 3. Courtyard Entrance Gate (at z = +10.1)
+    const cg = PUZZLE_POS.courtyardGateCollider;
+    this.courtyardGateBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(cg.cx, cg.cy, cg.cz)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(cg.hx, cg.hy, cg.hz).setCollisionGroups(worldGroup),
+      this.courtyardGateBody
+    );
+
+    // 4. East Mirror Alcove Gate (blocks both players AND the light beam until Lever is held!)
     const eg = PUZZLE_POS.eastGateCollider;
     this.eastGateBody = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(eg.cx, eg.cy, eg.cz)
@@ -377,7 +404,7 @@ export class TempleRoom extends Room {
       this.eastGateBody
     );
 
-    // 3. North Balcony Doorway Gate (moves down/aside when open)
+    // 5. North Balcony Gate (into Shadow Bridge Chasm)
     const ng = PUZZLE_POS.northGateCollider;
     this.northGateBody = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ng.cx, ng.cy, ng.cz)
@@ -390,17 +417,21 @@ export class TempleRoom extends Room {
 
   resetPuzzleProgress() {
     const pz = this.state.puzzle;
-    if (!pz.northGateOpen) {
-      // Reset Hall puzzles (Block & Mirrors; keep latch if already latched unless unsolved)
+    if (!pz.courtyardGateOpen) {
       pz.blockX = PUZZLE_POS.blockStart.x;
       pz.blockZ = PUZZLE_POS.blockStart.z;
       pz.blockSolved = false;
-      setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
+      setKinematicPos(this.blockBody, pz.blockX, 0.92, pz.blockZ);
+
+      pz.drumX = PUZZLE_POS.drumStart.x;
+      pz.drumZ = PUZZLE_POS.drumStart.z;
+      pz.drumSolved = false;
+      setKinematicPos(this.drumBody, pz.drumX, 0.85, pz.drumZ);
+    } else if (!pz.northGateOpen) {
       pz.mirror1Step = 0;
       pz.mirror2Step = 3;
       pz.mirrorSolved = false;
     } else {
-      // Bring any chasm travelers safely back to North Balcony edge
       const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
       let idx = 0;
       this.state.players.forEach((p, id) => {
@@ -450,17 +481,16 @@ export class TempleRoom extends Room {
     this.state.enemies.set(id, st);
 
     const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
-    const rbDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-      x,
-      y + footOffset,
-      z
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + footOffset, z)
     );
-    const body = this.world.createRigidBody(rbDesc);
-    const colDesc = RAPIER.ColliderDesc.capsule(
-      MOVE_CONFIG.capsuleHalfHeight,
-      MOVE_CONFIG.capsuleRadius
-    ).setCollisionGroups((0x0004 << 16) | 0x0005);
-    const collider = this.world.createCollider(colDesc, body);
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.capsule(
+        MOVE_CONFIG.capsuleHalfHeight,
+        MOVE_CONFIG.capsuleRadius
+      ).setCollisionGroups((0x0004 << 16) | 0x0005),
+      body
+    );
     const controller = this.world.createCharacterController(0.08);
     controller.setUp({ x: 0, y: 1, z: 0 });
     controller.setMaxSlopeClimbAngle((55 * Math.PI) / 180);
@@ -480,69 +510,61 @@ export class TempleRoom extends Room {
       vz: 0,
       knockVx: 0,
       knockVz: 0,
-      spawnTimer: 0.7,
+      spawnTimer: 0.65,
       hitTimer: 0,
       hitstopTimer: 0,
       stunTimer: 0,
       attackTimer: 0,
       attackStruck: false,
-      cooldownTimer: 0.6 + Math.random() * 0.6,
+      cooldownTimer: 0.6 + Math.random() * 0.5,
       deathTimer: 0,
       dying: false,
     });
     return id;
   }
 
-  spawnWave(waveNum = 1) {
+  spawnZoneEnemies(zone = "courtyard") {
     this.clearEnemiesAndProjectiles();
-    this.state.wave = waveNum;
-
-    const layout = [
-      { kind: "minion", x: -3.6, y: 0.15, z: -0.4, yaw: 0 },
-      { kind: "warrior", x: 2.6, y: 0.15, z: -1.1, yaw: 0 },
-      { kind: "minion", x: 4.2, y: 0.15, z: 1.0, yaw: 0 },
-      { kind: "mage", x: -2.8, y: 4.15, z: -8.2, yaw: 0 },
-    ];
-
-    if (waveNum >= 2) {
-      layout.push({ kind: "warrior", x: -4.4, y: 4.15, z: -8.2, yaw: 0 });
-      layout.push({ kind: "mage", x: 4.6, y: 4.15, z: -8.2, yaw: 0 });
+    let layout = [];
+    if (zone === "courtyard") {
+      this.state.wave = 1;
+      layout = [
+        { kind: "minion", x: -2.2, y: 0.15, z: 16.5, yaw: 0 },
+        { kind: "warrior", x: 0.0, y: 0.15, z: 15.2, yaw: 0 },
+        { kind: "mage", x: 2.6, y: 0.15, z: 15.8, yaw: 0 },
+      ];
+    } else if (zone === "hall") {
+      this.state.wave = 2;
+      layout = [
+        { kind: "minion", x: -3.2, y: 0.15, z: 0.2, yaw: 0 },
+        { kind: "warrior", x: 2.2, y: 0.15, z: -0.8, yaw: 0 },
+        { kind: "mage", x: -2.4, y: 4.15, z: -8.2, yaw: 0 },
+      ];
+    } else if (zone === "sanctuary") {
+      this.state.wave = 3;
+      layout = [
+        { kind: "warrior", x: -3.2, y: 4.15, z: -31.5, yaw: 0 },
+        { kind: "warrior", x: 3.2, y: 4.15, z: -31.5, yaw: 0 },
+        { kind: "mage", x: 0.0, y: 4.15, z: -34.0, yaw: 0 },
+      ];
     }
-
     for (const item of layout) {
       this.spawnEnemy(item.kind, item.x, item.y, item.z, item.yaw);
     }
   }
 
-  resetPartyAndWave(waveNum = 1) {
+  spawnActiveZoneWave() {
+    const pz = this.state.puzzle;
     this.state.teamEnergy = 100;
-    this.state.players.forEach((p, id) => {
-      const spawn = SPAWN_POINTS[p.role] || SPAWN_POINTS.ayah;
+    this.state.players.forEach((p) => {
       const stats = ROLE_STATS[p.role] || ROLE_STATS.ayah;
       p.hp = stats.maxHp;
-      p.maxHp = stats.maxHp;
       p.downed = false;
       p.reviveProgress = 0;
-      p.comboStep = 0;
-      p.anim = "idle";
-      p.x = spawn.x;
-      p.y = spawn.y;
-      p.z = spawn.z;
-      p.yaw = spawn.yaw;
-      const phys = this.bodies.get(id);
-      if (phys) {
-        const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
-        setKinematicPos(phys.body, spawn.x, spawn.y + footOffset, spawn.z);
-        phys.vx = 0;
-        phys.vy = 0;
-        phys.vz = 0;
-        phys.attackTimer = 0;
-        phys.hitTimer = 0;
-        phys.standupTimer = 0;
-      }
     });
-    this.spawnWave(waveNum);
-    this.broadcast("combat_event", { type: "wave_start", wave: waveNum });
+    if (pz.bridgeSolved) this.spawnZoneEnemies("sanctuary");
+    else if (pz.courtyardGateOpen) this.spawnZoneEnemies("hall");
+    else this.spawnZoneEnemies("courtyard");
   }
 
   pickAvailableRole(requested) {
@@ -575,24 +597,19 @@ export class TempleRoom extends Room {
     player.anim = "idle";
     player.hp = stats.maxHp;
     player.maxHp = stats.maxHp;
-    player.downed = false;
-    player.reviveProgress = 0;
-    player.comboStep = 0;
-    player.inShadow = false;
     this.state.players.set(client.sessionId, player);
 
     const centerY = spawn.y + MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
-    const rbDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-      spawn.x,
-      centerY,
-      spawn.z
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, centerY, spawn.z)
     );
-    const body = this.world.createRigidBody(rbDesc);
-    const colDesc = RAPIER.ColliderDesc.capsule(
-      MOVE_CONFIG.capsuleHalfHeight,
-      MOVE_CONFIG.capsuleRadius
-    ).setCollisionGroups((0x0002 << 16) | 0x0001);
-    const collider = this.world.createCollider(colDesc, body);
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.capsule(
+        MOVE_CONFIG.capsuleHalfHeight,
+        MOVE_CONFIG.capsuleRadius
+      ).setCollisionGroups((0x0002 << 16) | 0x0001),
+      body
+    );
 
     const controller = this.world.createCharacterController(0.08);
     controller.setUp({ x: 0, y: 1, z: 0 });
@@ -624,7 +641,8 @@ export class TempleRoom extends Room {
       invulnTimer: 1.0,
       coopTimer: 0,
       standupTimer: 0,
-      pushingTimer: 0,
+      movePropMode: "", // "" | "push" | "pull"
+      movePropTimer: 0,
       pushNoticeCooldown: 0,
     });
 
@@ -633,7 +651,7 @@ export class TempleRoom extends Room {
       mz: 0,
       run: false,
       revive: false,
-      holdInteract: false,
+      grab: false,
       jumpQueued: false,
       attackQueued: false,
       coopQueued: false,
@@ -671,7 +689,7 @@ export class TempleRoom extends Room {
       vz: (dirZ / len) * speed,
       damage,
       fromPlayerId,
-      ttl: 3.2,
+      ttl: 2.8,
     });
   }
 
@@ -681,19 +699,19 @@ export class TempleRoom extends Room {
     if (!st || !actor || actor.dying) return false;
 
     st.hp = Math.max(0, st.hp - dmg);
-    actor.hitstopTimer = 0.08;
-    actor.hitTimer = 0.3;
+    actor.hitstopTimer = 0.055;
+    actor.hitTimer = 0.26;
     actor.attackTimer = 0;
     const kLen = Math.hypot(knockDirX, knockDirZ) || 1;
     actor.knockVx = (knockDirX / kLen) * knockSpeed;
     actor.knockVz = (knockDirZ / kLen) * knockSpeed;
 
-    this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 14);
+    this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 15);
 
     this.broadcast("combat_event", {
       type: "hit",
       x: st.x,
-      y: st.y + 1.1,
+      y: st.y + 1.05,
       z: st.z,
       dmg,
       comboStep,
@@ -703,7 +721,7 @@ export class TempleRoom extends Room {
 
     if (st.hp <= 0) {
       actor.dying = true;
-      actor.deathTimer = 0.72;
+      actor.deathTimer = 0.65;
       st.anim = "death";
       this.state.enemiesDefeated += 1;
     } else {
@@ -725,7 +743,7 @@ export class TempleRoom extends Room {
     this.broadcast("combat_event", {
       type: "player_hit",
       x: player.x,
-      y: player.y + 1.1,
+      y: player.y + 1.05,
       z: player.z,
       targetId: sessionId,
       dmg,
@@ -745,7 +763,7 @@ export class TempleRoom extends Room {
         z: player.z,
       });
     } else {
-      phys.hitTimer = 0.32;
+      phys.hitTimer = 0.25;
       player.anim = "hit";
     }
     return true;
@@ -758,7 +776,7 @@ export class TempleRoom extends Room {
     const knock = stats.knockback[idx];
 
     let aimYaw = player.yaw;
-    let bestDist = 4.6;
+    let bestDist = 5.2;
     this.state.enemies.forEach((en, eid) => {
       const act = this.enemyActors.get(eid);
       if (!act || act.dying) return;
@@ -767,7 +785,7 @@ export class TempleRoom extends Room {
       const dist = Math.hypot(dx, dz);
       if (dist < bestDist && Math.abs(en.y - player.y) < 2.2) {
         const toAngle = Math.atan2(dx, dz);
-        if (Math.abs(normalizeAngle(toAngle - player.yaw)) < 1.35) {
+        if (Math.abs(normalizeAngle(toAngle - player.yaw)) < 1.5) {
           bestDist = dist;
           aimYaw = toAngle;
         }
@@ -786,7 +804,7 @@ export class TempleRoom extends Room {
       const dz = en.z - player.z;
       const dist = Math.hypot(dx, dz);
       if (dist > stats.range || Math.abs(en.y - player.y) > 2.0) return;
-      const dot = dist < 0.65 ? 1 : (dx / dist) * fwdX + (dz / dist) * fwdZ;
+      const dot = dist < 0.75 ? 1 : (dx / dist) * fwdX + (dz / dist) * fwdZ;
       if (dot >= stats.arcCos) {
         if (this.applyDamageToEnemy(eid, dmg, dx || fwdX, dz || fwdZ, knock, sessionId, phys.comboStep)) {
           hitAny = true;
@@ -794,24 +812,24 @@ export class TempleRoom extends Room {
       }
     });
 
-    if (player.role === "anak" || (stats.projectileOn3 && phys.comboStep === 3)) {
+    if (player.role === "anak" || player.role === "pemanah") {
       const pKind = player.role === "anak" ? "light_bolt" : "arrow_dart";
       const pDmg = phys.comboStep === 3 ? dmg : Math.round(dmg * 0.85);
       this.spawnProjectile(
         pKind,
-        player.x + fwdX * 0.75,
-        player.y + 1.15,
-        player.z + fwdZ * 0.75,
+        player.x + fwdX * 0.7,
+        player.y + 1.05,
+        player.z + fwdZ * 0.7,
         fwdX,
         0,
         fwdZ,
-        13.5,
+        16.0,
         pDmg,
         sessionId
       );
     }
 
-    if (hitAny) phys.hitstopTimer = 0.075;
+    if (hitAny) phys.hitstopTimer = 0.045;
   }
 
   tryTriggerCoopSkill(sessionId, player, phys) {
@@ -820,8 +838,9 @@ export class TempleRoom extends Room {
     const partners = [];
     this.state.players.forEach((other, oid) => {
       if (oid === sessionId || other.downed) return;
-      const dist = Math.hypot(other.x - player.x, other.z - player.z);
-      if (dist <= 8.5) partners.push({ id: oid, state: other });
+      if (Math.hypot(other.x - player.x, other.z - player.z) <= 8.5) {
+        partners.push({ id: oid, state: other });
+      }
     });
 
     if (this.state.players.size >= 2 && partners.length === 0) {
@@ -835,7 +854,7 @@ export class TempleRoom extends Room {
     }
 
     this.state.teamEnergy = 0;
-    phys.coopTimer = 0.65;
+    phys.coopTimer = 0.55;
     phys.invulnTimer = 1.0;
 
     let sumX = player.x;
@@ -850,7 +869,7 @@ export class TempleRoom extends Room {
       participantIds.push(part.id);
       const pPhys = this.bodies.get(part.id);
       if (pPhys) {
-        pPhys.coopTimer = 0.65;
+        pPhys.coopTimer = 0.55;
         pPhys.invulnTimer = 1.0;
       }
     }
@@ -864,10 +883,9 @@ export class TempleRoom extends Room {
       if (!act || act.dying) return;
       const dx = en.x - cx;
       const dz = en.z - cz;
-      const dist = Math.hypot(dx, dz);
-      if (dist <= 8.0) {
+      if (Math.hypot(dx, dz) <= 8.5) {
         act.stunTimer = 1.5;
-        this.applyDamageToEnemy(eid, 75, dx || 0.1, dz || 1, 7.0, sessionId, 3);
+        this.applyDamageToEnemy(eid, 80, dx || 0.1, dz || 1, 7.2, sessionId, 3);
       }
     });
 
@@ -884,30 +902,26 @@ export class TempleRoom extends Room {
   handlePlayerInteractPress(sessionId, player) {
     const pz = this.state.puzzle;
 
-    // 1. Rotate Mirror 1 (West-center nave)
     const dM1 = Math.hypot(player.x - PUZZLE_POS.mirror1.x, player.z - PUZZLE_POS.mirror1.z);
-    if (dM1 <= 2.3 && player.y < 2.0) {
+    if (dM1 <= 2.4 && player.y < 2.0) {
       pz.mirror1Step = (pz.mirror1Step + 1) % 8;
       this.evaluateMirrorPuzzle();
       return;
     }
 
-    // 2. Rotate Mirror 2 (East alcove)
     const dM2 = Math.hypot(player.x - PUZZLE_POS.mirror2.x, player.z - PUZZLE_POS.mirror2.z);
-    if (dM2 <= 2.3 && player.y < 2.0) {
+    if (dM2 <= 2.4 && player.y < 2.0) {
       pz.mirror2Step = (pz.mirror2Step + 1) % 8;
       this.evaluateMirrorPuzzle();
       return;
     }
 
-    // 3. Open Keypad UI if near North Altar
     const dKey = Math.hypot(
       player.x - PUZZLE_POS.keypadAltar.x,
       player.z - PUZZLE_POS.keypadAltar.z
     );
-    if (dKey <= 3.6 && player.y > 2.5) {
-      const phys = this.bodies.get(sessionId);
-      phys?.client?.send("open_keypad", {
+    if (dKey <= 4.2 && player.y > 2.5) {
+      this.bodies.get(sessionId)?.client?.send("open_keypad", {
         bridgeSolved: pz.bridgeSolved,
         keypadSolved: pz.keypadSolved,
       });
@@ -917,6 +931,7 @@ export class TempleRoom extends Room {
   evaluateMirrorPuzzle() {
     const pz = this.state.puzzle;
     const wasSolved = pz.mirrorSolved;
+    // Notice! Light beam from Mirror 1 -> Mirror 2 ONLY passes when East Portcullis is open (Lever held or latched)!
     pz.mirrorSolved =
       pz.eastGateOpen &&
       pz.mirror1Step === PUZZLE_POS.mirror1.targetStep &&
@@ -926,101 +941,183 @@ export class TempleRoom extends Room {
       this.broadcast("combat_event", {
         type: "puzzle_solved",
         puzzle: "mirror",
-        text: "Cermin memantulkan sinar ke Kristal Fokus!",
+        text: "Sinar Cermin menembus ke Kristal Fokus! Gerbang Balkon Utara terbuka!",
       });
     }
+  }
+
+  // Unified Push AND Pull helper for both Heavy Stone Block & Wooden Drum!
+  stepMovableProp(clampedDt, propOpts) {
+    const {
+      xKey,
+      zKey,
+      solvedKey,
+      body,
+      centerY,
+      reach,
+      plate,
+      bounds,
+      ayahOnly,
+      solvedText,
+    } = propOpts;
+    const pz = this.state.puzzle;
+    if (pz[solvedKey]) return;
+
+    this.state.players.forEach((player, id) => {
+      if (player.downed || player.y > 1.5) return;
+      const phys = this.bodies.get(id);
+      const inp = this.inputs.get(id);
+      if (!phys || !inp) return;
+
+      const dx = pz[xKey] - player.x;
+      const dz = pz[zKey] - player.z;
+      const dist = Math.hypot(dx, dz);
+      const hasMove = Math.hypot(inp.mx, inp.mz) > 0.14;
+      if (!hasMove) return;
+
+      const inReach = Math.abs(dx) <= reach && Math.abs(dz) <= reach;
+      if (!inReach) return;
+
+      const dot = (dx / (dist || 1)) * inp.mx + (dz / (dist || 1)) * inp.mz;
+      const isPushing = dot > 0.28;
+      const isPulling = inp.grab && dot < -0.15 && dist <= reach + 0.35;
+
+      if (!isPushing && !isPulling) return;
+
+      if (ayahOnly && player.role !== "ayah") {
+        if (phys.pushNoticeCooldown <= 0) {
+          phys.pushNoticeCooldown = 2.5;
+          phys.client?.send("puzzle_notice", {
+            text: "Balok batu ini khusus kekuatan Ayah! Kamu bisa mendorong/menarik Drum Kayu di kanan.",
+          });
+        }
+        return;
+      }
+
+      let moveX = 0;
+      let moveZ = 0;
+      if (isPulling) {
+        // Pull smoothly in exact movement vector so blocks/drums easily pull out of any wall or corner!
+        moveX = inp.mx * MOVE_CONFIG.pushSpeed * clampedDt;
+        moveZ = inp.mz * MOVE_CONFIG.pushSpeed * clampedDt;
+        player.yaw = Math.atan2(dx, dz); // Keep facing the block/drum while pulling backward!
+      } else if (Math.abs(inp.mx) > Math.abs(inp.mz)) {
+        moveX = Math.sign(inp.mx) * MOVE_CONFIG.pushSpeed * clampedDt;
+      } else {
+        moveZ = Math.sign(inp.mz) * MOVE_CONFIG.pushSpeed * clampedDt;
+      }
+
+      let nextPropX = Math.min(bounds.maxX, Math.max(bounds.minX, pz[xKey] + moveX));
+      let nextPropZ = Math.min(bounds.maxZ, Math.max(bounds.minZ, pz[zKey] + moveZ));
+
+      if (isPulling) {
+        // Keep safe clearance so pulled block/drum never overlaps the pulling player's capsule!
+        const minGap = reach - 0.18;
+        const pDx = nextPropX - player.x;
+        const pDz = nextPropZ - player.z;
+        const pDist = Math.hypot(pDx, pDz) || 0.001;
+        if (pDist < minGap) {
+          nextPropX = player.x + (pDx / pDist) * minGap;
+          nextPropZ = player.z + (pDz / pDist) * minGap;
+        }
+      }
+
+      pz[xKey] = nextPropX;
+      pz[zKey] = nextPropZ;
+      setKinematicPos(body, pz[xKey], centerY, pz[zKey]);
+
+      phys.movePropMode = isPulling ? "pull" : "push";
+      phys.movePropTimer = 0.22;
+      player.anim = phys.movePropMode;
+
+      if (Math.hypot(pz[xKey] - plate.x, pz[zKey] - plate.z) <= plate.radius) {
+        pz[xKey] = plate.x;
+        pz[zKey] = plate.z;
+        setKinematicPos(body, pz[xKey], centerY, pz[zKey]);
+        pz[solvedKey] = true;
+        this.broadcast("combat_event", {
+          type: "puzzle_solved",
+          puzzle: solvedKey,
+          text: solvedText,
+        });
+      }
+    });
   }
 
   stepPuzzles(clampedDt) {
     const pz = this.state.puzzle;
 
-    // --- PUZZLE 1: Heavy Block pushed ONLY by Ayah (Knight) ---
-    if (!pz.blockSolved) {
-      this.state.players.forEach((player, id) => {
-        if (player.downed || player.y > 1.5) return;
-        const phys = this.bodies.get(id);
-        const inp = this.inputs.get(id);
-        if (!phys || !inp) return;
-        if (phys.pushNoticeCooldown > 0) {
-          phys.pushNoticeCooldown = Math.max(0, phys.pushNoticeCooldown - clampedDt);
-        }
+    this.state.players.forEach((_p, id) => {
+      const phys = this.bodies.get(id);
+      if (phys && phys.pushNoticeCooldown > 0) {
+        phys.pushNoticeCooldown = Math.max(0, phys.pushNoticeCooldown - clampedDt);
+      }
+    });
 
-        const dx = pz.blockX - player.x;
-        const dz = pz.blockZ - player.z;
-        const dist = Math.hypot(dx, dz);
-        const hasMove = Math.hypot(inp.mx, inp.mz) > 0.15;
+    // --- ZONA 1: Courtyard Heavy Block (Ayah) + Rolling Drum (Anyone) ---
+    this.stepMovableProp(clampedDt, {
+      xKey: "blockX",
+      zKey: "blockZ",
+      solvedKey: "blockSolved",
+      body: this.blockBody,
+      centerY: 0.92,
+      reach: 1.68,
+      plate: PUZZLE_POS.blockPlate,
+      bounds: { minX: -10.4, maxX: -1.5, minZ: 11.6, maxZ: 26.2 },
+      ayahOnly: true,
+      solvedText: "Balok Batu mengunci Pelat Kiri Halaman!",
+    });
 
-        const inBoxReach = Math.abs(dx) <= 1.75 && Math.abs(dz) <= 1.75;
-        if (inBoxReach && hasMove) {
-          const pushDot = (dx / (dist || 1)) * inp.mx + (dz / (dist || 1)) * inp.mz;
-          if (pushDot > 0.3) {
-            if (player.role !== "ayah") {
-              if (phys.pushNoticeCooldown <= 0) {
-                phys.pushNoticeCooldown = 2.5;
-                phys.client?.send("puzzle_notice", {
-                  text: "Balok batu terlalu berat! Hanya Ayah (Ksatria) yang kuat mendorongnya.",
-                });
-              }
-            } else {
-              let pushX = 0;
-              let pushZ = 0;
-              if (Math.abs(inp.mx) > Math.abs(inp.mz)) {
-                pushX = Math.sign(inp.mx) * MOVE_CONFIG.pushSpeed * clampedDt;
-              } else {
-                pushZ = Math.sign(inp.mz) * MOVE_CONFIG.pushSpeed * clampedDt;
-              }
-              pz.blockX = Math.min(-6.8, Math.max(-10.2, pz.blockX + pushX));
-              pz.blockZ = Math.min(6.5, Math.max(-2.2, pz.blockZ + pushZ));
-              setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
-              phys.pushingTimer = 0.25;
-              player.anim = "push";
+    this.stepMovableProp(clampedDt, {
+      xKey: "drumX",
+      zKey: "drumZ",
+      solvedKey: "drumSolved",
+      body: this.drumBody,
+      centerY: 0.85,
+      reach: 1.52,
+      plate: PUZZLE_POS.drumPlate,
+      bounds: { minX: 1.5, maxX: 10.4, minZ: 11.6, maxZ: 26.2 },
+      ayahOnly: false,
+      solvedText: "Drum Kayu mengunci Pelat Kanan Halaman!",
+    });
 
-              if (
-                Math.hypot(
-                  pz.blockX - PUZZLE_POS.blockPlate.x,
-                  pz.blockZ - PUZZLE_POS.blockPlate.z
-                ) <= 0.75
-              ) {
-                pz.blockX = PUZZLE_POS.blockPlate.x;
-                pz.blockZ = PUZZLE_POS.blockPlate.z;
-                setKinematicPos(this.blockBody, pz.blockX, 1.05, pz.blockZ);
-                pz.blockSolved = true;
-                this.broadcast("combat_event", {
-                  type: "puzzle_solved",
-                  puzzle: "block",
-                  text: "Balok Raksasa mengaktifkan Pelat Gerbang!",
-                });
-              }
-            }
-          }
-        }
+    if (pz.blockSolved && pz.drumSolved && !pz.courtyardGateOpen) {
+      pz.courtyardGateOpen = true;
+      setKinematicPos(this.courtyardGateBody, 0, -5.0, PUZZLE_POS.courtyardGateCollider.cz);
+      if (!this.hallWaveSpawned) {
+        this.hallWaveSpawned = true;
+        this.spawnZoneEnemies("hall");
+      }
+      this.broadcast("combat_event", {
+        type: "puzzle_solved",
+        puzzle: "courtyard_gate",
+        text: "Gerbang Utama Aula Pilar Terbuka!",
       });
     }
 
-    // --- PUZZLE 2: Hold Lever while Teammate Crosses into East Alcove ---
+    // --- ZONA 2: Hold Lever so Light Beam passes East Portcullis -> Mirror 2 ---
     let anyoneHoldingLever = false;
-    this.state.players.forEach((player, id) => {
+    this.state.players.forEach((player) => {
       if (player.downed || player.y > 1.8) return;
-      const dLever = Math.hypot(
-        player.x - PUZZLE_POS.lever.x,
-        player.z - PUZZLE_POS.lever.z
-      );
-      if (dLever <= PUZZLE_POS.lever.radius) {
+      if (
+        Math.hypot(player.x - PUZZLE_POS.lever.x, player.z - PUZZLE_POS.lever.z) <=
+        PUZZLE_POS.lever.radius
+      ) {
         anyoneHoldingLever = true;
       }
 
-      // Check inner East Latch Plate (only reachable when teammate holds the lever!)
       if (!pz.leverLatched && (pz.leverHeld || pz.eastGateOpen)) {
-        const dLatch = Math.hypot(
-          player.x - PUZZLE_POS.eastLatchPlate.x,
-          player.z - PUZZLE_POS.eastLatchPlate.z
-        );
-        if (dLatch <= PUZZLE_POS.eastLatchPlate.radius) {
+        if (
+          Math.hypot(
+            player.x - PUZZLE_POS.eastLatchPlate.x,
+            player.z - PUZZLE_POS.eastLatchPlate.z
+          ) <= PUZZLE_POS.eastLatchPlate.radius
+        ) {
           pz.leverLatched = true;
           this.broadcast("combat_event", {
             type: "puzzle_solved",
             puzzle: "lever",
-            text: "Pengait Dalam terkunci! Anjungan Cermin Timur terbuka permanen!",
+            text: "Pengait Cahaya Terkunci! Jalur Sinar Timur terbuka permanen!",
           });
         }
       }
@@ -1035,26 +1132,18 @@ export class TempleRoom extends Room {
       this.evaluateMirrorPuzzle();
     }
 
-    // --- UNLOCK NORTH BALCONY GATE WHEN HALL PUZZLES (1 + 2 + 4) ARE SOLVED ---
-    const shouldNorthOpen = pz.blockSolved && pz.leverLatched && pz.mirrorSolved;
-    if (shouldNorthOpen && !pz.northGateOpen) {
+    if (pz.mirrorSolved && !pz.northGateOpen) {
       pz.northGateOpen = true;
       const ng = PUZZLE_POS.northGateCollider;
       setKinematicPos(this.northGateBody, ng.cx, -5.0, ng.cz);
-      this.broadcast("combat_event", {
-        type: "puzzle_solved",
-        puzzle: "north_gate",
-        text: "Gerbang Balkon Utara terbuka menuju Jurang Jembatan Bayang!",
-      });
     }
 
-    // --- PUZZLE 3: Shadow Bridge Safety Net & Twin North Altar Plates ---
+    // --- ZONA 3 & 4: Shadow Bridge & Sanctuary Twin Plates ---
     let leftPlate = false;
     let rightPlate = false;
     const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
 
     this.state.players.forEach((player, id) => {
-      // Gentle Chasm Fall Recovery (no death, teleport safely back to Balcony edge)
       if (player.z < -13.5 && player.y < 1.75) {
         const phys = this.bodies.get(id);
         player.x = 0;
@@ -1066,7 +1155,7 @@ export class TempleRoom extends Room {
           phys.vy = 0;
           phys.vz = 0;
           phys.client?.send("puzzle_notice", {
-            text: "Terpeleset ke kabut jurang! Minta Anak (Dunia Bayang) memandu jalurnya lewat Obrolan.",
+            text: "Terpeleset ke kabut jurang! Minta Anak (Dunia Bayang) memandu jalurnya.",
           });
         }
       }
@@ -1095,10 +1184,14 @@ export class TempleRoom extends Room {
     pz.altarRightOccupied = rightPlate;
     if (leftPlate && rightPlate && !pz.bridgeSolved) {
       pz.bridgeSolved = true;
+      if (!this.sanctuaryWaveSpawned) {
+        this.sanctuaryWaveSpawned = true;
+        this.spawnZoneEnemies("sanctuary");
+      }
       this.broadcast("combat_event", {
         type: "puzzle_solved",
         puzzle: "bridge",
-        text: "Pelat Kembar Seberang aktif! Altar Kunci Angka Dua Dunia terbuka!",
+        text: "Pelataran Segel Utara Aktif! Kalahkan Penjaga & buka Kunci 3 Angka!",
       });
     }
   }
@@ -1114,7 +1207,7 @@ export class TempleRoom extends Room {
       if (!phys || !inp) return;
 
       if (phys.invulnTimer > 0) phys.invulnTimer = Math.max(0, phys.invulnTimer - clampedDt);
-      if (phys.pushingTimer > 0) phys.pushingTimer = Math.max(0, phys.pushingTimer - clampedDt);
+      if (phys.movePropTimer > 0) phys.movePropTimer = Math.max(0, phys.movePropTimer - clampedDt);
 
       if (phys.hitstopTimer > 0) {
         phys.hitstopTimer = Math.max(0, phys.hitstopTimer - clampedDt);
@@ -1139,11 +1232,7 @@ export class TempleRoom extends Room {
         phys.vy += MOVE_CONFIG.gravity * clampedDt;
         phys.controller.computeColliderMovement(
           phys.collider,
-          {
-            x: phys.vx * clampedDt,
-            y: phys.vy * clampedDt,
-            z: phys.vz * clampedDt,
-          },
+          { x: phys.vx * clampedDt, y: phys.vy * clampedDt, z: phys.vz * clampedDt },
           undefined,
           (0x0002 << 16) | 0x0001
         );
@@ -1179,15 +1268,16 @@ export class TempleRoom extends Room {
         this.tryTriggerCoopSkill(sessionId, player, phys);
       }
 
+      // Snappy Zero-Delay 3-Hit Combo!
       if (inp.attackQueued && phys.standupTimer <= 0 && phys.coopTimer <= 0) {
         inp.attackQueued = false;
         if (phys.attackTimer <= 0) {
           phys.comboStep = phys.comboWindowTimer > 0 ? (phys.comboStep % 3) + 1 : 1;
           player.comboStep = phys.comboStep;
-          phys.attackTimer = phys.comboStep === 3 ? 0.52 : 0.42;
-          phys.attackWindupTimer = 0.12;
+          phys.attackTimer = phys.comboStep === 3 ? 0.36 : 0.28;
+          phys.attackWindupTimer = 0.035; // Near-instant strike!
           phys.attackStruck = false;
-          phys.comboWindowTimer = 0.95;
+          phys.comboWindowTimer = 0.9;
         } else if (phys.comboStep < 3) {
           phys.queuedNextCombo = true;
         }
@@ -1208,20 +1298,20 @@ export class TempleRoom extends Room {
           phys.queuedNextCombo = false;
           phys.comboStep = Math.min(3, phys.comboStep + 1);
           player.comboStep = phys.comboStep;
-          phys.attackTimer = phys.comboStep === 3 ? 0.52 : 0.42;
-          phys.attackWindupTimer = 0.12;
+          phys.attackTimer = phys.comboStep === 3 ? 0.36 : 0.28;
+          phys.attackWindupTimer = 0.035;
           phys.attackStruck = false;
-          phys.comboWindowTimer = 0.95;
+          phys.comboWindowTimer = 0.9;
         }
       }
 
       const busyFactor =
         phys.standupTimer > 0 || phys.coopTimer > 0
-          ? 0.15
+          ? 0.2
           : phys.attackTimer > 0
-          ? 0.45
-          : phys.pushingTimer > 0
-          ? 0.78
+          ? 0.65
+          : phys.movePropTimer > 0
+          ? 0.72
           : 1.0;
       const maxSpd = (inp.run ? MOVE_CONFIG.runSpeed : MOVE_CONFIG.walkSpeed) * busyFactor;
       const targetVx = inp.mx * maxSpd;
@@ -1237,14 +1327,14 @@ export class TempleRoom extends Room {
       phys.vx = approach(phys.vx, targetVx, rate * clampedDt);
       phys.vz = approach(phys.vz, targetVz, rate * clampedDt);
 
-      if (phys.attackTimer > 0.24 && !hasInput) {
-        phys.vx = Math.sin(player.yaw) * 2.1;
-        phys.vz = Math.cos(player.yaw) * 2.1;
+      if (phys.attackTimer > 0.16 && !hasInput) {
+        phys.vx = Math.sin(player.yaw) * 2.4;
+        phys.vz = Math.cos(player.yaw) * 2.4;
       }
 
-      if (inp.jumpQueued && phys.wasGrounded && phys.attackTimer <= 0 && phys.standupTimer <= 0) {
+      if (inp.jumpQueued && phys.wasGrounded && phys.standupTimer <= 0) {
         phys.vy = MOVE_CONFIG.jumpVelocity;
-        phys.jumpStartTimer = 0.2;
+        phys.jumpStartTimer = 0.18;
         phys.wasGrounded = false;
       }
       inp.jumpQueued = false;
@@ -1254,11 +1344,7 @@ export class TempleRoom extends Room {
 
       phys.controller.computeColliderMovement(
         phys.collider,
-        {
-          x: phys.vx * clampedDt,
-          y: phys.vy * clampedDt,
-          z: phys.vz * clampedDt,
-        },
+        { x: phys.vx * clampedDt, y: phys.vy * clampedDt, z: phys.vz * clampedDt },
         undefined,
         (0x0002 << 16) | 0x0001
       );
@@ -1271,9 +1357,7 @@ export class TempleRoom extends Room {
       const nextZ = cur.z + corrected.z;
       phys.body.setNextKinematicTranslation({ x: nextX, y: nextY, z: nextZ });
 
-      if (grounded && !phys.wasGrounded && phys.vy < -2.5) {
-        phys.landTimer = 0.22;
-      }
+      if (grounded && !phys.wasGrounded && phys.vy < -2.5) phys.landTimer = 0.18;
       if (grounded && phys.vy < 0) phys.vy = -0.5;
       if (phys.landTimer > 0) phys.landTimer = Math.max(0, phys.landTimer - clampedDt);
       if (phys.jumpStartTimer > 0) phys.jumpStartTimer = Math.max(0, phys.jumpStartTimer - clampedDt);
@@ -1282,7 +1366,7 @@ export class TempleRoom extends Room {
       const actualVz = corrected.z / clampedDt;
       const horizSpeed = Math.hypot(actualVx, actualVz);
 
-      if (hasInput && phys.attackTimer <= 0) {
+      if (hasInput && phys.attackTimer <= 0 && phys.movePropMode !== "pull") {
         const targetYaw = Math.atan2(inp.mx, inp.mz);
         const diff = normalizeAngle(targetYaw - player.yaw);
         const maxTurn = MOVE_CONFIG.turnSpeed * clampedDt;
@@ -1292,26 +1376,18 @@ export class TempleRoom extends Room {
             : normalizeAngle(player.yaw + Math.sign(diff) * maxTurn);
       }
 
+      if (phys.movePropTimer <= 0) phys.movePropMode = "";
+
       let anim = "idle";
-      if (phys.standupTimer > 0) {
-        anim = "standup";
-      } else if (phys.coopTimer > 0) {
-        anim = "coop_cast";
-      } else if (phys.hitTimer > 0) {
-        anim = "hit";
-      } else if (phys.attackTimer > 0) {
-        anim = `attack${phys.comboStep || 1}`;
-      } else if (phys.pushingTimer > 0) {
-        anim = "push";
-      } else if (!grounded) {
-        anim = phys.jumpStartTimer > 0 ? "jump_start" : "jump_idle";
-      } else if (phys.landTimer > 0 && horizSpeed < 1.2) {
-        anim = "jump_land";
-      } else if (horizSpeed > 5.2) {
-        anim = "run";
-      } else if (horizSpeed > 0.35) {
-        anim = "walk";
-      }
+      if (phys.standupTimer > 0) anim = "standup";
+      else if (phys.coopTimer > 0) anim = "coop_cast";
+      else if (phys.hitTimer > 0) anim = "hit";
+      else if (phys.attackTimer > 0) anim = `attack${phys.comboStep || 1}`;
+      else if (phys.movePropTimer > 0) anim = phys.movePropMode || "push";
+      else if (!grounded) anim = phys.jumpStartTimer > 0 ? "jump_start" : "jump_idle";
+      else if (phys.landTimer > 0 && horizSpeed < 1.2) anim = "jump_land";
+      else if (horizSpeed > 6.4) anim = "run";
+      else if (horizSpeed > 0.35) anim = "walk";
 
       phys.wasGrounded = grounded;
 
@@ -1324,7 +1400,7 @@ export class TempleRoom extends Room {
       player.vz = actualVz;
       player.speed = horizSpeed;
       player.grounded = grounded;
-      player.running = inp.run && horizSpeed > 5.0;
+      player.running = inp.run && horizSpeed > 6.0;
       player.anim = anim;
     });
 
@@ -1337,13 +1413,13 @@ export class TempleRoom extends Room {
         if (helperId === downedId || helper.downed) return;
         const hInp = this.inputs.get(helperId);
         const dist = Math.hypot(helper.x - downedPlayer.x, helper.z - downedPlayer.z);
-        if (dist <= 2.8 && (hInp?.revive || (dist <= 1.75 && helper.speed < 0.6))) {
+        if (dist <= 2.8 && (hInp?.revive || hInp?.grab || (dist <= 1.75 && helper.speed < 0.6))) {
           beingHelped = true;
         }
       });
 
       if (beingHelped) {
-        downedPlayer.reviveProgress = Math.min(1, downedPlayer.reviveProgress + clampedDt / 1.5);
+        downedPlayer.reviveProgress = Math.min(1, downedPlayer.reviveProgress + clampedDt / 1.4);
         if (downedPlayer.reviveProgress >= 1) {
           downedPlayer.downed = false;
           downedPlayer.reviveProgress = 0;
@@ -1351,7 +1427,7 @@ export class TempleRoom extends Room {
           downedPlayer.anim = "standup";
           const dPhys = this.bodies.get(downedId);
           if (dPhys) {
-            dPhys.standupTimer = 0.85;
+            dPhys.standupTimer = 0.75;
             dPhys.invulnTimer = 2.0;
           }
           this.broadcast("combat_event", {
@@ -1370,9 +1446,9 @@ export class TempleRoom extends Room {
 
     if (totalCount > 0 && livingCount === 0) {
       this.allDownTimer += clampedDt;
-      if (this.allDownTimer >= 2.6) {
+      if (this.allDownTimer >= 2.5) {
         this.allDownTimer = 0;
-        this.resetPartyAndWave(this.state.wave || 1);
+        this.spawnActiveZoneWave();
       }
     } else {
       this.allDownTimer = 0;
@@ -1423,9 +1499,9 @@ export class TempleRoom extends Room {
       let targetId = null;
       let bestDist = Infinity;
       this.state.players.forEach((p, pid) => {
-        if (p.downed || p.z < -14.2) return; // Enemies stay inside the main hall
+        if (p.downed) return;
         const d = Math.hypot(p.x - st.x, p.z - st.z);
-        if (d < bestDist) {
+        if (d < 16.0 && d < bestDist) {
           bestDist = d;
           target = p;
           targetId = pid;
@@ -1445,7 +1521,7 @@ export class TempleRoom extends Room {
 
         const desiredYaw = Math.atan2(dirX, dirZ);
         const yDiff = normalizeAngle(desiredYaw - st.yaw);
-        const maxTurn = 7.5 * clampedDt;
+        const maxTurn = 8.0 * clampedDt;
         st.yaw =
           Math.abs(yDiff) <= maxTurn
             ? desiredYaw
@@ -1459,10 +1535,10 @@ export class TempleRoom extends Room {
               this.spawnProjectile(
                 "shadow_orb",
                 st.x + Math.sin(st.yaw) * 0.7,
-                st.y + 1.25,
+                st.y + 1.2,
                 st.z + Math.cos(st.yaw) * 0.7,
                 target.x - st.x,
-                target.y + 0.9 - (st.y + 1.25),
+                target.y + 0.9 - (st.y + 1.2),
                 target.z - st.z,
                 6.4,
                 spec.damage,
@@ -1488,16 +1564,6 @@ export class TempleRoom extends Room {
             actor.cooldownTimer = spec.cooldown;
           }
         } else {
-          let goalX = target.x;
-          let goalZ = target.z;
-          if (Math.abs(target.y - st.y) > 1.8) {
-            goalX = 0;
-            goalZ = st.y < 2.0 ? -1.8 : -6.2;
-          }
-          const gDx = goalX - st.x;
-          const gDz = goalZ - st.z;
-          const gDist = Math.hypot(gDx, gDz) || 0.001;
-
           if (dist <= spec.attackRange && Math.abs(target.y - st.y) < 1.6) {
             if (actor.cooldownTimer <= 0) {
               actor.attackTimer = spec.duration;
@@ -1505,8 +1571,8 @@ export class TempleRoom extends Room {
               actor.cooldownTimer = spec.cooldown;
             }
           } else {
-            moveVx = (gDx / gDist) * spec.speed;
-            moveVz = (gDz / gDist) * spec.speed;
+            moveVx = dirX * spec.speed;
+            moveVz = dirZ * spec.speed;
           }
         }
       }
@@ -1531,7 +1597,7 @@ export class TempleRoom extends Room {
       const cur = actor.body.translation();
       const nx = Math.min(HALL_BOUNDS.maxX, Math.max(HALL_BOUNDS.minX, cur.x + corr.x));
       const ny = cur.y + corr.y;
-      const nz = Math.min(HALL_BOUNDS.maxZ, Math.max(-13.2, cur.z + corr.z));
+      const nz = Math.min(HALL_BOUNDS.maxZ, Math.max(HALL_BOUNDS.minZ, cur.z + corr.z));
       actor.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
 
       const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
@@ -1540,17 +1606,11 @@ export class TempleRoom extends Room {
       st.z = nz;
 
       const spd = Math.hypot(moveVx, moveVz);
-      if (actor.hitTimer > 0 || actor.stunTimer > 0) {
-        st.anim = "hit";
-      } else if (actor.attackTimer > 0) {
-        st.anim = "attack";
-      } else if (spd > 2.8) {
-        st.anim = "run";
-      } else if (spd > 0.25) {
-        st.anim = "walk";
-      } else {
-        st.anim = "idle";
-      }
+      if (actor.hitTimer > 0 || actor.stunTimer > 0) st.anim = "hit";
+      else if (actor.attackTimer > 0) st.anim = "attack";
+      else if (spd > 2.8) st.anim = "run";
+      else if (spd > 0.25) st.anim = "walk";
+      else st.anim = "idle";
     });
 
     for (const id of toRemove) {
@@ -1595,9 +1655,11 @@ export class TempleRoom extends Room {
         for (const [eid, en] of this.state.enemies.entries()) {
           const act = this.enemyActors.get(eid);
           if (!act || act.dying) continue;
-          const dist = Math.hypot(en.x - st.x, en.z - st.z);
-          if (dist <= 0.95 && Math.abs(en.y + 1.0 - st.y) <= 1.35) {
-            this.applyDamageToEnemy(eid, proj.damage, proj.vx, proj.vz, 2.5, proj.fromPlayerId, 2);
+          if (
+            Math.hypot(en.x - st.x, en.z - st.z) <= 1.0 &&
+            Math.abs(en.y + 1.0 - st.y) <= 1.4
+          ) {
+            this.applyDamageToEnemy(eid, proj.damage, proj.vx, proj.vz, 2.8, proj.fromPlayerId, 2);
             expired.push(id);
             break;
           }
@@ -1605,8 +1667,10 @@ export class TempleRoom extends Room {
       } else {
         for (const [pid, pl] of this.state.players.entries()) {
           if (pl.downed) continue;
-          const dist = Math.hypot(pl.x - st.x, pl.z - st.z);
-          if (dist <= 0.85 && Math.abs(pl.y + 1.0 - st.y) <= 1.25) {
+          if (
+            Math.hypot(pl.x - st.x, pl.z - st.z) <= 0.85 &&
+            Math.abs(pl.y + 1.0 - st.y) <= 1.25
+          ) {
             this.applyDamageToPlayer(pid, proj.damage);
             expired.push(id);
             break;

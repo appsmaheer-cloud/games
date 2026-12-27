@@ -22,7 +22,34 @@ export class CombatVfxManager {
     this.sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
     this.ringGeo = new THREE.RingGeometry(0.35, 0.55, 28);
     this.ringGeo.rotateX(-Math.PI / 2);
-    this.orbGeo = new THREE.SphereGeometry(0.24, 12, 10);
+    this.slashGeo = new THREE.RingGeometry(0.9, 1.55, 20, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    this.slashGeo.rotateX(-Math.PI / 2);
+    this.orbGeo = new THREE.SphereGeometry(0.22, 10, 8);
+  }
+
+  // Instant 0ms crescent slash arc when pressing attack!
+  spawnSlashArc(x, y, z, yaw, role = "ayah", comboStep = 1) {
+    const color =
+      role === "anak" ? 0x38bdf8 : role === "pemanah" ? 0x34d399 : comboStep >= 3 ? 0xfde047 : 0xfbbf24;
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const arc = new THREE.Mesh(this.slashGeo, mat);
+    arc.position.set(x + Math.sin(yaw) * 0.45, y + 0.95, z + Math.cos(yaw) * 0.45);
+    arc.rotation.y = yaw - Math.PI / 2;
+    arc.rotation.z = comboStep === 2 ? -0.35 : comboStep === 3 ? 0 : 0.28;
+    this.group.add(arc);
+    this.effects.push({
+      kind: "ring",
+      mesh: arc,
+      maxScale: comboStep >= 3 ? 0.55 : 0.28,
+      age: 0,
+      maxAge: 0.18,
+    });
   }
 
   spawnHitSpark(x, y, z, comboStep = 1) {

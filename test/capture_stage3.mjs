@@ -4,10 +4,10 @@ import fs from "node:fs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const DEBUG_PORT = 9233;
+const DEBUG_PORT = 9235;
 
 async function withCdpPage(url, actionFn) {
-  const userDataDir = "d:\\Mabar\\adventure-ayah-anak\\screenshots\\.chrome_tmp3";
+  const userDataDir = "d:\\Mabar\\adventure-ayah-anak\\screenshots\\.chrome_tmp_audit";
   fs.mkdirSync(userDataDir, { recursive: true });
 
   const chrome = spawn(
@@ -101,8 +101,8 @@ async function withCdpPage(url, actionFn) {
 async function main() {
   const c1 = new Client("ws://127.0.0.1:2567");
   const c2 = new Client("ws://127.0.0.1:2567");
-  const rAyah = await c1.joinOrCreate("temple", { roomCode: "FOTO_T3", role: "ayah", name: "Ayah Budi" });
-  const rPemanah = await c2.joinOrCreate("temple", { roomCode: "FOTO_T3", role: "pemanah", name: "Sari" });
+  const rAyah = await c1.joinOrCreate("temple", { roomCode: "AUDIT1", role: "ayah", name: "Ayah Budi" });
+  const rPemanah = await c2.joinOrCreate("temple", { roomCode: "AUDIT1", role: "pemanah", name: "Sari" });
   for (const r of [rAyah, rPemanah]) {
     r.onMessage("combat_event", () => {});
     r.onMessage("puzzle_notice", () => {});
@@ -112,71 +112,61 @@ async function main() {
   rAyah.send("debug_combat", { action: "clear_enemies" });
 
   await withCdpPage(
-    "http://127.0.0.1:2567/?autojoin=FOTO_T3&role=anak&name=Raka&quality=high",
+    "http://127.0.0.1:2567/?autojoin=AUDIT1&role=anak&name=Raka&quality=high&touch=1",
     async (send) => {
-      // --- SCREENSHOT 1: Light World Hall Puzzles (Block + Lever + Golden Mirror Beam -> Focus Crystal!) ---
-      rAyah.send("debug_combat", { action: "teleport", x: -8.4, y: 0.15, z: 6.45 });
-      rPemanah.send("debug_combat", { action: "teleport", x: 5.0, y: 0.15, z: 4.2 });
-      await sleep(200);
-
-      // Push block onto plate so Puzzle 1 solves live
-      for (let i = 0; i < 90; i++) {
-        if (rAyah.state.puzzle.blockSolved) break;
-        rAyah.send("input", { mx: 0, mz: -1 });
-        await sleep(50);
-      }
-      rAyah.send("input", { mx: 0, mz: 0 });
-
-      // Latch East Gate & align Mirror 1 (step 2) + Mirror 2 (step 7) -> unlocks North Balcony Gate!
-      rAyah.send("debug_combat", { action: "teleport", x: 9.5, y: 0.15, z: 1.6 });
-      await sleep(180);
-      while (rAyah.state.puzzle.mirror2Step !== 7) {
-        rAyah.send("input", { mx: 0, mz: 0, interact: true });
-        await sleep(80);
-      }
-      rAyah.send("debug_combat", { action: "teleport", x: -3.6, y: 0.15, z: 2.6 });
-      await sleep(180);
-      while (rAyah.state.puzzle.mirror1Step !== 2) {
-        rAyah.send("input", { mx: 0, mz: 0, interact: true });
-        await sleep(80);
-      }
-      await sleep(1200);
+      // --- SHOT 1: Zona 1 Courtyard (Sleek Heroes, Push/Pull Block & Drum, Mobile Touch Arc UI, Zero Text Clutter!) ---
+      rAyah.send("debug_combat", { action: "teleport", x: -4.2, y: 0.15, z: 19.6 });
+      rPemanah.send("debug_combat", { action: "teleport", x: 4.2, y: 0.15, z: 19.6 });
+      await send("Runtime.evaluate", {
+        expression: `window.__ROOM__.send("debug_combat", { action: "teleport", x: 0.0, y: 0.15, z: 21.0 });`,
+      });
+      await sleep(2200);
 
       const shot1 = await send("Page.captureScreenshot", { format: "png" });
       fs.writeFileSync(
-        "d:\\Mabar\\adventure-ayah-anak\\screenshots\\tahap3_light_puzzles.png",
+        "d:\\Mabar\\adventure-ayah-anak\\screenshots\\audit_zona1_mobile.png",
         Buffer.from(shot1.data, "base64")
       );
-      console.log("Saved tahap3_light_puzzles.png");
+      console.log("Saved audit_zona1_mobile.png");
 
-      // --- SCREENSHOT 2: Shadow World Open Gate, Glowing Cyan Shadow Bridge & Co-op Chat Guidance ---
-      rAyah.send("debug_combat", { action: "teleport", x: 0.0, y: 4.15, z: -16.2 });
-      rPemanah.send("debug_combat", { action: "teleport", x: -3.8, y: 4.15, z: -18.5 });
+      // --- SHOT 2: Zona 2 Clean Pillared Hall (Lever Held -> Volumetric Golden Sunbeam Passing Through Open Gate to Mirror 2 & Balcony Crystal!) ---
       await send("Runtime.evaluate", {
         expression: `
-          window.__ROOM__.send("debug_combat", { action: "teleport", x: -1.8, y: 4.15, z: -17.6 });
-          window.__ROOM__.send("toggle_shadow");
-          window.__ROOM__.send("chat", { text: "Ayah lurus lalu belok KIRI! Angka Bayang = 7" });
+          document.getElementById("btn-touch-toggle").click();
+          window.__ROOM__.send("debug_combat", { action: "open_courtyard" });
+          window.__ROOM__.send("debug_combat", { action: "teleport", x: 0.0, y: 0.15, z: 3.4 });
         `,
       });
-      await sleep(12000);
+      rPemanah.send("debug_combat", { action: "teleport", x: 4.6, y: 0.15, z: 4.4 }); // Holds Lever!
+      rAyah.send("debug_combat", { action: "teleport", x: 9.2, y: 0.15, z: 0.4 });
+      await sleep(200);
+      while (rAyah.state.puzzle.mirror2Step !== 7) {
+        rAyah.send("input", { mx: 0, mz: 0, interact: true });
+        await sleep(70);
+      }
+      rAyah.send("debug_combat", { action: "teleport", x: -3.6, y: 0.15, z: 2.7 });
+      await sleep(200);
+      while (rAyah.state.puzzle.mirror1Step !== 2) {
+        rAyah.send("input", { mx: 0, mz: 0, interact: true });
+        await sleep(70);
+      }
+      await sleep(4500);
 
       const shot2 = await send("Page.captureScreenshot", { format: "png" });
       fs.writeFileSync(
-        "d:\\Mabar\\adventure-ayah-anak\\screenshots\\tahap3_shadow_bridge.png",
+        "d:\\Mabar\\adventure-ayah-anak\\screenshots\\audit_zona2_cahaya.png",
         Buffer.from(shot2.data, "base64")
       );
-      console.log("Saved tahap3_shadow_bridge.png");
+      console.log("Saved audit_zona2_cahaya.png");
     }
   );
 
   await rAyah.leave();
   await rPemanah.leave();
-  console.log("STAGE3_SCREENSHOTS_DONE");
+  console.log("AUDIT_SCREENSHOTS_DONE");
 }
 
 main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
-

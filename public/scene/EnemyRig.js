@@ -17,21 +17,27 @@ const WEAPON_MODELS = {
 
 const KIND_META = {
   minion: {
-    scale: 0.96,
+    scaleXZ: 0.72,
+    scaleY: 0.94,
+    headScale: 0.76,
     color: "#cbd5e1",
     attackClip: "1H_Melee_Attack_Slice_Horizontal",
     rightHand: "blade",
     leftHand: null,
   },
   warrior: {
-    scale: 1.12,
+    scaleXZ: 0.82,
+    scaleY: 1.06,
+    headScale: 0.76,
     color: "#f97316",
     attackClip: "1H_Melee_Attack_Chop",
     rightHand: "axe",
     leftHand: "shield",
   },
   mage: {
-    scale: 0.98,
+    scaleXZ: 0.74,
+    scaleY: 0.96,
+    headScale: 0.76,
     color: "#c084fc",
     attackClip: "Spellcast_Shoot",
     rightHand: "staff",
@@ -58,16 +64,17 @@ export async function preloadEnemyModels() {
   ]);
 }
 
-function createEnemyPlate() {
+// Minimal thin HP bar only (zero text clutter!)
+function createMiniHpBar() {
   const canvas = document.createElement("canvas");
-  canvas.width = 240;
-  canvas.height = 56;
+  canvas.width = 128;
+  canvas.height = 18;
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.7, 0.4, 1);
+  sprite.scale.set(0.95, 0.14, 1);
   sprite.renderOrder = 9;
   return { sprite, canvas, ctx, tex };
 }
@@ -76,26 +83,27 @@ export class EnemyRig {
   constructor(enemyState) {
     this.id = enemyState.id;
     this.kind = enemyState.kind || "minion";
-    this.name = enemyState.name || "Tulang";
     this.root = new THREE.Group();
 
     const meta = KIND_META[this.kind] || KIND_META.minion;
+    this.meta = meta;
     const gltf = modelCache.get(this.kind) || modelCache.get("minion");
 
     this.model = SkeletonUtils.clone(gltf.scene);
-    this.model.scale.setScalar(meta.scale);
+    this.model.scale.set(meta.scaleXZ, meta.scaleY, meta.scaleXZ);
 
     this.meshes = [];
+    this.headBone = null;
     let handR = null;
     let handL = null;
 
     this.model.traverse((child) => {
+      if (child.name === "head") this.headBone = child;
       if (child.name === "handslot.r" || (!handR && child.name === "hand.r")) handR = child;
       if (child.name === "handslot.l" || (!handL && child.name === "hand.l")) handL = child;
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
-        // Clone material per enemy so hit-flash doesn't flash all skeletons
         child.material = Array.isArray(child.material)
           ? child.material.map((m) => m.clone())
           : child.material.clone();
@@ -104,31 +112,22 @@ export class EnemyRig {
     });
 
     if (meta.rightHand && handR && weaponCache.has(meta.rightHand)) {
-      const wep = weaponCache.get(meta.rightHand).clone(true);
-      wep.traverse((c) => {
-        if (c.isMesh) c.castShadow = true;
-      });
-      handR.add(wep);
+      handR.add(weaponCache.get(meta.rightHand).clone(true));
     }
     if (meta.leftHand && handL && weaponCache.has(meta.leftHand)) {
-      const sh = weaponCache.get(meta.leftHand).clone(true);
-      sh.traverse((c) => {
-        if (c.isMesh) c.castShadow = true;
-      });
-      handL.add(sh);
+      handL.add(weaponCache.get(meta.leftHand).clone(true));
     }
 
     this.root.add(this.model);
 
-    // Subtle enemy ring
-    const ringGeo = new THREE.RingGeometry(0.45, 0.56, 24);
+    const ringGeo = new THREE.RingGeometry(0.36, 0.45, 22);
     ringGeo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(
       ringGeo,
       new THREE.MeshBasicMaterial({
         color: meta.color,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.36,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -136,13 +135,11 @@ export class EnemyRig {
     this.ring.position.y = 0.03;
     this.root.add(this.ring);
 
-    // Floating HP bar + archetype label
-    this.plate = createEnemyPlate();
-    this.plate.sprite.position.y = 2.45 * meta.scale;
+    this.plate = createMiniHpBar();
+    this.plate.sprite.position.y = 2.15 * meta.scaleY;
     this.root.add(this.plate.sprite);
     this.lastHpDrawn = -1;
 
-    // Skeletal animations
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = new Map();
     const clipMap = {
@@ -182,31 +179,18 @@ export class EnemyRig {
     if (hp === this.lastHpDrawn) return;
     this.lastHpDrawn = hp;
     const { ctx, canvas, tex } = this.plate;
-    const meta = KIND_META[this.kind] || KIND_META.minion;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "rgba(18, 15, 26, 0.82)";
-    ctx.beginPath();
-    ctx.roundRect(12, 6, 216, 44, 12);
-    ctx.fill();
-
-    ctx.fillStyle = "#e7e2d8";
-    ctx.font = "600 15px Segoe UI, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(this.name, 120, 23);
-
-    // HP Bar
     const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    ctx.fillStyle = "rgba(255,255,255,0.14)";
-    ctx.fillRect(28, 32, 184, 10);
-    ctx.fillStyle = meta.color;
-    ctx.fillRect(28, 32, Math.round(184 * ratio), 10);
-
+    ctx.fillStyle = "rgba(10, 8, 16, 0.72)";
+    ctx.fillRect(10, 5, 108, 8);
+    ctx.fillStyle = this.meta.color;
+    ctx.fillRect(10, 5, Math.round(108 * ratio), 8);
     tex.needsUpdate = true;
   }
 
   flashHit() {
-    this.flashTimer = 0.16;
+    this.flashTimer = 0.14;
   }
 
   syncServerState(st) {
@@ -227,7 +211,7 @@ export class EnemyRig {
       next.reset();
       next.enabled = true;
       next.setEffectiveWeight(1);
-      if (prev) prev.crossFadeTo(next, 0.14, true);
+      if (prev) prev.crossFadeTo(next, 0.12, true);
       next.play();
       this.currentAnim = nextAnim;
       if (nextAnim === "hit") this.flashHit();
@@ -235,13 +219,12 @@ export class EnemyRig {
   }
 
   update(dt) {
-    const lerp = 1 - Math.exp(-16 * dt);
-    this.root.position.lerp(this.targetPos, lerp);
+    this.root.position.lerp(this.targetPos, 1 - Math.exp(-18 * dt));
 
     let diff = this.targetYaw - this.model.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    this.model.rotation.y += diff * (1 - Math.exp(-14 * dt));
+    this.model.rotation.y += diff * (1 - Math.exp(-15 * dt));
 
     if (this.flashTimer > 0) {
       this.flashTimer = Math.max(0, this.flashTimer - dt);
@@ -258,6 +241,10 @@ export class EnemyRig {
     }
 
     this.mixer.update(dt);
+    if (this.headBone) {
+      const hs = this.meta.headScale;
+      this.headBone.scale.set(hs, hs, hs);
+    }
   }
 
   dispose() {

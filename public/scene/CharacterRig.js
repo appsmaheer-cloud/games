@@ -10,9 +10,18 @@ const ROLE_MODELS = {
 
 const ROLE_META = {
   ayah: {
-    label: "Ayah · Ksatria",
     color: "#f59e0b",
-    scale: 1.05,
+    // Athletic heroic proportions (slimmer X/Z, smaller head bone — no longer chunky chibi!)
+    scaleXZ: 0.74,
+    scaleY: 0.98,
+    headScale: 0.73,
+    hideNodes: new Set([
+      "1H_Sword_Offhand",
+      "2H_Sword",
+      "Rectangle_Shield",
+      "Round_Shield",
+      "Spike_Shield",
+    ]),
     attacks: [
       "1H_Melee_Attack_Slice_Horizontal",
       "1H_Melee_Attack_Slice_Diagonal",
@@ -20,9 +29,11 @@ const ROLE_META = {
     ],
   },
   anak: {
-    label: "Anak · Penyihir",
     color: "#38bdf8",
-    scale: 0.86,
+    scaleXZ: 0.66,
+    scaleY: 0.86,
+    headScale: 0.75,
+    hideNodes: new Set(["Spellbook", "Spellbook_open", "1H_Wand"]),
     attacks: [
       "Spellcast_Shoot",
       "1H_Melee_Attack_Slice_Horizontal",
@@ -30,13 +41,15 @@ const ROLE_META = {
     ],
   },
   pemanah: {
-    label: "Pemanah",
     color: "#34d399",
-    scale: 0.98,
+    scaleXZ: 0.71,
+    scaleY: 0.95,
+    headScale: 0.73,
+    hideNodes: new Set(["Knife_Offhand", "1H_Crossbow", "Knife", "Throwable"]),
     attacks: [
-      "Dualwield_Melee_Attack_Slice",
-      "Dualwield_Melee_Attack_Chop",
-      "Dualwield_Melee_Attack_Stab",
+      "2H_Ranged_Shoot",
+      "1H_Melee_Attack_Slice_Horizontal",
+      "2H_Ranged_Shoot",
     ],
   },
 };
@@ -46,6 +59,7 @@ const BASE_ANIM_MAP = {
   walk: "Walking_A",
   run: "Running_A",
   push: "Walking_B",
+  pull: "Walking_Backwards",
   jump_start: "Jump_Start",
   jump_idle: "Jump_Idle",
   jump_land: "Jump_Land",
@@ -80,16 +94,17 @@ export async function preloadCharacterModels() {
   );
 }
 
-function createNameplateCanvas() {
+// Feather-light minimal overhead tag (no bulky dark boxes!)
+function createMinimalTag() {
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 104;
+  canvas.width = 200;
+  canvas.height = 52;
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.15, 0.7, 1);
+  sprite.scale.set(1.35, 0.35, 1);
   sprite.renderOrder = 10;
   return { sprite, canvas, ctx, tex };
 }
@@ -103,11 +118,20 @@ export class CharacterRig {
 
     const gltf = cache.get(role) || cache.get("ayah");
     const meta = ROLE_META[role] || ROLE_META.ayah;
+    this.meta = meta;
 
     this.model = SkeletonUtils.clone(gltf.scene);
-    this.model.scale.setScalar(meta.scale);
+    this.model.scale.set(meta.scaleXZ, meta.scaleY, meta.scaleXZ);
     this.meshes = [];
+    this.headBone = null;
+
     this.model.traverse((child) => {
+      if (meta.hideNodes.has(child.name)) {
+        child.visible = false;
+      }
+      if (child.name === "head") {
+        this.headBone = child;
+      }
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
@@ -115,30 +139,30 @@ export class CharacterRig {
           ? child.material.map((m) => m.clone())
           : child.material.clone();
         const mats = Array.isArray(child.material) ? child.material : [child.material];
-        for (const m of mats) {
-          m.envMapIntensity = 0.9;
-        }
+        for (const m of mats) m.envMapIntensity = 0.9;
         this.meshes.push(child);
       }
     });
     this.root.add(this.model);
 
-    // Role ground ring
-    const ringGeo = new THREE.RingGeometry(0.48, 0.62, 28);
+    // Slim subtle ground indicator ring
+    const ringGeo = new THREE.RingGeometry(0.38, 0.48, 24);
     ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: meta.color,
-      transparent: true,
-      opacity: isLocal ? 0.68 : 0.36,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    this.ring = new THREE.Mesh(ringGeo, ringMat);
+    this.ring = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({
+        color: meta.color,
+        transparent: true,
+        opacity: isLocal ? 0.65 : 0.32,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
     this.ring.position.y = 0.04;
     this.root.add(this.ring);
 
-    // Golden Revive Zone Ring (visible only when downed!)
-    const revGeo = new THREE.RingGeometry(1.75, 1.95, 36);
+    // Downed rescue circle
+    const revGeo = new THREE.RingGeometry(1.65, 1.82, 32);
     revGeo.rotateX(-Math.PI / 2);
     this.reviveRing = new THREE.Mesh(
       revGeo,
@@ -154,31 +178,31 @@ export class CharacterRig {
     this.reviveRing.visible = false;
     this.root.add(this.reviveRing);
 
-    // Floating Nameplate + HP/Revive Bar
-    this.plate = createNameplateCanvas();
-    this.plate.sprite.position.y = 2.7 * meta.scale;
+    // Minimal Name + 4px HP bar
+    this.plate = createMinimalTag();
+    this.plate.sprite.position.y = 2.35 * meta.scaleY;
     this.root.add(this.plate.sprite);
     this.lastPlateKey = "";
 
-    // Floating Speech Bubble for Family Co-op Chat
+    // Speech bubble (only visible for 3.5s when chatting)
     const bCanvas = document.createElement("canvas");
-    bCanvas.width = 360;
-    bCanvas.height = 72;
+    bCanvas.width = 320;
+    bCanvas.height = 60;
     this.bubbleCtx = bCanvas.getContext("2d");
     this.bubbleTex = new THREE.CanvasTexture(bCanvas);
     this.bubbleTex.colorSpace = THREE.SRGBColorSpace;
     this.bubbleSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: this.bubbleTex, transparent: true, depthTest: false })
     );
-    this.bubbleSprite.scale.set(2.5, 0.5, 1);
-    this.bubbleSprite.position.y = 3.35 * meta.scale;
+    this.bubbleSprite.scale.set(2.1, 0.4, 1);
+    this.bubbleSprite.position.y = 2.85 * meta.scaleY;
     this.bubbleSprite.visible = false;
     this.bubbleSprite.renderOrder = 12;
     this.root.add(this.bubbleSprite);
     this.bubbleTimer = 0;
     this.inShadow = false;
 
-    // Build AnimationMixer actions
+    // Animations
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = new Map();
 
@@ -199,22 +223,23 @@ export class CharacterRig {
           action.setLoop(THREE.LoopOnce, 1);
           action.clampWhenFinished = true;
         }
-        if (stateKey.startsWith("attack")) {
-          action.timeScale = 1.45; // snappy responsive swing
-        }
         this.actions.set(stateKey, action);
       }
     }
 
     this.currentAnim = "idle";
-    const idleAction = this.actions.get("idle");
-    if (idleAction) idleAction.play();
+    this.actions.get("idle")?.play();
 
-    this.targetPos = new THREE.Vector3();
-    this.targetYaw = Math.PI;
+    this.serverPos = new THREE.Vector3();
+    this.serverYaw = Math.PI;
     this.currentSpeed = 0;
     this.downed = false;
     this.initialized = false;
+
+    // Local 0ms prediction state
+    this.localAttackLock = 0;
+    this.localCombo = 0;
+    this.localComboReset = 0;
   }
 
   redrawNameplate(hp, maxHp, downed, reviveProgress) {
@@ -223,61 +248,54 @@ export class CharacterRig {
     if (key === this.lastPlateKey) return;
     this.lastPlateKey = key;
 
-    const meta = ROLE_META[this.role] || ROLE_META.ayah;
     const { ctx, canvas, tex } = this.plate;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "rgba(18, 15, 26, 0.82)";
-    ctx.strokeStyle = downed ? "#facc15" : meta.color;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(12, 8, 296, 86, 18);
-    ctx.fill();
-    ctx.stroke();
+    if (downed) {
+      ctx.fillStyle = "rgba(45, 32, 8, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(10, 4, 180, 44, 10);
+      ctx.fill();
+    }
 
-    ctx.fillStyle = "#f8f4ea";
-    ctx.font = "bold 22px Segoe UI, sans-serif";
+    ctx.font = "bold 18px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(this.name, 160, 32);
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = downed ? "#fde047" : "#f8f4ea";
+    ctx.fillText(downed ? `TOLONG (${revPct}%)` : this.name, 100, 22);
+    ctx.shadowBlur = 0;
 
-    ctx.fillStyle = downed ? "#fde047" : meta.color;
-    ctx.font = "600 14px Segoe UI, sans-serif";
-    ctx.fillText(
-      downed ? `TOLONG! Tahan F (${revPct}%)` : meta.label,
-      160,
-      54
-    );
-
-    // Bar
-    ctx.fillStyle = "rgba(255,255,255,0.16)";
-    ctx.fillRect(32, 68, 256, 12);
+    // Ultra-thin 5px HP bar
     const ratio = downed
-      ? Math.max(0.05, reviveProgress || 0)
+      ? Math.max(0.06, reviveProgress || 0)
       : Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    ctx.fillStyle = downed ? "#facc15" : "#4ade80";
-    ctx.fillRect(32, 68, Math.round(256 * ratio), 12);
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(42, 31, 116, 6);
+    ctx.fillStyle = downed ? "#facc15" : this.meta.color;
+    ctx.fillRect(42, 31, Math.round(116 * ratio), 6);
 
     tex.needsUpdate = true;
   }
 
   showChatBubble(text) {
     const ctx = this.bubbleCtx;
-    ctx.clearRect(0, 0, 360, 72);
-    ctx.fillStyle = "rgba(255, 250, 235, 0.95)";
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 4;
+    ctx.clearRect(0, 0, 320, 60);
+    ctx.fillStyle = "rgba(255, 250, 235, 0.94)";
+    ctx.strokeStyle = this.meta.color;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(10, 8, 340, 54, 16);
+    ctx.roundRect(8, 6, 304, 48, 14);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#1c1917";
-    ctx.font = "bold 18px Segoe UI, sans-serif";
+    ctx.font = "bold 16px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(text.slice(0, 32), 180, 41);
+    ctx.fillText(text.slice(0, 30), 160, 36);
     this.bubbleTex.needsUpdate = true;
     this.bubbleSprite.visible = true;
-    this.bubbleTimer = 4.2;
+    this.bubbleTimer = 3.6;
   }
 
   applyShadowVisual(inShadow) {
@@ -296,51 +314,131 @@ export class CharacterRig {
     }
   }
 
+  transitionAnim(nextAnim) {
+    if (nextAnim === this.currentAnim || !this.actions.has(nextAnim)) return;
+    const prev = this.actions.get(this.currentAnim);
+    const next = this.actions.get(nextAnim);
+    next.reset();
+    if (nextAnim.startsWith("attack")) {
+      // Skip initial slow windup pose frames for instant snappy attack!
+      next.time = 0.08;
+      next.timeScale = 1.95;
+    }
+    next.enabled = true;
+    next.setEffectiveWeight(1);
+    if (prev) {
+      const fadeDur = nextAnim.startsWith("attack") ? 0.05 : 0.13;
+      prev.crossFadeTo(next, fadeDur, true);
+    }
+    next.play();
+    this.currentAnim = nextAnim;
+  }
+
+  // Instant 0ms local attack animation on button press!
+  triggerLocalAttackImmediate() {
+    if (this.downed) return 0;
+    this.localCombo = this.localComboReset > 0 ? (this.localCombo % 3) + 1 : 1;
+    this.localComboReset = 0.9;
+    this.localAttackLock = 0.28;
+    const key = `attack${this.localCombo}`;
+    if (this.currentAnim === key) {
+      const act = this.actions.get(key);
+      if (act) {
+        act.reset();
+        act.time = 0.08;
+        act.timeScale = 1.95;
+        act.play();
+      }
+    } else {
+      this.transitionAnim(key);
+    }
+    return this.localCombo;
+  }
+
+  // 0ms client-side prediction for local player movement & facing
+  predictLocalMovement(dt, mx, mz, run, grab) {
+    if (!this.isLocal || this.downed || !this.initialized) return;
+    if (this.localAttackLock > 0) this.localAttackLock = Math.max(0, this.localAttackLock - dt);
+    if (this.localComboReset > 0) this.localComboReset = Math.max(0, this.localComboReset - dt);
+
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.06) {
+      const spd = (run ? 8.6 : 5.7) * (this.localAttackLock > 0 ? 0.55 : grab ? 0.72 : 1.0);
+      this.root.position.x += (mx / Math.max(1, mag)) * spd * dt;
+      this.root.position.z += (mz / Math.max(1, mag)) * spd * dt;
+      this.currentSpeed = spd * Math.min(1, mag);
+
+      if (this.localAttackLock <= 0 && !grab) {
+        const desiredYaw = Math.atan2(mx, mz);
+        let diff = desiredYaw - this.model.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.model.rotation.y += diff * Math.min(1, 18 * dt);
+      }
+
+      if (this.localAttackLock <= 0 && this.serverGrounded) {
+        this.transitionAnim(grab ? "pull" : run ? "run" : "walk");
+      }
+    } else {
+      this.currentSpeed = 0;
+      if (this.localAttackLock <= 0 && this.serverGrounded && !this.currentAnim.startsWith("jump")) {
+        this.transitionAnim("idle");
+      }
+    }
+  }
+
   syncServerState(p) {
-    this.targetPos.set(p.x, p.y, p.z);
-    this.targetYaw = p.yaw;
-    this.currentSpeed = p.speed || 0;
+    this.serverPos.set(p.x, p.y, p.z);
+    this.serverYaw = p.yaw;
+    this.serverGrounded = Boolean(p.grounded);
+    if (!this.isLocal) {
+      this.currentSpeed = p.speed || 0;
+    }
     this.downed = Boolean(p.downed);
     this.reviveRing.visible = this.downed;
     this.applyShadowVisual(Boolean(p.inShadow));
 
     if (!this.initialized) {
-      this.root.position.copy(this.targetPos);
-      this.model.rotation.y = this.targetYaw;
+      this.root.position.copy(this.serverPos);
+      this.model.rotation.y = this.serverYaw;
       this.initialized = true;
+    } else if (this.isLocal) {
+      // Snap only if teleported or blocked hard by a wall (> 2.2m divergence)
+      if (this.root.position.distanceTo(this.serverPos) > 2.2) {
+        this.root.position.copy(this.serverPos);
+      }
     }
 
     this.redrawNameplate(p.hp ?? 100, p.maxHp ?? 100, this.downed, p.reviveProgress ?? 0);
 
     const nextAnim = p.anim || "idle";
-    if (nextAnim !== this.currentAnim && this.actions.has(nextAnim)) {
-      const prev = this.actions.get(this.currentAnim);
-      const next = this.actions.get(nextAnim);
-      next.reset();
-      next.enabled = true;
-      next.setEffectiveWeight(1);
-      if (prev) {
-        const fadeDur =
-          nextAnim.startsWith("attack") || nextAnim === "hit" ? 0.08 : 0.16;
-        prev.crossFadeTo(next, fadeDur, true);
+    if (!this.isLocal || this.downed || !this.serverGrounded || nextAnim === "push" || nextAnim === "pull" || nextAnim === "hit" || nextAnim === "standup" || nextAnim === "coop_cast") {
+      if (this.localAttackLock <= 0 || this.downed) {
+        this.transitionAnim(nextAnim);
       }
-      next.play();
-      this.currentAnim = nextAnim;
     }
   }
 
   update(dt, elapsed = 0) {
-    const posLerp = 1 - Math.exp(-16 * dt);
-    this.root.position.lerp(this.targetPos, posLerp);
+    if (this.isLocal) {
+      // Gentle server reconciliation (keeps walls/stairs accurate without rubber-banding!)
+      const recXZ = 1 - Math.exp(-11 * dt);
+      const recY = 1 - Math.exp(-22 * dt);
+      this.root.position.x += (this.serverPos.x - this.root.position.x) * recXZ;
+      this.root.position.z += (this.serverPos.z - this.root.position.z) * recXZ;
+      this.root.position.y += (this.serverPos.y - this.root.position.y) * recY;
+    } else {
+      const posLerp = 1 - Math.exp(-18 * dt);
+      this.root.position.lerp(this.serverPos, posLerp);
 
-    let diff = this.targetYaw - this.model.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    this.model.rotation.y += diff * (1 - Math.exp(-14 * dt));
+      let diff = this.serverYaw - this.model.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.model.rotation.y += diff * (1 - Math.exp(-16 * dt));
+    }
 
     if (this.reviveRing.visible) {
-      const pulse = 1 + Math.sin(elapsed * 6) * 0.07;
-      this.reviveRing.scale.setScalar(pulse);
+      this.reviveRing.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.07);
     }
 
     if (this.bubbleTimer > 0) {
@@ -350,24 +448,32 @@ export class CharacterRig {
 
     const active = this.actions.get(this.currentAnim);
     if (active) {
-      if (this.currentAnim === "walk" || this.currentAnim === "push") {
-        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 3.2, 0.55, 1.25);
+      if (this.currentAnim === "walk" || this.currentAnim === "push" || this.currentAnim === "pull") {
+        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 4.2, 0.75, 1.45);
       } else if (this.currentAnim === "run") {
-        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 6.8, 0.75, 1.35);
+        active.timeScale = THREE.MathUtils.clamp(this.currentSpeed / 7.0, 0.9, 1.45);
       } else if (this.currentAnim.startsWith("attack")) {
-        active.timeScale = 1.45;
+        active.timeScale = 1.95;
       } else {
-        active.timeScale = 1.0;
+        active.timeScale = 1.1;
       }
     }
 
     this.mixer.update(dt);
+
+    // Apply heroic head proportion after animation pose update so chibi head stays sleek!
+    if (this.headBone) {
+      const hs = this.meta.headScale;
+      this.headBone.scale.set(hs, hs * 0.96, hs);
+    }
   }
 
   dispose() {
     this.mixer.stopAllAction();
     this.plate.tex.dispose();
     this.plate.sprite.material.dispose();
+    this.bubbleTex.dispose();
+    this.bubbleSprite.material.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
     this.reviveRing.geometry.dispose();

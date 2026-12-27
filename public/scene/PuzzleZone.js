@@ -1,61 +1,21 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+// Clean Visual-First 4-Zone Puzzles (ZERO floating 3D text clutter!)
 const DUNGEON_PATH = "/assets/kaykit/dungeon/";
 const EXTRA_PROPS = [
   "box_large.gltf.glb",
+  "barrel_large.gltf.glb",
   "floor_tile_small.gltf.glb",
   "floor_tile_large.gltf.glb",
   "wall_arched.gltf.glb",
+  "wall_doorway.glb",
   "wall_gated.gltf.glb",
   "column.gltf.glb",
   "pillar_decorated.gltf.glb",
   "barrier.gltf.glb",
   "torch_lit.gltf.glb",
 ];
-
-function makeSignSprite(title, subtitle, borderColor = "#f0be67", scaleW = 2.2) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 360;
-  canvas.height = 96;
-  const ctx = canvas.getContext("2d");
-
-  const draw = (t1, t2, color) => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "rgba(14, 12, 24, 0.86)";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(10, 10, 340, 76, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#f8f4ea";
-    ctx.font = "bold 22px Segoe UI, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(t1, 180, 39);
-
-    ctx.fillStyle = color;
-    ctx.font = "600 16px Segoe UI, sans-serif";
-    ctx.fillText(t2, 180, 66);
-  };
-
-  draw(title, subtitle, borderColor);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(scaleW, scaleW * (96 / 360), 1);
-  sprite.renderOrder = 8;
-
-  return {
-    sprite,
-    updateText(t1, t2, color = borderColor) {
-      draw(t1, t2, color);
-      tex.needsUpdate = true;
-    },
-  };
-}
 
 function makeRuneTablet(label, digitText, theme = "light") {
   const group = new THREE.Group();
@@ -80,18 +40,18 @@ function makeRuneTablet(label, digitText, theme = "light") {
     ctx.fillStyle = accent;
     ctx.font = "bold 24px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(label, 128, 62);
+    ctx.fillText(label, 128, 60);
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 112px Georgia, serif";
-    ctx.fillText(String(digit), 128, 178);
+    ctx.font = "bold 116px Georgia, serif";
+    ctx.fillText(String(digit), 128, 180);
   };
 
   redraw(digitText);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.75, 1.75),
+    new THREE.PlaneGeometry(1.65, 1.65),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
   );
   group.add(board);
@@ -107,7 +67,7 @@ function makeRuneTablet(label, digitText, theme = "light") {
 
 export async function buildPuzzleZone(scene) {
   const root = new THREE.Group();
-  root.name = "PuzzleZoneTahap3";
+  root.name = "PuzzleEmpatZona";
   scene.add(root);
 
   const loader = new GLTFLoader();
@@ -133,36 +93,47 @@ export async function buildPuzzleZone(scene) {
   };
 
   // =========================================================================
-  // 1. PUZZLE 1: HEAVY BLOCK & GOLDEN PRESSURE PLATE (West Nave)
+  // ZONA 1 (HALAMAN): PUSH/PULL HEAVY BLOCK (LEFT) + ROLLING DRUM (RIGHT)
   // =========================================================================
   const blockGroup = new THREE.Group();
-  const boxMesh = cloneProp("box_large.gltf.glb", 1.38);
-  blockGroup.add(boxMesh);
-  const blockLabel = makeSignSprite("Balok Raksasa", "Dorong oleh Ayah", "#f59e0b", 1.9);
-  blockLabel.sprite.position.set(0, 2.55, 0);
-  blockGroup.add(blockLabel.sprite);
-  blockGroup.position.set(-8.4, 0, 4.6);
+  blockGroup.add(cloneProp("box_large.gltf.glb", 1.22));
+  blockGroup.position.set(-5.6, 0, 19.6);
   root.add(blockGroup);
 
   const blockPlateGroup = new THREE.Group();
-  const plateTile = cloneProp("floor_tile_small.gltf.glb", 1.12);
-  blockPlateGroup.add(plateTile);
+  blockPlateGroup.add(cloneProp("floor_tile_small.gltf.glb", 1.05));
   const blockPlateRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.95, 1.2, 32).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.85, 1.12, 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
   );
   blockPlateRing.position.y = 0.06;
   blockPlateGroup.add(blockPlateRing);
-  blockPlateGroup.position.set(-8.4, 0.02, -1.2);
+  blockPlateGroup.position.set(-5.6, 0.02, 13.6);
   root.add(blockPlateGroup);
 
+  const drumGroup = new THREE.Group();
+  const drumModel = cloneProp("barrel_large.gltf.glb", 1.08);
+  drumGroup.add(drumModel);
+  drumGroup.position.set(5.6, 0, 19.6);
+  root.add(drumGroup);
+
+  const drumPlateGroup = new THREE.Group();
+  drumPlateGroup.add(cloneProp("floor_tile_small.gltf.glb", 1.05));
+  const drumPlateRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.85, 1.12, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+  );
+  drumPlateRing.position.y = 0.06;
+  drumPlateGroup.add(drumPlateRing);
+  drumPlateGroup.position.set(5.6, 0.02, 13.6);
+  root.add(drumPlateGroup);
+
   // =========================================================================
-  // 2. PUZZLE 2: HOLD LEVER & EAST MIRROR ALCOVE PORTCULLIS
+  // ZONA 2 (AULA PILAR): LEVER + PORTCULLIS + 2 MIRRORS + VOLUMETRIC SUNBEAM
   // =========================================================================
   const leverGroup = new THREE.Group();
-  leverGroup.position.set(5.0, 0, 4.2);
-  const leverBase = cloneProp("column.gltf.glb", [0.42, 0.22, 0.42]);
-  leverGroup.add(leverBase);
+  leverGroup.position.set(4.6, 0, 4.4);
+  leverGroup.add(cloneProp("column.gltf.glb", [0.4, 0.22, 0.4]));
   const leverPivot = new THREE.Group();
   leverPivot.position.set(0, 0.85, 0);
   const handleRod = new THREE.Mesh(
@@ -172,11 +143,7 @@ export async function buildPuzzleZone(scene) {
   handleRod.position.y = 0.5;
   const handleKnob = new THREE.Mesh(
     new THREE.SphereGeometry(0.16, 12, 10),
-    new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.8,
-    })
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 1.0 })
   );
   handleKnob.position.y = 1.08;
   leverPivot.add(handleRod, handleKnob);
@@ -184,68 +151,56 @@ export async function buildPuzzleZone(scene) {
   leverGroup.add(leverPivot);
 
   const leverRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.35, 1.55, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.65,
-      side: THREE.DoubleSide,
-    })
+    new THREE.RingGeometry(1.25, 1.48, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
   );
   leverRing.position.y = 0.04;
   leverGroup.add(leverRing);
-  const leverSign = makeSignSprite("Tuas Gerbang Timur", "Tahan oleh 1 Pemain", "#38bdf8", 2.0);
-  leverSign.sprite.position.set(0, 2.4, 0);
-  leverGroup.add(leverSign.sprite);
   root.add(leverGroup);
 
-  // East Mirror Alcove Side Walls + Sliding Portcullis Gate
+  // East Mirror Alcove Walls & Sliding Portcullis (directly across the Mirror 1 -> Mirror 2 light path!)
   const alcoveSouthWall = cloneProp("wall_arched.gltf.glb", [1.15, 1, 0.7]);
-  alcoveSouthWall.position.set(9.7, 0, 2.7);
+  alcoveSouthWall.position.set(9.7, 0, 3.3);
   const alcoveNorthWall = cloneProp("wall_arched.gltf.glb", [1.15, 1, 0.7]);
-  alcoveNorthWall.position.set(9.7, 0, -2.7);
+  alcoveNorthWall.position.set(9.7, 0, -2.5);
   root.add(alcoveSouthWall, alcoveNorthWall);
 
   const eastGateGroup = new THREE.Group();
-  const portcullisA = cloneProp("wall_gated.gltf.glb", [1.3, 1, 0.75]);
-  portcullisA.rotation.y = Math.PI / 2;
-  eastGateGroup.add(portcullisA);
-  eastGateGroup.position.set(7.4, 0, 0);
+  const portcullis = cloneProp("wall_gated.gltf.glb", [1.4, 1, 0.75]);
+  portcullis.rotation.y = Math.PI / 2;
+  eastGateGroup.add(portcullis);
+  eastGateGroup.position.set(7.4, 0, 0.4);
   root.add(eastGateGroup);
 
-  // Inner East Latch Plate
   const latchGroup = new THREE.Group();
-  latchGroup.position.set(9.5, 0.03, 1.6);
+  latchGroup.position.set(9.5, 0.03, -1.1);
   latchGroup.add(cloneProp("floor_tile_small.gltf.glb", 0.9));
   const latchRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.8, 1.0, 28).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.75, 0.98, 24).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
   );
   latchRing.position.y = 0.05;
   latchGroup.add(latchRing);
   root.add(latchGroup);
 
-  // =========================================================================
-  // 3. PUZZLE 4: TWO ROTATING MIRRORS & GOLDEN LIGHT BEAM -> FOCUS CRYSTAL
-  // =========================================================================
-  function createMirrorRig(label, x, z) {
+  function createMirrorRig(x, z) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    g.add(cloneProp("column.gltf.glb", [0.5, 0.35, 0.5]));
+    g.add(cloneProp("column.gltf.glb", [0.48, 0.35, 0.48]));
 
     const head = new THREE.Group();
     head.position.y = 1.45;
     const frame = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.62, 0.12, 24),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.25 })
+      new THREE.CylinderGeometry(0.6, 0.6, 0.12, 22),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.22 })
     );
     frame.rotation.x = Math.PI / 2;
     const glass = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.52, 0.52, 0.14, 24),
+      new THREE.CylinderGeometry(0.5, 0.5, 0.14, 22),
       new THREE.MeshStandardMaterial({
         color: 0xe0f2fe,
         emissive: 0x7dd3fc,
-        emissiveIntensity: 0.55,
+        emissiveIntensity: 0.6,
         metalness: 0.95,
         roughness: 0.06,
       })
@@ -253,100 +208,129 @@ export async function buildPuzzleZone(scene) {
     glass.rotation.x = Math.PI / 2;
     head.add(frame, glass);
     g.add(head);
-
-    const sign = makeSignSprite(label, "Putar Cermin (G)", "#fde047", 1.85);
-    sign.sprite.position.set(0, 2.55, 0);
-    g.add(sign.sprite);
     root.add(g);
-    return { group: g, head, sign };
+    return { group: g, head };
   }
 
-  const mirror1 = createMirrorRig("Cermin Cahaya 1", -3.6, 1.6);
-  const mirror2 = createMirrorRig("Cermin Timur 2", 9.2, 1.6);
+  const mirror1 = createMirrorRig(-3.6, 1.6);
+  const mirror2 = createMirrorRig(9.2, 1.6);
 
-  // Shadow-only floor guide arrow under Mirror 2 showing Anak the exact target angle!
+  // Shadow-only floor guide arrow under Mirror 2
   const shadowMirrorGuide = new THREE.Group();
-  shadowMirrorGuide.position.set(9.2, 0.06, 1.6);
+  shadowMirrorGuide.position.set(9.2, 0.05, 1.6);
   const guideRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.95, 1.12, 28).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.9, 1.08, 24).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
   );
   const guideArrow = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.75, 4).rotateX(-Math.PI / 2),
+    new THREE.ConeGeometry(0.26, 0.72, 4).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x67e8f9 })
   );
-  // Target step 7 = 315 deg (pointing North-West toward Balcony Focus Crystal)
   const targetAngle = (7 * Math.PI) / 4;
-  guideArrow.position.set(Math.sin(targetAngle) * 1.35, 0.05, Math.cos(targetAngle) * 1.35);
+  guideArrow.position.set(Math.sin(targetAngle) * 1.3, 0.05, Math.cos(targetAngle) * 1.3);
   guideArrow.rotation.y = targetAngle;
   shadowMirrorGuide.add(guideRing, guideArrow);
   shadowMirrorGuide.visible = false;
   root.add(shadowMirrorGuide);
 
-  // Balcony Focus Crystal
   const focusCrystalMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
     emissive: 0xf59e0b,
     emissiveIntensity: 0.9,
     roughness: 0.15,
   });
-  const focusCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), focusCrystalMat);
+  const focusCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), focusCrystalMat);
   focusCrystal.position.set(0, 4.95, -6.1);
   root.add(focusCrystal);
 
-  // Golden Light Beam Line segments
-  const beamMat = new THREE.LineBasicMaterial({ color: 0xffe066, linewidth: 3 });
-  const beamGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-11.6, 1.45, 1.6),
-    new THREE.Vector3(-3.6, 1.45, 1.6),
-  ]);
-  const lightBeam = new THREE.Line(beamGeo, beamMat);
-  root.add(lightBeam);
+  // Volumetric Glowing Golden Sunbeam Cylinders + Blocked Spark Indicator!
+  const beamGroup = new THREE.Group();
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xffe066,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const blockedSpark = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+  );
+  blockedSpark.visible = false;
+  root.add(beamGroup, blockedSpark);
+
+  function rebuildVolumetricBeam(points, isBlockedAtGate) {
+    while (beamGroup.children.length > 0) {
+      const m = beamGroup.children.pop();
+      m.geometry.dispose();
+    }
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const len = dir.length();
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, len, 8), beamMat);
+      cyl.position.copy(a).add(b).multiplyScalar(0.5);
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      beamGroup.add(cyl);
+    }
+    blockedSpark.visible = isBlockedAtGate;
+    if (isBlockedAtGate) {
+      blockedSpark.position.copy(points[points.length - 1]);
+    }
+  }
 
   // =========================================================================
-  // 4. PUZZLE 3: NORTH CHASM ALTAR & SHADOW-ONLY INVISIBLE BRIDGE
+  // ZONA 3 & 4: SHADOW BRIDGE + EXPANDED UPPER SANCTUARY & BOSS GATE
   // =========================================================================
   const altarGroup = new THREE.Group();
-  for (const gx of [-4, 0, 4]) {
-    for (const gz of [-26.2, -29.2]) {
+  for (const gx of [-6, -2, 2, 6]) {
+    for (const gz of [-26.6, -30.6, -34.6, -38.6]) {
       const tile = cloneProp("floor_tile_large.gltf.glb", 1);
       tile.position.set(gx, 4.0, gz);
       altarGroup.add(tile);
     }
   }
-  const pLeft = cloneProp("pillar_decorated.gltf.glb", 1);
-  pLeft.position.set(-5.4, 4.0, -29.5);
-  const pRight = cloneProp("pillar_decorated.gltf.glb", 1);
-  pRight.position.set(5.4, 4.0, -29.5);
-  const tLeft = cloneProp("torch_lit.gltf.glb", 1.15);
-  tLeft.position.set(-3.6, 4.4, -29.4);
-  const tRight = cloneProp("torch_lit.gltf.glb", 1.15);
-  tRight.position.set(3.6, 4.4, -29.4);
-  altarGroup.add(pLeft, pRight, tLeft, tRight);
+  for (const gz of [-28, -34, -39]) {
+    const pL = cloneProp("pillar_decorated.gltf.glb", 1);
+    pL.position.set(-7.4, 4.0, gz);
+    const pR = cloneProp("pillar_decorated.gltf.glb", 1);
+    pR.position.set(7.4, 4.0, gz);
+    altarGroup.add(pL, pR);
+  }
+  // Boss Seal Grand Gate at z = -39.8
+  const bossDoor = cloneProp("wall_doorway.glb", 1.35);
+  bossDoor.position.set(0, 4.0, -39.8);
+  const bWallL = cloneProp("wall_arched.gltf.glb", 1.2);
+  bWallL.position.set(-5.2, 4.0, -39.8);
+  const bWallR = cloneProp("wall_arched.gltf.glb", 1.2);
+  bWallR.position.set(5.2, 4.0, -39.8);
+  const tL = cloneProp("torch_lit.gltf.glb", 1.2);
+  tL.position.set(-3.2, 4.3, -38.6);
+  const tR = cloneProp("torch_lit.gltf.glb", 1.2);
+  tR.position.set(3.2, 4.3, -38.6);
+  altarGroup.add(bossDoor, bWallL, bWallR, tL, tR);
 
-  // Twin Co-op Arrival Plates on the North Altar
+  // Twin Co-op Arrival Plates
   const altarPlateL = new THREE.Mesh(
-    new THREE.RingGeometry(0.9, 1.2, 32).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.9, 1.2, 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
   );
-  altarPlateL.position.set(-2.2, 4.06, -26.2);
+  altarPlateL.position.set(-2.4, 4.06, -26.4);
   const altarPlateR = new THREE.Mesh(
-    new THREE.RingGeometry(0.9, 1.2, 32).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.9, 1.2, 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
   );
-  altarPlateR.position.set(2.2, 4.06, -26.2);
-  altarGroup.add(altarPlateL, altarPlateR);
+  altarPlateR.position.set(2.4, 4.06, -26.4);
 
-  // Keypad Seal Monolith at North end of Altar
-  const monolith = cloneProp("pillar_decorated.gltf.glb", [0.85, 0.78, 0.85]);
-  monolith.position.set(0, 4.0, -28.6);
-  altarGroup.add(monolith);
-  const keypadSign = makeSignSprite("Segel 3 Angka Dua Dunia", "Injak 2 Pelat Altar Dulu", "#fde047", 2.4);
-  keypadSign.sprite.position.set(0, 7.3, -28.6);
-  altarGroup.add(keypadSign.sprite);
+  // Keypad Seal Ring in front of Boss Gate (z = -36.2)
+  const keypadRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.3, 1.55, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+  );
+  keypadRing.position.set(0, 4.06, -36.2);
+  altarGroup.add(altarPlateL, altarPlateR, keypadRing);
   root.add(altarGroup);
 
-  // SHADOW BRIDGE (ONLY visible when local player is Anak in Dunia Bayang!)
+  // SHADOW BRIDGE (only visible to Anak in Dunia Bayang!)
   const shadowBridgeGroup = new THREE.Group();
   const bridgeTileCoords = [
     [0, -14.8],
@@ -370,148 +354,122 @@ export async function buildPuzzleZone(scene) {
     roughness: 0.25,
   });
   for (const [bx, bz] of bridgeTileCoords) {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 2.0), shadowTileMat);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 2.05), shadowTileMat);
     slab.position.set(bx, 3.92, bz);
     shadowBridgeGroup.add(slab);
   }
   shadowBridgeGroup.visible = false;
   root.add(shadowBridgeGroup);
 
-  // =========================================================================
-  // 5. PUZZLE 5: DUAL-WORLD 3-DIGIT RUNE TABLETS
-  // =========================================================================
-  const lightTablet = makeRuneTablet("ANGKA I · CAHAYA", "4", "light");
+  // 3 Carved Rune Digit Tablets
+  const lightTablet = makeRuneTablet("I · CAHAYA", "4", "light");
   lightTablet.group.position.set(-9.2, 5.7, -13.35);
   root.add(lightTablet.group);
 
-  const shadowTablet = makeRuneTablet("ANGKA II · BAYANG", "?", "shadow");
+  const shadowTablet = makeRuneTablet("II · BAYANG", "?", "shadow");
   shadowTablet.group.position.set(9.2, 5.7, -13.35);
   shadowTablet.group.visible = false;
   root.add(shadowTablet.group);
 
-  const crystalTablet = makeRuneTablet("ANGKA III · KRISTAL", "?", "crystal");
+  const crystalTablet = makeRuneTablet("III · KRISTAL", "?", "crystal");
   crystalTablet.group.position.set(0, 6.2, -6.1);
-  crystalTablet.group.scale.setScalar(0.65);
+  crystalTablet.group.scale.setScalar(0.62);
   crystalTablet.group.visible = false;
   root.add(crystalTablet.group);
 
-  // Runtime state targets
-  const targetBlockPos = new THREE.Vector3(-8.4, 0, 4.6);
+  const targetBlockPos = new THREE.Vector3(-5.6, 0, 19.6);
+  const targetDrumPos = new THREE.Vector3(5.6, 0, 19.6);
   let targetEastGateY = 0;
   let targetLeverRotX = -0.45;
   let targetM1Rot = 0;
   let targetM2Rot = (3 * Math.PI) / 4;
   let localInShadow = false;
   let knownShadowDigit = null;
+  let lastBeamSig = "";
 
   function setLocalShadowState(inShadow, shadowDigit) {
     localInShadow = Boolean(inShadow);
     if (shadowDigit != null) knownShadowDigit = shadowDigit;
 
-    // Shadow-exclusive secrets!
     shadowBridgeGroup.visible = localInShadow;
     shadowMirrorGuide.visible = localInShadow;
     shadowTablet.group.visible = localInShadow && knownShadowDigit != null;
-    if (knownShadowDigit != null) {
-      shadowTablet.setDigit(knownShadowDigit);
-    }
-
-    // Light-world tablet dims while in Shadow World
+    if (knownShadowDigit != null) shadowTablet.setDigit(knownShadowDigit);
     lightTablet.group.visible = !localInShadow;
   }
 
   function syncPuzzleState(pz) {
     if (!pz) return;
     targetBlockPos.set(pz.blockX, 0, pz.blockZ);
+    targetDrumPos.set(pz.drumX, 0, pz.drumZ);
+
     blockPlateRing.material.color.setHex(pz.blockSolved ? 0x4ade80 : 0xf59e0b);
-    blockLabel.updateText(
-      pz.blockSolved ? "Pelat Aktif ✓" : "Balok Raksasa",
-      pz.blockSolved ? "Segel 1 Terbuka" : "Dorong oleh Ayah",
-      pz.blockSolved ? "#4ade80" : "#f59e0b"
-    );
+    drumPlateRing.material.color.setHex(pz.drumSolved ? 0x4ade80 : 0x38bdf8);
+    leverRing.material.color.setHex(pz.leverLatched || pz.leverHeld ? 0x4ade80 : 0x38bdf8);
 
     targetLeverRotX = pz.leverHeld || pz.leverLatched ? 0.48 : -0.45;
     targetEastGateY = pz.eastGateOpen ? -4.2 : 0;
-    leverSign.updateText(
-      pz.leverLatched ? "Gerbang Terkunci ✓" : "Tuas Gerbang Timur",
-      pz.leverLatched ? "Terbuka Permanen" : pz.leverHeld ? "Sedang Ditahan!" : "Tahan oleh 1 Pemain",
-      pz.leverLatched ? "#4ade80" : "#38bdf8"
-    );
-
     targetM1Rot = (pz.mirror1Step * Math.PI) / 4;
     targetM2Rot = (pz.mirror2Step * Math.PI) / 4;
-    mirror1.sign.updateText(
-      "Cermin Cahaya 1",
-      pz.mirror1Step === 2 ? "Arah Tepat ✓" : `Sudut ${pz.mirror1Step * 45}° (G)`,
-      pz.mirror1Step === 2 ? "#4ade80" : "#fde047"
-    );
-    mirror2.sign.updateText(
-      "Cermin Timur 2",
-      pz.mirror2Step === 7 ? "Arah Tepat ✓" : `Sudut ${pz.mirror2Step * 45}° (G)`,
-      pz.mirror2Step === 7 ? "#4ade80" : "#fde047"
-    );
 
-    // Update 3D Light Beam path based on mirror angles & East Gate!
-    const pts = [
-      new THREE.Vector3(-11.6, 1.45, 1.6),
-      new THREE.Vector3(-3.6, 1.45, 1.6),
-    ];
-    if (pz.mirror1Step === 2) {
-      if (!pz.eastGateOpen) {
-        pts.push(new THREE.Vector3(7.35, 1.45, 1.6));
-      } else {
-        pts.push(new THREE.Vector3(9.2, 1.45, 1.6));
-        if (pz.mirror2Step === 7) {
-          pts.push(new THREE.Vector3(0, 4.95, -6.1));
+    const beamSig = `${pz.mirror1Step}/${pz.mirror2Step}/${pz.eastGateOpen}`;
+    if (beamSig !== lastBeamSig) {
+      lastBeamSig = beamSig;
+      const pts = [new THREE.Vector3(-11.6, 1.45, 1.6), new THREE.Vector3(-3.6, 1.45, 1.6)];
+      let blocked = false;
+      if (pz.mirror1Step === 2) {
+        if (!pz.eastGateOpen) {
+          pts.push(new THREE.Vector3(7.35, 1.45, 1.6));
+          blocked = true;
         } else {
-          const a2 = (pz.mirror2Step * Math.PI) / 4;
-          pts.push(
-            new THREE.Vector3(9.2 + Math.sin(a2) * 5.0, 1.45, 1.6 + Math.cos(a2) * 5.0)
-          );
+          pts.push(new THREE.Vector3(9.2, 1.45, 1.6));
+          if (pz.mirror2Step === 7) {
+            pts.push(new THREE.Vector3(0, 4.95, -6.1));
+          } else {
+            const a2 = (pz.mirror2Step * Math.PI) / 4;
+            pts.push(new THREE.Vector3(9.2 + Math.sin(a2) * 4.8, 1.45, 1.6 + Math.cos(a2) * 4.8));
+          }
         }
+      } else {
+        const a1 = (pz.mirror1Step * Math.PI) / 4;
+        pts.push(new THREE.Vector3(-3.6 + Math.sin(a1) * 5.2, 1.45, 1.6 + Math.cos(a1) * 5.2));
       }
-    } else {
-      const a1 = (pz.mirror1Step * Math.PI) / 4;
-      pts.push(new THREE.Vector3(-3.6 + Math.sin(a1) * 5.5, 1.45, 1.6 + Math.cos(a1) * 5.5));
+      rebuildVolumetricBeam(pts, blocked);
     }
-    lightBeam.geometry.dispose();
-    lightBeam.geometry = new THREE.BufferGeometry().setFromPoints(pts);
 
     focusCrystalMat.emissiveIntensity = pz.mirrorSolved ? 3.8 : 0.75;
     lightTablet.setDigit(pz.lightDigit || 4);
     crystalTablet.group.visible = Boolean(pz.mirrorSolved);
-    if (pz.mirrorSolved) {
-      crystalTablet.setDigit(pz.crystalDigit || 2);
-    }
+    if (pz.mirrorSolved) crystalTablet.setDigit(pz.crystalDigit || 2);
 
     altarPlateL.material.color.setHex(pz.altarLeftOccupied || pz.bridgeSolved ? 0x4ade80 : 0xf59e0b);
     altarPlateR.material.color.setHex(pz.altarRightOccupied || pz.bridgeSolved ? 0x4ade80 : 0x38bdf8);
-
-    if (pz.keypadSolved) {
-      keypadSign.updateText("✦ SEGEL TERBUKA! ✦", "Tahap 3 Selesai!", "#4ade80");
-    } else if (pz.bridgeSolved) {
-      keypadSign.updateText("Segel 3 Angka Aktif", "Tekan G untuk Buka Kunci", "#4ade80");
-    } else {
-      keypadSign.updateText("Segel 3 Angka Dua Dunia", "2 Pemain Injak Pelat Altar", "#fde047");
-    }
+    keypadRing.material.color.setHex(pz.keypadSolved ? 0x4ade80 : 0xfde047);
   }
 
   function update(dt, elapsed) {
-    blockGroup.position.lerp(targetBlockPos, 1 - Math.exp(-14 * dt));
+    blockGroup.position.lerp(targetBlockPos, 1 - Math.exp(-16 * dt));
+
+    const prevDrumZ = drumGroup.position.z;
+    const prevDrumX = drumGroup.position.x;
+    drumGroup.position.lerp(targetDrumPos, 1 - Math.exp(-16 * dt));
+    const movedDist = Math.hypot(drumGroup.position.x - prevDrumX, drumGroup.position.z - prevDrumZ);
+    if (movedDist > 0.001) {
+      drumModel.rotation.y += movedDist * 1.4;
+    }
+
     eastGateGroup.position.y += (targetEastGateY - eastGateGroup.position.y) * Math.min(1, dt * 6);
     leverPivot.rotation.x += (targetLeverRotX - leverPivot.rotation.x) * Math.min(1, dt * 10);
-    mirror1.head.rotation.y += (targetM1Rot - mirror1.head.rotation.y) * Math.min(1, dt * 10);
-    mirror2.head.rotation.y += (targetM2Rot - mirror2.head.rotation.y) * Math.min(1, dt * 10);
+    mirror1.head.rotation.y += (targetM1Rot - mirror1.head.rotation.y) * Math.min(1, dt * 12);
+    mirror2.head.rotation.y += (targetM2Rot - mirror2.head.rotation.y) * Math.min(1, dt * 12);
 
     focusCrystal.rotation.y = elapsed * 1.4;
     focusCrystal.position.y = 4.95 + Math.sin(elapsed * 2.2) * 0.12;
-    shadowTileMat.opacity = 0.72 + Math.sin(elapsed * 3.2) * 0.16;
+    if (blockedSpark.visible) {
+      blockedSpark.scale.setScalar(0.85 + Math.sin(elapsed * 14) * 0.25);
+    }
+    shadowTileMat.opacity = 0.74 + Math.sin(elapsed * 3.2) * 0.14;
   }
 
-  return {
-    root,
-    syncPuzzleState,
-    setLocalShadowState,
-    update,
-  };
+  return { root, syncPuzzleState, setLocalShadowState, update };
 }

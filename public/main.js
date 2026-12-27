@@ -19,21 +19,22 @@ const btnJoin = document.getElementById("btn-join");
 const roleCards = Array.from(document.querySelectorAll(".role-card"));
 
 const hud = document.getElementById("hud");
+const hudZoneName = document.getElementById("hud-zone-name");
+const hudMission = document.getElementById("hud-mission");
 const hudRoom = document.getElementById("hud-room");
 const hudWorldDot = document.getElementById("hud-world-dot");
-const hudWorldTag = document.getElementById("hud-world-tag");
 const hudParty = document.getElementById("hud-party");
-const hudPuzzles = document.getElementById("hud-puzzles");
-const hudEnergyText = document.getElementById("hud-energy-text");
-const hudEnergyFill = document.getElementById("hud-energy-fill");
 const hudBanner = document.getElementById("hud-banner");
 const hudFps = document.getElementById("hud-fps");
+const contextPrompt = document.getElementById("context-prompt");
 const btnShadow = document.getElementById("btn-shadow");
+const btnTouchToggle = document.getElementById("btn-touch-toggle");
 const btnHint = document.getElementById("btn-hint");
 const btnResetPuzzle = document.getElementById("btn-reset-puzzle");
-const btnResetWave = document.getElementById("btn-reset-wave");
 const btnQuality = document.getElementById("btn-quality");
 
+const btnChatToggle = document.getElementById("btn-chat-toggle");
+const chatDrawer = document.getElementById("chat-drawer");
 const chatLog = document.getElementById("chat-log");
 const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
@@ -50,8 +51,7 @@ const joyKnob = document.getElementById("joy-knob");
 const btnTouchJump = document.getElementById("btn-touch-jump");
 const btnTouchAttack = document.getElementById("btn-touch-attack");
 const btnTouchCoop = document.getElementById("btn-touch-coop");
-const btnTouchRevive = document.getElementById("btn-touch-revive");
-const btnTouchInteract = document.getElementById("btn-touch-interact");
+const btnTouchAction = document.getElementById("btn-touch-action");
 const btnTouchShadow = document.getElementById("btn-touch-shadow");
 
 const params = new URLSearchParams(window.location.search);
@@ -59,39 +59,24 @@ let selectedRole = params.get("role") || "ayah";
 let qualityMode = params.get("quality") === "low" ? "low" : "high";
 selectQuality.value = qualityMode;
 
-const ROLE_COLORS = {
-  ayah: "#f59e0b",
-  anak: "#38bdf8",
-  pemanah: "#34d399",
-};
-
-const ROLE_LABELS = {
-  ayah: "Ayah",
-  anak: "Anak",
-  pemanah: "Pemanah",
-};
+const ROLE_COLORS = { ayah: "#f59e0b", anak: "#38bdf8", pemanah: "#34d399" };
+const ROLE_LABELS = { ayah: "Ayah", anak: "Anak", pemanah: "Pemanah" };
 
 function syncRoleSelection(role) {
   selectedRole = role;
   roleCards.forEach((c) => c.classList.toggle("selected", c.dataset.role === role));
-  if (!inputName.dataset.edited) {
-    inputName.value = ROLE_LABELS[role] || "Petualang";
-  }
+  if (!inputName.dataset.edited) inputName.value = ROLE_LABELS[role] || "Petualang";
 }
-roleCards.forEach((card) => {
-  card.addEventListener("click", () => syncRoleSelection(card.dataset.role));
-});
-inputName.addEventListener("input", () => {
-  inputName.dataset.edited = "1";
-});
+roleCards.forEach((card) => card.addEventListener("click", () => syncRoleSelection(card.dataset.role)));
+inputName.addEventListener("input", () => (inputName.dataset.edited = "1"));
 syncRoleSelection(selectedRole);
 
-// --- THREE.JS RENDERER & SCENE ---
+// --- RENDERER & SCENE (Optimized for smooth 60 FPS!) ---
 const renderer = new THREE.WebGLRenderer({
   antialias: qualityMode === "high",
   powerPreference: "high-performance",
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, qualityMode === "high" ? 1.75 : 1.0));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, qualityMode === "high" ? 1.5 : 1.0));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -100,15 +85,19 @@ renderer.toneMappingExposure = 1.08;
 viewport.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 160);
-camera.position.set(0, 10.5, 16.5);
-camera.lookAt(0, 2.0, -1.0);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.25, 150);
+camera.position.set(0, 10.5, 34.5);
+camera.lookAt(0, 1.5, 19.0);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(
-  new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.34, 0.55, 0.88)
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(Math.round(window.innerWidth * 0.5), Math.round(window.innerHeight * 0.5)),
+  0.28,
+  0.5,
+  0.88
 );
+composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 const vfx = new CombatVfxManager(scene);
@@ -124,11 +113,32 @@ let bannerTimer = 0;
 let localShadowDigit = null;
 let keypadBuffer = "";
 
-function showBanner(text, duration = 3.2) {
+// Touch mode: auto-on for phones/tablets OR ?touch=1 OR toggled via "📱 Kontrol HP"
+let touchVisible =
+  params.get("touch") === "1" ||
+  "ontouchstart" in window ||
+  navigator.maxTouchPoints > 0 ||
+  window.innerWidth < 860;
+
+function setTouchControlsVisible(vis) {
+  touchVisible = Boolean(vis);
+  if (room) {
+    touchControls.classList.toggle("hidden", !touchVisible);
+  }
+  document.body.classList.toggle("touch-active", touchVisible);
+  btnTouchToggle.classList.toggle("active", touchVisible);
+}
+btnTouchToggle.addEventListener("click", () => setTouchControlsVisible(!touchVisible));
+
+function showBanner(text, duration = 2.8) {
   hudBanner.textContent = text;
   hudBanner.classList.remove("hidden");
   bannerTimer = duration;
 }
+
+btnChatToggle.addEventListener("click", () => {
+  chatDrawer.classList.toggle("hidden");
+});
 
 function appendChatLine(name, role, text) {
   const div = document.createElement("div");
@@ -140,29 +150,27 @@ function appendChatLine(name, role, text) {
   span.textContent = text;
   div.append(strong, span);
   chatLog.appendChild(div);
-  while (chatLog.children.length > 16) chatLog.removeChild(chatLog.firstChild);
+  while (chatLog.children.length > 14) chatLog.removeChild(chatLog.firstChild);
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
 function applyQuality(mode) {
   qualityMode = mode;
   const isHigh = mode === "high";
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isHigh ? 1.75 : 1.0));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isHigh ? 1.5 : 1.0));
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
-  if (hallApi) hallApi.setQuality(mode);
-  btnQuality.textContent = isHigh ? "Kualitas: Tinggi" : "Kualitas: Rendah";
+  hallApi?.setQuality(mode);
+  btnQuality.textContent = isHigh ? "Tinggi" : "Rendah";
   selectQuality.value = mode;
 }
 
 btnQuality.addEventListener("click", () => applyQuality(qualityMode === "high" ? "low" : "high"));
 selectQuality.addEventListener("change", () => applyQuality(selectQuality.value));
-btnResetWave.addEventListener("click", () => room?.send("reset_wave"));
 btnHint.addEventListener("click", () => room?.send("request_hint"));
 btnResetPuzzle.addEventListener("click", () => room?.send("reset_puzzle"));
 btnShadow.addEventListener("click", () => room?.send("toggle_shadow"));
 
-// Chat UI
 chatForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const txt = chatInput.value.trim();
@@ -173,15 +181,11 @@ chatForm.addEventListener("submit", (e) => {
   chatInput.blur();
 });
 quickChatBtns.forEach((b) => {
-  b.addEventListener("click", () => {
-    if (room) room.send("chat", { text: b.dataset.msg });
-  });
+  b.addEventListener("click", () => room?.send("chat", { text: b.dataset.msg }));
 });
 
-// Keypad Modal UI
 function updateKeypadDisplay() {
-  const padded = (keypadBuffer + "___").slice(0, 3).split("").join(" ");
-  keypadDisplay.textContent = padded;
+  keypadDisplay.textContent = (keypadBuffer + "___").slice(0, 3).split("").join(" ");
 }
 keypadGrid.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
@@ -192,13 +196,11 @@ keypadGrid.addEventListener("click", (e) => {
   } else if (btn.dataset.action === "clear") {
     keypadBuffer = "";
     updateKeypadDisplay();
-  } else if (btn.dataset.action === "submit") {
-    if (room && keypadBuffer.length === 3) {
-      room.send("submit_code", { code: keypadBuffer });
-      keypadModal.classList.add("hidden");
-      keypadBuffer = "";
-      updateKeypadDisplay();
-    }
+  } else if (btn.dataset.action === "submit" && room && keypadBuffer.length === 3) {
+    room.send("submit_code", { code: keypadBuffer });
+    keypadModal.classList.add("hidden");
+    keypadBuffer = "";
+    updateKeypadDisplay();
   }
 });
 btnKeypadClose.addEventListener("click", () => keypadModal.classList.add("hidden"));
@@ -210,36 +212,54 @@ window.addEventListener("resize", () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- INPUT HANDLING ---
+// --- ZERO-DELAY INPUT & INSTANT ATTACK ---
 const keys = new Set();
 const touchState = {
   mx: 0,
   mz: 0,
   run: false,
-  revive: false,
+  actionHeld: false,
   jumpQueued: false,
-  attackQueued: false,
   coopQueued: false,
   interactQueued: false,
 };
 let jumpQueued = false;
-let attackQueued = false;
 let coopQueued = false;
 let interactQueued = false;
 
+function fireAttackImmediate() {
+  if (!room) return;
+  const myRig = rigs.get(room.sessionId);
+  if (!myRig || myRig.downed) return;
+  const step = myRig.triggerLocalAttackImmediate();
+  if (step > 0) {
+    vfx.spawnSlashArc(
+      myRig.root.position.x,
+      myRig.root.position.y,
+      myRig.root.position.z,
+      myRig.model.rotation.y,
+      myRig.role,
+      step
+    );
+  }
+  // Immediate WebSocket packet (0ms queue delay!)
+  room.send("attack_now", { yaw: myRig.model.rotation.y });
+}
+
 window.addEventListener("keydown", (e) => {
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  const isRepeat = keys.has(e.code);
   keys.add(e.code);
-  if (e.code === "Space") {
+  if (e.code === "Space" && !isRepeat) {
     e.preventDefault();
     jumpQueued = true;
-  } else if (e.code === "KeyJ" || e.code === "Enter") {
-    attackQueued = true;
-  } else if (e.code === "KeyE" || e.code === "KeyK") {
+  } else if ((e.code === "KeyJ" || e.code === "Enter") && !isRepeat) {
+    fireAttackImmediate();
+  } else if ((e.code === "KeyE" || e.code === "KeyK") && !isRepeat) {
     coopQueued = true;
-  } else if (e.code === "KeyG") {
+  } else if (e.code === "KeyG" && !isRepeat) {
     interactQueued = true;
-  } else if (e.code === "KeyQ" || e.code === "Tab") {
+  } else if ((e.code === "KeyQ" || e.code === "Tab") && !isRepeat) {
     e.preventDefault();
     room?.send("toggle_shadow");
   }
@@ -248,16 +268,14 @@ window.addEventListener("keyup", (e) => keys.delete(e.code));
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && e.button === 0 && room && keypadModal.classList.contains("hidden")) {
-    attackQueued = true;
+    fireAttackImmediate();
   }
 });
 
-const isTouchDevice =
-  "ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth < 820;
-
+// Virtual Joystick
 let joyPointerId = null;
 let joyCenter = { x: 0, y: 0 };
-const JOY_MAX = 42;
+const JOY_MAX = 44;
 
 joyZone.addEventListener("pointerdown", (e) => {
   joyPointerId = e.pointerId;
@@ -274,6 +292,7 @@ function resetJoystick() {
   joyPointerId = null;
   touchState.mx = 0;
   touchState.mz = 0;
+  touchState.run = false;
   joyKnob.style.transform = "translate(0px, 0px)";
 }
 joyZone.addEventListener("pointerup", resetJoystick);
@@ -290,18 +309,41 @@ function updateJoystick(cx, cy) {
   joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   touchState.mx = dx / JOY_MAX;
   touchState.mz = dy / JOY_MAX;
+  touchState.run = dist / JOY_MAX > 0.68;
 }
 
-btnTouchJump.addEventListener("pointerdown", () => (touchState.jumpQueued = true));
-btnTouchAttack.addEventListener("pointerdown", () => (touchState.attackQueued = true));
-btnTouchCoop.addEventListener("pointerdown", () => (touchState.coopQueued = true));
-btnTouchInteract.addEventListener("pointerdown", () => (touchState.interactQueued = true));
-btnTouchShadow.addEventListener("pointerdown", () => room?.send("toggle_shadow"));
-btnTouchRevive.addEventListener("pointerdown", () => (touchState.revive = true));
-btnTouchRevive.addEventListener("pointerup", () => (touchState.revive = false));
-btnTouchRevive.addEventListener("pointercancel", () => (touchState.revive = false));
+btnTouchAttack.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  fireAttackImmediate();
+});
+btnTouchJump.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  touchState.jumpQueued = true;
+});
+btnTouchCoop.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  touchState.coopQueued = true;
+});
+btnTouchShadow.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  room?.send("toggle_shadow");
+});
+btnTouchAction.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  touchState.actionHeld = true;
+  touchState.interactQueued = true;
+  btnTouchAction.classList.add("active");
+});
+btnTouchAction.addEventListener("pointerup", () => {
+  touchState.actionHeld = false;
+  btnTouchAction.classList.remove("active");
+});
+btnTouchAction.addEventListener("pointercancel", () => {
+  touchState.actionHeld = false;
+  btnTouchAction.classList.remove("active");
+});
 
-function computeInput() {
+function readRawMovement() {
   let mx = 0;
   let mz = 0;
   if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
@@ -309,72 +351,141 @@ function computeInput() {
   if (keys.has("KeyW") || keys.has("ArrowUp")) mz -= 1;
   if (keys.has("KeyS") || keys.has("ArrowDown")) mz += 1;
 
-  if (Math.hypot(touchState.mx, touchState.mz) > 0.1) {
+  if (Math.hypot(touchState.mx, touchState.mz) > 0.08) {
     mx = touchState.mx;
     mz = touchState.mz;
-    touchState.run = Math.hypot(touchState.mx, touchState.mz) > 0.78;
   }
-
   const run = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchState.run;
-  const revive = keys.has("KeyF") || touchState.revive;
+  const grab = keys.has("KeyG") || touchState.actionHeld;
+  const revive = keys.has("KeyF") || touchState.actionHeld;
+  return { mx, mz, run, grab, revive };
+}
+
+function consumeInputPacket() {
+  const mv = readRawMovement();
   const jump = jumpQueued || touchState.jumpQueued;
-  const attack = attackQueued || touchState.attackQueued;
   const coop = coopQueued || touchState.coopQueued;
   const interact = interactQueued || touchState.interactQueued;
 
   jumpQueued = false;
-  attackQueued = false;
   coopQueued = false;
   interactQueued = false;
   touchState.jumpQueued = false;
-  touchState.attackQueued = false;
   touchState.coopQueued = false;
   touchState.interactQueued = false;
 
-  return { mx, mz, run, revive, jump, attack, coop, interact };
+  return { ...mv, jump, coop, interact };
 }
 
-// --- HUD & WORLD STATE SYNC ---
+// --- CONTEXTUAL PROMPT & SMART MOBILE BUTTON LABEL ---
+function updateContextAndZoneHud() {
+  if (!room) return;
+  const myRig = rigs.get(room.sessionId);
+  const pz = room.state.puzzle;
+  if (!myRig || !pz) return;
+
+  const x = myRig.root.position.x;
+  const y = myRig.root.position.y;
+  const z = myRig.root.position.z;
+
+  // Active Zone name
+  if (z > 10.2) hudZoneName.textContent = "Zona 1: Halaman Kuil";
+  else if (z > -14.0) hudZoneName.textContent = "Zona 2: Aula Pilar";
+  else if (z > -24.8) hudZoneName.textContent = "Zona 3: Jurang Bayang";
+  else hudZoneName.textContent = "Zona 4: Pelataran Segel";
+
+  // Concise single mission objective
+  if (!pz.courtyardGateOpen) {
+    hudMission.textContent = `Misi 1/4: Dorong/Tarik Balok (${pz.blockSolved ? "✓" : "…"}) & Drum (${pz.drumSolved ? "✓" : "…"}) ke Pelat`;
+  } else if (!pz.mirrorSolved) {
+    hudMission.textContent = "Misi 2/4: Tahan Tuas agar Sinar Cermin 1 tembus ke Cermin 2 -> Kristal";
+  } else if (!pz.bridgeSolved) {
+    hudMission.textContent = "Misi 3/4: Anak (Dunia Bayang) pandu Ayah seberangi Jurang ke 2 Pelat";
+  } else if (!pz.keypadSolved) {
+    hudMission.textContent = "Misi 4/4: Buka Kunci 3 Angka Dua Dunia di Gerbang Segel Utara";
+  } else {
+    hudMission.textContent = "✦ Semua Misi Zona 1–4 Selesai! Gerbang Segel Bos Siap! ✦";
+  }
+
+  // Contextual single proximity hint + smart mobile button label
+  let prompt = "";
+  let mobileLabel = "TARIK / G";
+
+  // Check downed teammate nearby
+  let downedNear = false;
+  room.state.players.forEach((p, id) => {
+    if (id !== room.sessionId && p.downed && Math.hypot(p.x - x, p.z - z) <= 3.0) {
+      downedNear = true;
+    }
+  });
+
+  if (downedNear) {
+    prompt = "Tahan [F / TOLONG] untuk membangkitkan teman";
+    mobileLabel = "TOLONG";
+  } else if (!pz.blockSolved && Math.hypot(pz.blockX - x, pz.blockZ - z) <= 2.3) {
+    prompt =
+      myRig.role === "ayah"
+        ? "Maju: Dorong Balok · Tahan [G] sambil mundur: Tarik Balok"
+        : "Balok khusus Ayah · Kamu bisa dorong/tarik Drum di kanan";
+    mobileLabel = "TARIK";
+  } else if (!pz.drumSolved && Math.hypot(pz.drumX - x, pz.drumZ - z) <= 2.2) {
+    prompt = "Maju: Dorong Drum · Tahan [G] sambil mundur: Tarik Drum";
+    mobileLabel = "TARIK";
+  } else if (Math.hypot(-3.6 - x, 1.6 - z) <= 2.4 && y < 2) {
+    prompt = "Tekan [G] memutar Cermin 1 (arahkan sinar ke Ruang Timur)";
+    mobileLabel = "PUTAR";
+  } else if (Math.hypot(9.2 - x, 1.6 - z) <= 2.4 && y < 2) {
+    prompt = "Tekan [G] memutar Cermin 2 ke Kristal Balkon";
+    mobileLabel = "PUTAR";
+  } else if (Math.hypot(4.6 - x, 4.4 - z) <= 2.1 && y < 2 && !pz.leverLatched) {
+    prompt = "Berdiri di sini menahan Tuas agar jeruji turun & cahaya tembus!";
+  } else if (Math.hypot(0 - x, -36.2 - z) <= 4.2 && y > 2.5) {
+    prompt = "Tekan [G] membuka Kunci Segel 3 Angka";
+    mobileLabel = "KUNCI";
+  }
+
+  btnTouchAction.textContent = mobileLabel;
+  if (prompt) {
+    contextPrompt.textContent = prompt;
+    contextPrompt.classList.remove("hidden");
+  } else {
+    contextPrompt.classList.add("hidden");
+  }
+
+  // Auto-open chat drawer gently when entering Zona 3 Shadow Bridge
+  if (z < -13.2 && z > -25.5 && !chatDrawer.dataset.autoShown) {
+    chatDrawer.dataset.autoShown = "1";
+    chatDrawer.classList.remove("hidden");
+  }
+}
+
 function renderHudState() {
   if (!room) return;
   hudRoom.textContent = room.state.roomCode || "KUIL01";
 
   const me = room.state.players.get(room.sessionId);
   const inShadow = Boolean(me?.inShadow);
-  if (me?.role === "anak") {
-    btnShadow.classList.remove("hidden");
-    btnShadow.classList.toggle("active", inShadow);
-    btnShadow.textContent = inShadow ? "Keluar Bayang (Q)" : "Dunia Bayang (Q)";
-  } else {
-    btnShadow.classList.add("hidden");
-  }
+  const isAnak = me?.role === "anak";
 
+  btnShadow.classList.toggle("hidden", !isAnak);
+  btnTouchShadow.classList.toggle("hidden", !isAnak);
+  btnShadow.classList.toggle("active", inShadow);
+  btnTouchShadow.classList.toggle("active", inShadow);
+  btnShadow.textContent = inShadow ? "Cahaya (Q)" : "Bayang (Q)";
   hudWorldDot.classList.toggle("shadow", inShadow);
-  hudWorldTag.classList.toggle("shadow", inShadow);
-  hudWorldTag.textContent = inShadow ? "Dunia Bayang" : "Dunia Cahaya";
 
   hallApi?.setShadowMode(inShadow);
   puzzleApi?.setLocalShadowState(inShadow, localShadowDigit);
 
   const pz = room.state.puzzle;
   if (pz) {
+    hallApi?.setCourtyardGateOpen(Boolean(pz.courtyardGateOpen));
     hallApi?.setNorthGateOpen(Boolean(pz.northGateOpen));
     puzzleApi?.syncPuzzleState(pz);
-    const mapDone = {
-      block: pz.blockSolved,
-      lever: pz.leverLatched,
-      mirror: pz.mirrorSolved,
-      bridge: pz.bridgeSolved,
-      keypad: pz.keypadSolved,
-    };
-    Array.from(hudPuzzles.children).forEach((el) => {
-      el.classList.toggle("done", Boolean(mapDone[el.dataset.pz]));
-    });
   }
 
   const energy = room.state.teamEnergy ?? 0;
-  hudEnergyFill.style.width = `${energy}%`;
-  hudEnergyText.textContent = energy >= 100 ? "100% · SIAP!" : `${energy}%`;
+  btnTouchCoop.classList.toggle("ready", energy >= 100);
 
   hudParty.innerHTML = "";
   room.state.players.forEach((p, id) => {
@@ -384,14 +495,11 @@ function renderHudState() {
     const dot = document.createElement("span");
     dot.className = "party-dot";
     dot.style.background = ROLE_COLORS[p.role] || "#f0be67";
-
     const label = document.createElement("span");
-    label.textContent = `${p.name} (${ROLE_LABELS[p.role] || p.role})${p.inShadow ? " [Bayang]" : ""}`;
-
+    label.textContent = p.name;
     const hpSpan = document.createElement("span");
     hpSpan.className = "party-hp";
-    hpSpan.textContent = p.downed ? "TOLONG!" : `${p.hp}/${p.maxHp}`;
-
+    hpSpan.textContent = p.downed ? "TOLONG!" : `${p.hp}`;
     chip.append(dot, label, hpSpan);
     hudParty.appendChild(chip);
   });
@@ -413,7 +521,7 @@ async function joinTemple(name, role, roomCode) {
 
     lobbyOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
-    if (isTouchDevice) touchControls.classList.remove("hidden");
+    setTouchControlsVisible(touchVisible);
 
     room.state.players.onAdd((player, sessionId) => {
       if (!rigs.has(sessionId)) {
@@ -469,16 +577,16 @@ async function joinTemple(name, role, roomCode) {
     });
 
     room.onMessage("puzzle_notice", (data) => {
-      if (data?.text) showBanner(data.text, 3.8);
+      if (data?.text) showBanner(data.text, 3.5);
     });
 
     room.onMessage("open_keypad", (data) => {
       if (!data?.bridgeSolved) {
-        showBanner("Injak 2 Pelat Kembar di Altar bersama temanmu dulu!", 3.0);
+        showBanner("Injak 2 Pelat Kembar bersama temanmu dulu!", 2.8);
         return;
       }
       if (data?.keypadSolved) {
-        showBanner("Segel 3 Angka sudah terbuka!", 2.5);
+        showBanner("Segel 3 Angka sudah terbuka!", 2.4);
         return;
       }
       keypadBuffer = "";
@@ -498,8 +606,8 @@ async function joinTemple(name, role, roomCode) {
         vfx.spawnHitSpark(ev.x, ev.y, ev.z, ev.comboStep || 1);
         enemyRigs.get(ev.targetId)?.flashHit();
         if (ev.comboStep >= 3) {
-          camShakeTimer = 0.14;
-          camShakeAmp = 0.18;
+          camShakeTimer = 0.12;
+          camShakeAmp = 0.16;
         }
       } else if (ev.type === "smoke") {
         vfx.spawnSmokeCloud(ev.x, ev.y, ev.z);
@@ -508,32 +616,20 @@ async function joinTemple(name, role, roomCode) {
           .map((id) => rigs.get(id)?.root?.position)
           .filter(Boolean);
         vfx.spawnCoopBlast(ev.x, ev.y, ev.z, posList);
-        camShakeTimer = 0.28;
-        camShakeAmp = 0.32;
-        showBanner("✦ GELOMBANG CAHAYA KELUARGA! ✦", 2.4);
+        camShakeTimer = 0.24;
+        camShakeAmp = 0.28;
+        showBanner("✦ GELOMBANG CAHAYA KELUARGA! ✦", 2.2);
       } else if (ev.type === "coop_need_partner") {
-        showBanner("Dekati temanmu untuk Jurus Gabungan!", 1.8);
+        showBanner("Dekati temanmu untuk Jurus Gabungan (E)!", 1.8);
       } else if (ev.type === "player_downed") {
-        showBanner(`${ev.name} terjatuh! Dekati & tahan F untuk menolong!`, 3.0);
+        showBanner(`${ev.name} jatuh! Dekati & tahan F / TOLONG!`, 2.8);
       } else if (ev.type === "player_revived") {
         vfx.spawnReviveBurst(ev.x, ev.y, ev.z);
         showBanner(`${ev.name} bangkit kembali!`, 2.0);
-      } else if (ev.type === "shadow_shift") {
-        vfx.spawnReviveBurst(ev.x, ev.y, ev.z);
-        if (ev.playerId === room.sessionId) {
-          showBanner(
-            ev.inShadow
-              ? "Dunia Bayang aktif! Jembatan Bayang & Prasasti Bayang terlihat."
-              : "Kembali ke Dunia Cahaya.",
-            2.6
-          );
-        }
       } else if (ev.type === "puzzle_solved") {
-        showBanner(`✦ ${ev.text} ✦`, 3.4);
+        showBanner(`✦ ${ev.text} ✦`, 3.0);
       } else if (ev.type === "all_puzzles_solved") {
-        showBanner(`✦ SELAMAT! Segel Dua Dunia (${ev.code}) terbuka oleh ${ev.solver}! ✦`, 5.0);
-      } else if (ev.type === "wave_start") {
-        showBanner(`Gelombang ${ev.wave} muncul di Aula!`, 2.2);
+        showBanner(`✦ SELAMAT! Gerbang Segel (${ev.code}) terbuka oleh ${ev.solver}! ✦`, 4.5);
       }
     });
 
@@ -544,7 +640,6 @@ async function joinTemple(name, role, roomCode) {
       renderHudState();
     });
 
-    appendChatLine("Kuil", "anak", "Gunakan obrolan untuk saling memandu di Jembatan Bayang!");
     window.__GAME_READY__ = true;
     window.__ROOM__ = room;
   } catch (err) {
@@ -556,15 +651,15 @@ async function joinTemple(name, role, roomCode) {
 
 btnJoin.addEventListener("click", () => joinTemple(inputName.value, selectedRole, inputRoom.value));
 
-// --- SHARED CINEMATIC CO-OP CAMERA ---
-const camTarget = new THREE.Vector3(0, 1.8, 1.5);
-const camDesiredPos = new THREE.Vector3(0, 9.5, 15.5);
+// --- MULTI-ZONE SHARED CINEMATIC CAMERA ---
+const camTarget = new THREE.Vector3(0, 1.5, 20);
+const camDesiredPos = new THREE.Vector3(0, 9.5, 32);
 
 function updateSharedCamera(dt, elapsed) {
   if (rigs.size === 0) {
-    const angle = Math.sin(elapsed * 0.18) * 0.35;
-    camera.position.set(Math.sin(angle) * 14, 9.2, Math.cos(angle) * 15.5);
-    camera.lookAt(0, 2.4, -2.5);
+    const angle = Math.sin(elapsed * 0.18) * 0.3;
+    camera.position.set(Math.sin(angle) * 12, 9.5, 24 + Math.cos(angle) * 8);
+    camera.lookAt(0, 1.8, 12);
     return;
   }
 
@@ -587,19 +682,22 @@ function updateSharedCamera(dt, elapsed) {
   const cx = sumX / count;
   const cy = sumY / count;
   const cz = sumZ / count;
-  const spread = Math.hypot(maxX - minX, maxZ - minZ);
-  const zoomOut = THREE.MathUtils.clamp(spread * 0.45, 0, 9.0);
+  const spread = Math.hypot(maxX - minX, Math.min(14, maxZ - minZ));
+  const zoomOut = THREE.MathUtils.clamp(spread * 0.42, 0, 7.5);
 
-  const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.35, cz - 1.6);
-  if (cz < -13.8) {
-    // Chasm & Shadow Bridge: high crane shot that looks OVER the north wall (top ~y=9)
-    camDesiredPos.set(cx * 0.6, cy + 13.5 + zoomOut * 0.4, cz + 8.5 + zoomOut * 0.5);
-    desiredLook.set(cx * 0.9, cy + 0.6, cz - 2.2);
+  hallApi?.trackFocusZ(cz);
+
+  const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.25, cz - 1.5);
+  // High unobstructed crane angle whenever crossing dividing walls at z=+10 or z=-14!
+  if (cz < -13.5) {
+    camDesiredPos.set(cx * 0.72, cy + 11.2 + zoomOut * 0.4, cz + 8.8 + zoomOut * 0.5);
+  } else if (cz > 6.5 && cz < 13.5) {
+    camDesiredPos.set(cx * 0.72, cy + 11.0 + zoomOut * 0.4, cz + 9.5 + zoomOut * 0.5);
   } else {
-    camDesiredPos.set(cx * 0.72, cy + 7.8 + zoomOut * 0.52, cz + 11.6 + zoomOut * 0.75);
+    camDesiredPos.set(cx * 0.72, cy + 7.6 + zoomOut * 0.5, cz + 10.8 + zoomOut * 0.7);
   }
 
-  const smooth = 1 - Math.exp(-4.5 * dt);
+  const smooth = 1 - Math.exp(-6.5 * dt);
   camTarget.lerp(desiredLook, smooth);
   camera.position.lerp(camDesiredPos, smooth);
 
@@ -612,9 +710,10 @@ function updateSharedCamera(dt, elapsed) {
   camera.lookAt(camTarget);
 }
 
-// --- MAIN LOOP ---
+// --- MAIN LOOP (60 Hz Prediction & Responsive Input) ---
 let lastTime = performance.now();
 let inputAccum = 0;
+let hudAccum = 0;
 let fpsFrames = 0;
 let fpsTimer = 0;
 
@@ -623,6 +722,23 @@ function animate(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
   const elapsed = now / 1000;
+
+  if (room) {
+    const mv = readRawMovement();
+    rigs.get(room.sessionId)?.predictLocalMovement(dt, mv.mx, mv.mz, mv.run, mv.grab);
+
+    inputAccum += dt;
+    if (inputAccum >= 1 / 45 || jumpQueued || coopQueued || interactQueued || touchState.jumpQueued || touchState.coopQueued || touchState.interactQueued) {
+      inputAccum = 0;
+      room.send("input", consumeInputPacket());
+    }
+
+    hudAccum += dt;
+    if (hudAccum >= 0.15) {
+      hudAccum = 0;
+      updateContextAndZoneHud();
+    }
+  }
 
   hallApi?.update(dt, elapsed);
   puzzleApi?.update(dt, elapsed);
@@ -634,14 +750,6 @@ function animate(now) {
   if (bannerTimer > 0) {
     bannerTimer -= dt;
     if (bannerTimer <= 0) hudBanner.classList.add("hidden");
-  }
-
-  if (room) {
-    inputAccum += dt;
-    if (inputAccum >= 1 / 30) {
-      inputAccum = 0;
-      room.send("input", computeInput());
-    }
   }
 
   if (qualityMode === "high") composer.render();
@@ -657,7 +765,7 @@ function animate(now) {
 }
 
 async function boot() {
-  lobbyStatus.textContent = "Memuat aset Dua Dunia, Teka-Teki & Karakter KayKit...";
+  lobbyStatus.textContent = "Memuat 4 Zona Kuil & Karakter...";
   btnJoin.disabled = true;
 
   try {

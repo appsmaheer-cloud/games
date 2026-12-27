@@ -5,7 +5,7 @@ export class PlayerState extends Schema {
     super();
     this.id = "";
     this.name = "Petualang";
-    this.role = "ayah"; // "ayah" | "anak" | "pemanah"
+    this.role = "ayah";
     this.x = 0;
     this.y = 0;
     this.z = 0;
@@ -17,14 +17,14 @@ export class PlayerState extends Schema {
     this.grounded = true;
     this.running = false;
     // "idle" | "walk" | "run" | "jump_start" | "jump_idle" | "jump_land"
-    // | "attack1" | "attack2" | "attack3" | "coop_cast" | "hit" | "downed" | "standup" | "push"
+    // | "attack1" | "attack2" | "attack3" | "coop_cast" | "hit" | "downed" | "standup" | "push" | "pull"
     this.anim = "idle";
     this.hp = 120;
     this.maxHp = 120;
     this.downed = false;
     this.reviveProgress = 0;
     this.comboStep = 0;
-    this.inShadow = false; // True when Anak shifts into Dunia Bayang
+    this.inShadow = false;
   }
 }
 
@@ -102,32 +102,32 @@ defineTypes(ProjectileState, {
 export class PuzzleState extends Schema {
   constructor() {
     super();
-    // Puzzle 1: Heavy Block -> Plate
-    this.blockX = -8.4;
-    this.blockZ = 4.6;
+    // Zona 1: Courtyard Push/Pull Heavy Block + Rolling Drum -> Courtyard Entrance Gate
+    this.blockX = -5.6;
+    this.blockZ = 19.6;
     this.blockSolved = false;
 
-    // Puzzle 2: Lever held -> East Gate -> Inner Latch
+    this.drumX = 5.6;
+    this.drumZ = 19.6;
+    this.drumSolved = false;
+    this.courtyardGateOpen = false;
+
+    // Zona 2: Hold Lever -> Opens East Portcullis so Light Beam reaches Mirror 2
     this.leverHeld = false;
     this.leverLatched = false;
     this.eastGateOpen = false;
-
-    // Puzzle 4: Two rotating mirrors (0..7 steps of 45 deg)
     this.mirror1Step = 0;
     this.mirror2Step = 3;
     this.mirrorSolved = false;
-
-    // North Balcony Gate (unlocks when blockSolved && leverLatched && mirrorSolved)
     this.northGateOpen = false;
 
-    // Puzzle 3: Invisible Shadow Bridge + Twin Altar Plates
+    // Zona 3 & 4: Shadow Bridge + Sanctuary Twin Plates + 3-Digit Seal
     this.altarLeftOccupied = false;
     this.altarRightOccupied = false;
     this.bridgeSolved = false;
 
-    // Puzzle 5: Dual-World 3-Digit Code Lock
-    this.lightDigit = 4; // Visible in Light World
-    this.crystalDigit = 8; // Visible when Mirror + Bridge solved
+    this.lightDigit = 4;
+    this.crystalDigit = 2;
     this.keypadSolved = false;
     this.lastAttempt = "";
   }
@@ -137,6 +137,10 @@ defineTypes(PuzzleState, {
   blockX: "float32",
   blockZ: "float32",
   blockSolved: "boolean",
+  drumX: "float32",
+  drumZ: "float32",
+  drumSolved: "boolean",
+  courtyardGateOpen: "boolean",
   leverHeld: "boolean",
   leverLatched: "boolean",
   eastGateOpen: "boolean",
@@ -157,7 +161,7 @@ export class TempleState extends Schema {
   constructor() {
     super();
     this.roomCode = "KUIL01";
-    this.hallName = "Aula & Jurang Dua Dunia";
+    this.hallName = "Kuil Kristal Cahaya";
     this.teamEnergy = 100;
     this.wave = 1;
     this.enemiesDefeated = 0;
