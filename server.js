@@ -228,6 +228,17 @@ const gameServer = new Server({
 
 gameServer.define("temple", TempleRoom).filterBy(["roomCode"]);
 
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`[Adventure Ayah & Anak] Server berjalan di http://localhost:${PORT} (Admin: /admin)`);
+const HOST = process.env.HOST || "0.0.0.0";
+httpServer.listen(PORT, HOST, () => {
+  console.log(`[Adventure Ayah & Anak] Server berjalan di http://${HOST}:${PORT} (Admin: /admin)`);
 });
+
+function shutdownGracefully(signal) {
+  console.log(`[Adventure Ayah & Anak] Menerima ${signal}, menutup server dengan aman...`);
+  gameServer.gracefullyShutdown(false).finally(() => {
+    httpServer.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}
+process.on("SIGTERM", () => shutdownGracefully("SIGTERM"));
+process.on("SIGINT", () => shutdownGracefully("SIGINT"));

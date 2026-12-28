@@ -27,6 +27,10 @@ const authEmail = document.getElementById("auth-email");
 const authPassword = document.getElementById("auth-password");
 const authStatus = document.getElementById("auth-status");
 const btnAuthSubmit = document.getElementById("btn-auth-submit");
+const btnGuestPlay = document.getElementById("btn-guest-play");
+const landingOnlineText = document.getElementById("landing-online-text");
+const landingSceneCaption = document.getElementById("landing-scene-caption");
+const landingSceneBtns = Array.from(document.querySelectorAll(".reel-btn"));
 
 // Step 2: 3D Character Select Stage Elements
 const charSelectScreen = document.getElementById("charselect-screen");
@@ -207,6 +211,268 @@ let bannerTimer = 0;
 let localShadowDigit = null;
 let keypadBuffer = "";
 
+// --- LIVE 3D IN-ENGINE GAMEPLAY ATTRACT SHOW (LANDING PAGE MOTION!) ---
+const attractGroup = new THREE.Group();
+attractGroup.visible = false;
+scene.add(attractGroup);
+
+const ATTRACT_SCENES = [
+  {
+    caption: "Cuplikan Langsung 3D: Pertarungan Co-op 3 Pahlawan di Halaman Gerbang Kuno",
+    focusZ: 18.5,
+  },
+  {
+    caption: "Cuplikan Langsung 3D: Teka-Teki Sinar Cermin & Tangga Aula Pilar",
+    focusZ: 1.5,
+  },
+  {
+    caption: "Cuplikan Langsung 3D: Singgasana Bos Panglima Kabut Kuno & Kristal Cahaya",
+    focusZ: -48.5,
+  },
+];
+
+let attractBuilt = false;
+let attractSceneIdx = 0;
+let attractSceneTimer = 0;
+let attractPinnedTimer = 0;
+let attractBeatTimer = 0;
+let attractBeatStep = 0;
+const attractMouse = { x: 0, y: 0, tx: 0, ty: 0 };
+const attractActors = {
+  courtyardHeroes: [],
+  courtyardEnemies: [],
+  hallHeroes: [],
+  bossHeroes: [],
+  bossRig: null,
+};
+
+window.addEventListener("pointermove", (e) => {
+  if (room || inCharSelectStage) return;
+  attractMouse.tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+  attractMouse.ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+});
+
+function setAttractScene(idx, manualPin = false) {
+  attractSceneIdx = ((idx % ATTRACT_SCENES.length) + ATTRACT_SCENES.length) % ATTRACT_SCENES.length;
+  attractSceneTimer = 0;
+  if (manualPin) attractPinnedTimer = 14.0;
+  if (landingSceneCaption) {
+    landingSceneCaption.textContent = ATTRACT_SCENES[attractSceneIdx].caption;
+  }
+  landingSceneBtns.forEach((btn) => {
+    const active = Number(btn.dataset.scene) === attractSceneIdx;
+    btn.classList.remove("active");
+    if (active) {
+      // Force CSS progress bar transition restart
+      void btn.offsetWidth;
+      btn.classList.add("active");
+    }
+  });
+}
+
+landingSceneBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setAttractScene(Number(btn.dataset.scene) || 0, true));
+});
+
+function spawnAttractHero(role, name, x, y, z, yaw) {
+  const rig = new CharacterRig(role, name, false);
+  rig.root.position.set(x, y, z);
+  rig.model.rotation.y = yaw;
+  rig.serverPos.set(x, y, z);
+  rig.serverYaw = yaw;
+  rig.initialized = true;
+  rig.plate.sprite.visible = false;
+  attractGroup.add(rig.root);
+  return { rig, baseX: x, baseY: y, baseZ: z, baseYaw: yaw, role };
+}
+
+function spawnAttractEnemy(id, kind, x, y, z, yaw) {
+  const state = { id, kind, x, y, z, yaw, hp: 100, maxHp: 100, anim: "idle" };
+  const erig = new EnemyRig(state);
+  erig.plate.sprite.visible = false;
+  attractGroup.add(erig.root);
+  return { erig, state, baseX: x, baseY: y, baseZ: z, baseYaw: yaw };
+}
+
+function buildLandingAttractShow() {
+  if (attractBuilt) return;
+  attractBuilt = true;
+
+  // Scene 0: Courtyard Live Co-op Battle (shifted slightly left so clear beside right login panel!)
+  attractActors.courtyardHeroes.push(
+    spawnAttractHero("ayah", "Ayah", -2.3, 0.15, 19.6, Math.PI * 0.88),
+    spawnAttractHero("anak", "Anak", -4.1, 0.15, 20.5, Math.PI * 0.78),
+    spawnAttractHero("pemanah", "Pemanah", -0.5, 0.15, 20.8, Math.PI * 0.96)
+  );
+  attractActors.courtyardEnemies.push(
+    spawnAttractEnemy("att_w1", "warrior", -1.9, 0.15, 17.5, 0.12),
+    spawnAttractEnemy("att_m1", "mage", -3.8, 0.15, 17.0, 0.35)
+  );
+
+  // Scene 1: Pillared Hall Heroes Ascending & Activating Mirror Light
+  attractActors.hallHeroes.push(
+    spawnAttractHero("ayah", "Ayah", -2.6, 0.15, 3.0, 0.45),
+    spawnAttractHero("anak", "Anak", -0.6, 1.35, -3.5, Math.PI),
+    spawnAttractHero("pemanah", "Pemanah", 3.4, 0.15, 4.1, -0.5)
+  );
+  attractActors.hallHeroes[1].rig.applyShadowVisual(true);
+
+  // Scene 2: Boss Sanctum Showdown vs Giant Panglima Kabut Kuno
+  attractActors.bossHeroes.push(
+    spawnAttractHero("ayah", "Ayah", -2.1, 4.15, -47.4, Math.PI * 0.92),
+    spawnAttractHero("anak", "Anak", 0.0, 4.15, -46.8, Math.PI),
+    spawnAttractHero("pemanah", "Pemanah", 2.1, 4.15, -47.5, -Math.PI * 0.92)
+  );
+  attractActors.bossRig = spawnAttractEnemy("att_boss", "boss", -0.3, 4.15, -51.0, 0.05);
+
+  attractGroup.visible = true;
+  setAttractScene(0, false);
+}
+
+function updateLandingAttractShow(dt, elapsed) {
+  if (!attractBuilt || !attractGroup.visible) return;
+
+  attractMouse.x += (attractMouse.tx - attractMouse.x) * Math.min(1, 4 * dt);
+  attractMouse.y += (attractMouse.ty - attractMouse.y) * Math.min(1, 4 * dt);
+
+  if (attractPinnedTimer > 0) {
+    attractPinnedTimer -= dt;
+  } else {
+    attractSceneTimer += dt;
+    if (attractSceneTimer >= 8.5) {
+      setAttractScene(attractSceneIdx + 1, false);
+    }
+  }
+
+  // Choreographed live combat & VFX beats every 0.72s!
+  attractBeatTimer -= dt;
+  if (attractBeatTimer <= 0) {
+    attractBeatTimer = 0.72;
+    attractBeatStep = (attractBeatStep + 1) % 6;
+
+    if (attractSceneIdx === 0) {
+      const ayah = attractActors.courtyardHeroes[0];
+      const anak = attractActors.courtyardHeroes[1];
+      const pem = attractActors.courtyardHeroes[2];
+      const war = attractActors.courtyardEnemies[0];
+      const mag = attractActors.courtyardEnemies[1];
+
+      if (attractBeatStep % 3 === 0) {
+        const combo = (attractBeatStep % 3) + 1;
+        ayah.rig.transitionAnim(`attack${combo}`);
+        vfx.spawnSlashArc(ayah.rig.root.position.x, 0.18, ayah.rig.root.position.z, ayah.rig.serverYaw, "ayah", combo);
+        vfx.spawnHitSpark(war.erig.root.position.x, 1.15, war.erig.root.position.z, 2);
+        war.state.anim = "hit";
+        war.erig.syncServerState(war.state);
+      } else if (attractBeatStep % 3 === 1) {
+        anak.rig.transitionAnim("attack2");
+        pem.rig.transitionAnim("attack1");
+        vfx.spawnSlashArc(anak.rig.root.position.x, 0.2, anak.rig.root.position.z, anak.rig.serverYaw, "anak", 2);
+        vfx.spawnHitSpark(mag.erig.root.position.x, 1.15, mag.erig.root.position.z, 3);
+        war.state.anim = "attack";
+        war.erig.syncServerState(war.state);
+      } else {
+        vfx.spawnCoopBlast(-2.3, 0.35, 18.8, [
+          ayah.rig.root.position,
+          anak.rig.root.position,
+          pem.rig.root.position,
+        ]);
+        mag.state.anim = "attack";
+        mag.erig.syncServerState(mag.state);
+      }
+    } else if (attractSceneIdx === 1) {
+      const h0 = attractActors.hallHeroes[0];
+      const h1 = attractActors.hallHeroes[1];
+      h0.rig.transitionAnim(attractBeatStep % 2 === 0 ? "attack1" : "idle");
+      h1.rig.transitionAnim("run");
+      if (attractBeatStep % 2 === 0) {
+        vfx.spawnHitSpark(-3.6, 1.2, 2.7, 3);
+      }
+    } else if (attractSceneIdx === 2 && attractActors.bossRig) {
+      const boss = attractActors.bossRig;
+      const bAyah = attractActors.bossHeroes[0];
+      const bAnak = attractActors.bossHeroes[1];
+      if (attractBeatStep % 3 === 0) {
+        boss.state.anim = "attack";
+        boss.erig.syncServerState(boss.state);
+        vfx.spawnBossTelegraph(boss.baseX, 4.22, boss.baseZ, 3.6);
+      } else if (attractBeatStep % 3 === 1) {
+        vfx.spawnBossSlamWave(boss.baseX, 4.25, boss.baseZ);
+        bAyah.rig.transitionAnim("attack3");
+        vfx.spawnSlashArc(bAyah.rig.root.position.x, 4.2, bAyah.rig.root.position.z, bAyah.rig.serverYaw, "ayah", 3);
+      } else {
+        boss.state.anim = "hit";
+        boss.erig.syncServerState(boss.state);
+        bAnak.rig.applyShadowVisual(true);
+        bAnak.rig.transitionAnim("coop_cast");
+        vfx.spawnHitSpark(boss.baseX, 5.4, boss.baseZ, 3);
+      }
+    }
+  }
+
+  // Smooth lively footwork & bobbing so characters visibly move across the floor!
+  attractActors.courtyardHeroes.forEach((h, i) => {
+    const phase = elapsed * 1.55 + i * 2.1;
+    const ox = Math.sin(phase) * 0.65;
+    const oz = Math.cos(phase * 1.2) * 0.45;
+    h.rig.serverPos.set(h.baseX + ox, h.baseY, h.baseZ + oz);
+    h.rig.currentSpeed = 3.6;
+    if (h.rig.currentAnim === "idle") h.rig.transitionAnim("run");
+    h.rig.update(dt, elapsed);
+  });
+  attractActors.courtyardEnemies.forEach((e, i) => {
+    const phase = elapsed * 1.3 + i * 2.6;
+    e.state.x = e.baseX + Math.cos(phase) * 0.45;
+    e.state.z = e.baseZ + Math.sin(phase) * 0.35;
+    e.erig.targetPos.set(e.state.x, e.state.y, e.state.z);
+    e.erig.update(dt);
+  });
+
+  // Scene 1: Anak runs smoothly up and down the grand hall stairs!
+  attractActors.hallHeroes.forEach((h, i) => {
+    if (i === 1) {
+      const t = (Math.sin(elapsed * 0.95) + 1) * 0.5; // 0..1 along stairs
+      const sz = THREE.MathUtils.lerp(0.6, -6.2, t);
+      const sy = THREE.MathUtils.lerp(0.15, 3.6, t);
+      h.rig.serverPos.set(-0.4 + Math.sin(elapsed * 2) * 0.3, sy, sz);
+      h.rig.serverYaw = Math.cos(elapsed * 0.95) >= 0 ? Math.PI : 0;
+      h.rig.currentSpeed = 5.4;
+      h.rig.transitionAnim("run");
+    }
+    h.rig.update(dt, elapsed);
+  });
+
+  // Scene 2: Boss Sanctum skirmish
+  attractActors.bossHeroes.forEach((h, i) => {
+    const phase = elapsed * 1.7 + i * 2.0;
+    h.rig.serverPos.set(h.baseX + Math.sin(phase) * 0.7, h.baseY, h.baseZ + Math.cos(phase) * 0.4);
+    h.rig.currentSpeed = 4.2;
+    h.rig.update(dt, elapsed);
+  });
+  if (attractActors.bossRig) {
+    attractActors.bossRig.erig.targetPos.set(
+      attractActors.bossRig.baseX + Math.sin(elapsed * 0.9) * 0.55,
+      4.15,
+      attractActors.bossRig.baseZ + Math.cos(elapsed * 0.7) * 0.35
+    );
+    attractActors.bossRig.erig.update(dt);
+  }
+}
+
+async function refreshLandingOnlineBadge() {
+  try {
+    const res = await fetch("/api/rooms");
+    const data = await res.json();
+    if (data.ok && Array.isArray(data.rooms) && landingOnlineText) {
+      const playersOnline = data.rooms.reduce((acc, r) => acc + (r.playerCount || 0), 0);
+      landingOnlineText.textContent =
+        playersOnline > 0
+          ? `Server Aktif · ${playersOnline} Pemain di ${data.rooms.length} Room`
+          : "Server Kuil Aktif · Siap Mabar 2–3 Pemain";
+    }
+  } catch {}
+}
+
 // --- 3D INTERACTIVE CHARACTER SELECTION STAGE ---
 const stageGroup = new THREE.Group();
 stageGroup.visible = false;
@@ -333,6 +599,7 @@ tabRegister.addEventListener("click", () => setAuthTab("register"));
 
 async function enter3DCharacterSelect(user) {
   currentUser = user;
+  attractGroup.visible = false;
   authOverlay.classList.add("hidden");
   charSelectScreen.classList.remove("hidden");
   inCharSelectStage = true;
@@ -405,8 +672,21 @@ btnLogoutUser.addEventListener("click", () => {
   localStorage.removeItem("aaa_player_token");
   inCharSelectStage = false;
   stageGroup.visible = false;
+  buildLandingAttractShow();
+  attractGroup.visible = true;
   charSelectScreen.classList.add("hidden");
   authOverlay.classList.remove("hidden");
+});
+
+btnGuestPlay?.addEventListener("click", async () => {
+  await enter3DCharacterSelect({
+    name: "Petualang",
+    email: "Mode Tamu",
+    preferredRole: "ayah",
+    level: 1,
+    highestChapter: 1,
+    lastRoomCode: "KUIL01",
+  });
 });
 
 // Touch Controls Visibility
@@ -961,6 +1241,7 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
 
     inCharSelectStage = false;
     stageGroup.visible = false;
+    attractGroup.visible = false;
     authOverlay.classList.add("hidden");
     charSelectScreen.classList.add("hidden");
     hud.classList.remove("hidden");
@@ -1160,9 +1441,47 @@ function updateSharedCamera(dt, elapsed) {
   }
 
   if (rigs.size === 0) {
-    const angle = Math.sin(elapsed * 0.18) * 0.3;
-    camera.position.set(Math.sin(angle) * 12, 9.5, 24 + Math.cos(angle) * 8);
-    camera.lookAt(0, 1.8, 12);
+    // Cinematic Live 3D Gameplay Attract Camera (shifted right-to-left framing so clear beside right login panel!)
+    const px = attractMouse.x * 0.9;
+    const py = -attractMouse.y * 0.45;
+    if (attractSceneIdx === 0) {
+      hallApi?.trackFocusZ(19.0);
+      puzzleApi?.trackFocusZ(19.0);
+      const orbit = Math.sin(elapsed * 0.42) * 2.4;
+      const desiredPos = new THREE.Vector3(-1.4 + orbit + px, 4.1 + py, 26.2);
+      const desiredLook = new THREE.Vector3(-1.1, 1.15, 18.4);
+      camera.position.lerp(desiredPos, 1 - Math.exp(-3.5 * dt));
+      camTarget.lerp(desiredLook, 1 - Math.exp(-4.5 * dt));
+      camera.lookAt(camTarget);
+    } else if (attractSceneIdx === 1) {
+      hallApi?.trackFocusZ(2.0);
+      puzzleApi?.trackFocusZ(2.0);
+      const glide = Math.sin(elapsed * 0.35) * 3.2;
+      const desiredPos = new THREE.Vector3(-1.2 + glide + px, 5.4 + py, 9.6);
+      const desiredLook = new THREE.Vector3(0.4, 1.85, -1.8);
+      if (camera.position.distanceTo(desiredPos) > 16) {
+        camera.position.copy(desiredPos);
+        camTarget.copy(desiredLook);
+      } else {
+        camera.position.lerp(desiredPos, 1 - Math.exp(-3.2 * dt));
+        camTarget.lerp(desiredLook, 1 - Math.exp(-4.2 * dt));
+      }
+      camera.lookAt(camTarget);
+    } else {
+      hallApi?.trackFocusZ(-47.5);
+      puzzleApi?.trackFocusZ(-47.5);
+      const sweep = Math.sin(elapsed * 0.4) * 2.2;
+      const desiredPos = new THREE.Vector3(-0.6 + sweep + px, 7.6 + py, -41.4);
+      const desiredLook = new THREE.Vector3(0.7, 5.5, -51.2);
+      if (camera.position.distanceTo(desiredPos) > 18) {
+        camera.position.copy(desiredPos);
+        camTarget.copy(desiredLook);
+      } else {
+        camera.position.lerp(desiredPos, 1 - Math.exp(-3.2 * dt));
+        camTarget.lerp(desiredLook, 1 - Math.exp(-4.2 * dt));
+      }
+      camera.lookAt(camTarget);
+    }
     return;
   }
 
@@ -1236,6 +1555,8 @@ function animate(now) {
 
   if (inCharSelectStage && !room) {
     stagePreviewRigs.forEach((entry) => entry.rig.update(dt, elapsed));
+  } else if (!room) {
+    updateLandingAttractShow(dt, elapsed);
   }
 
   if (room) {
@@ -1335,8 +1656,24 @@ async function boot() {
       }
     }
 
+    buildLandingAttractShow();
+    refreshLandingOnlineBadge();
+    puzzleApi?.syncPuzzleState({
+      blockX: -5.4,
+      blockZ: 18.5,
+      drumX: 5.4,
+      drumZ: 18.5,
+      eastGateOpen: true,
+      mirror1Step: 2,
+      mirror2Step: 7,
+      mirrorSolved: true,
+      courtyardGateOpen: true,
+      northGateOpen: true,
+      bossDoorOpen: true,
+    });
     authStatus.textContent = "";
     btnAuthSubmit.disabled = false;
+    window.__LANDING_READY__ = true;
   } catch (err) {
     console.error("Boot error:", err);
     authStatus.textContent = "Gagal memuat aset: " + (err?.message || err);

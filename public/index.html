@@ -18,12 +18,57 @@
 <body>
   <div id="viewport"></div>
 
-  <!-- STEP 1: Dedicated Email Login & Registration Screen -->
-  <div id="auth-overlay" class="lobby-overlay">
-    <div class="lobby-panel auth-panel">
-      <div class="lobby-emblem">✦ KUIL KRISTAL CAHAYA ✦</div>
-      <h1 class="lobby-title">Adventure Ayah &amp; Anak</h1>
-      <p class="lobby-subtitle">Masuk atau Daftar Akun untuk Menyimpan Level &amp; Progres Misi</p>
+  <!-- STEP 1: Live-Motion 3D Game Landing Page & Email Portal -->
+  <div id="auth-overlay" class="landing-overlay">
+    <div class="landing-showcase">
+      <div class="landing-brand">
+        <div class="landing-status-row">
+          <span class="landing-live-pill">
+            <span class="landing-pulse-dot"></span>
+            <span id="landing-online-text">Server Kuil Aktif · 6 Bab Co-op 3D</span>
+          </span>
+        </div>
+        <h1 class="landing-hero-title">Adventure Ayah &amp; Anak</h1>
+        <p class="landing-hero-lead">
+          Jelajahi Kuil Kristal Cahaya bersama keluarga. Ayah membuka jalan dengan kekuatan ksatria, Anak menembus Dunia Bayang untuk memandu langkah di atas jurang, dan Pemanah menjaga garis belakang.
+        </p>
+      </div>
+
+      <div class="landing-director">
+        <div class="director-caption" id="landing-scene-caption">
+          Cuplikan Langsung 3D: Pertarungan Co-op di Halaman Gerbang Kuno
+        </div>
+        <div class="director-reels" id="landing-scene-btns" role="tablist" aria-label="Cuplikan dunia game">
+          <button type="button" class="reel-btn active" data-scene="0">
+            <span class="reel-title">Tarung Co-op</span>
+            <span class="reel-sub">Kombo 3 pukulan &amp; jurus keluarga</span>
+            <span class="reel-bar"></span>
+          </button>
+          <button type="button" class="reel-btn" data-scene="1">
+            <span class="reel-title">Sinar &amp; Dua Dunia</span>
+            <span class="reel-sub">Teka-teki tuas cermin &amp; jurang bayang</span>
+            <span class="reel-bar"></span>
+          </button>
+          <button type="button" class="reel-btn" data-scene="2">
+            <span class="reel-title">Singgasana Bos</span>
+            <span class="reel-sub">Panglima Kabut Kuno &amp; Kristal Cahaya</span>
+            <span class="reel-bar"></span>
+          </button>
+        </div>
+
+        <div class="landing-roles-strip">
+          <div class="role-chip-mini"><span class="rc-dot rc-ayah"></span><strong>Ayah</strong> Ksatria pendorong balok</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-anak"></span><strong>Anak</strong> Penyihir penembus bayang</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-pemanah"></span><strong>Pemanah</strong> Penjaga jarak jauh</div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="lobby-panel auth-panel">
+      <div class="portal-head">
+        <h2 class="portal-title">Mulai Ekspedisi</h2>
+        <p class="portal-sub">Simpan level, trofi bos, dan progres bab keluargamu</p>
+      </div>
 
       <div class="auth-tabs">
         <button id="tab-login" type="button" class="auth-tab active">Masuk Akun</button>
@@ -51,10 +96,14 @@
         <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D</button>
       </form>
 
+      <div class="guest-divider"><span>atau ingin langsung mencoba</span></div>
+      <button id="btn-guest-play" class="btn-guest" type="button">Main Cepat sebagai Tamu</button>
+
       <div class="auth-footer">
-        <a href="/admin" class="admin-link">⚙️ Panel Admin</a>
+        <span>2–3 Pemain PC &amp; HP</span>
+        <a href="/admin" class="admin-link">Panel Admin</a>
       </div>
-    </div>
+    </aside>
   </div>
 
   <!-- STEP 2: Direct 3D Character Selection Stage (Unblurred 3D Pedestal!) -->

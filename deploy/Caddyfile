@@ -1,0 +1,14 @@
+# Caddy Automatic HTTPS + Colyseus WebSocket Reverse Proxy
+# Ganti DOMAIN_ANDA.COM dengan domain atau subdomain Anda (misal: mabar.keluarga.id)
+
+DOMAIN_ANDA.COM {
+    encode zstd gzip
+
+    # Forward HTTP, API, Assets & Colyseus WebSocket (ws/wss) otomatis ke Node.js port 2567
+    reverse_proxy 127.0.0.1:2567 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
