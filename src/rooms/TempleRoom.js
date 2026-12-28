@@ -14,8 +14,41 @@ import {
   STAIR_RAMP,
   STAIR_WALLS,
 } from "../physics/HallLayout.js";
+import { store, verifyToken } from "../data/Store.js";
 
 const { Room } = colyseus;
+
+const liveRooms = new Map();
+
+export function getLiveRoomsSnapshot() {
+  const list = [];
+  liveRooms.forEach((room) => {
+    const players = [];
+    room.state.players.forEach((p) => {
+      players.push({ name: p.name, role: p.role, level: p.level || 1, hp: p.hp, maxHp: p.maxHp });
+    });
+    list.push({
+      roomId: room.roomId,
+      roomCode: room.state.roomCode,
+      chapter: room.state.puzzle.chapter || 1,
+      playerCount: players.length,
+      maxClients: room.maxClients,
+      players,
+      createdAt: room.createdAtIso,
+    });
+  });
+  return list;
+}
+
+export async function closeLiveRoomById(roomId) {
+  const room = liveRooms.get(roomId);
+  if (!room) return false;
+  room.broadcast("room_closed_by_admin", {
+    text: "Room ini ditutup oleh Admin.",
+  });
+  await room.disconnect();
+  return true;
+}
 
 let rapierReadyPromise = null;
 function ensureRapier() {
@@ -140,12 +173,17 @@ export class TempleRoom extends Room {
     this.setMetadata({ roomCode });
     this.setState(new TempleState());
     this.state.roomCode = roomCode;
+    this.createdAtIso = new Date().toISOString();
+    liveRooms.set(this.roomId, this);
 
     this.state.puzzle.lightDigit = 4;
     this.shadowDigitSecret = 7;
     this.state.puzzle.crystalDigit = 2;
     this.hallWaveSpawned = false;
     this.sanctuaryWaveSpawned = false;
+    this.activeQuiz = null; // { questionId, readerId, answererId }
+    this.usedQuestionIds = new Set();
+    this.isEphemeralTestRoom = /^(UJI|TARUNG|EMPATZONA|DIAG|AUDIT|FOTO|SEAL)/.test(roomCode);
 
     await ensureRapier();
     this.world = new RAPIER.World({ x: 0.0, y: MOVE_CONFIG.gravity, z: 0.0 });
@@ -159,7 +197,14 @@ export class TempleRoom extends Room {
 
     this.buildStaticWorld();
     this.buildDynamicPuzzleBodies();
-    this.spawnZoneEnemies("courtyard");
+    this.restoreSavedProgressIfAny(options?.freshStart);
+    if (!this.state.puzzle.courtyardGateOpen) {
+      this.spawnZoneEnemies("courtyard");
+    } else if (!this.state.puzzle.bridgeSolved) {
+      this.spawnZoneEnemies("hall");
+    } else if (!this.state.puzzle.bossDoorOpen) {
+      this.spawnZoneEnemies("sanctuary");
+    }
 
     this.onMessage("input", (client, data) => {
       const inp = this.inputs.get(client.sessionId);
@@ -253,11 +298,14 @@ export class TempleRoom extends Room {
       const expected = `${pz.lightDigit}${this.shadowDigitSecret}${pz.crystalDigit}`;
       if (code === expected) {
         pz.keypadSolved = true;
+        this.persistProgressAndReward(45);
         this.broadcast("combat_event", {
           type: "all_puzzles_solved",
           code,
           solver: player.name,
         });
+        // Automatically open Seal Quiz after 1.5s!
+        setTimeout(() => this.startOrSendSealQuiz(client.sessionId), 1500);
       } else {
         client.send("puzzle_notice", {
           text: `Kode ${code || "---"} belum tepat. Gabungkan Angka Cahaya, Bayang, dan Kristal.`,
@@ -278,6 +326,45 @@ export class TempleRoom extends Room {
 
     this.onMessage("reset_wave", () => {
       this.spawnActiveZoneWave();
+    });
+
+    // Checkpoint Fast-Travel from Full World Map (only to already unlocked zones!)
+    this.onMessage("fast_travel", (client, data) => {
+      const p = this.state.players.get(client.sessionId);
+      const phys = this.bodies.get(client.sessionId);
+      if (!p || !phys || p.downed) return;
+      const pz = this.state.puzzle;
+      const zone = Number(data?.zone) || 1;
+      const targets = {
+        1: { ok: true, x: 0, y: 0.15, z: 22.5, label: "Zona 1: Halaman Gerbang" },
+        2: { ok: pz.courtyardGateOpen, x: 0, y: 0.15, z: 6.5, label: "Zona 2: Aula Pilar" },
+        3: { ok: pz.northGateOpen, x: 0, y: 4.15, z: -12.2, label: "Zona 3: Tepi Jurang Bayang" },
+        4: { ok: pz.bridgeSolved, x: 0, y: 4.15, z: -28.0, label: "Zona 4: Pelataran Segel" },
+        5: { ok: pz.keypadSolved, x: 0, y: 4.15, z: -37.2, label: "Zona 5: Gerbang Ilmu Bos" },
+      };
+      const dest = targets[zone];
+      if (!dest || !dest.ok) {
+        client.send("puzzle_notice", { text: "Zona tersebut masih tersegel! Selesaikan misi sebelumnya." });
+        return;
+      }
+      const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+      setKinematicPos(phys.body, dest.x, dest.y + footOffset, dest.z);
+      phys.vx = 0;
+      phys.vy = 0;
+      phys.vz = 0;
+      p.x = dest.x;
+      p.y = dest.y;
+      p.z = dest.z;
+      client.send("puzzle_notice", { text: `Berpindah ke ${dest.label}` });
+    });
+
+    // Tahap 4: Co-op Educational Boss Door Seal ("Satu membaca, yang lain menjawab")
+    this.onMessage("open_seal_quiz", (client) => {
+      this.startOrSendSealQuiz(client.sessionId);
+    });
+
+    this.onMessage("answer_seal_quiz", (client, data) => {
+      this.handleSealQuizAnswer(client, Number(data?.choiceIndex));
     });
 
     this.onMessage("debug_combat", (client, data) => {
@@ -319,6 +406,208 @@ export class TempleRoom extends Room {
 
     this.setPatchRate(33); // 30 Hz crisp state sync!
     this.setSimulationInterval((dtMs) => this.stepSimulation(dtMs / 1000), 1000 / 60);
+  }
+
+  restoreSavedProgressIfAny(freshStart = false) {
+    if (freshStart || this.isEphemeralTestRoom) return;
+    const saved = store.getRoomSave(this.state.roomCode);
+    if (!saved) return;
+    const pz = this.state.puzzle;
+    if (saved.courtyardGateOpen || saved.chapter >= 2) {
+      pz.blockSolved = true;
+      pz.drumSolved = true;
+      pz.courtyardGateOpen = true;
+      pz.blockX = PUZZLE_POS.blockPlate.x;
+      pz.blockZ = PUZZLE_POS.blockPlate.z;
+      pz.drumX = PUZZLE_POS.drumPlate.x;
+      pz.drumZ = PUZZLE_POS.drumPlate.z;
+      setKinematicPos(this.blockBody, pz.blockX, 0.92, pz.blockZ);
+      setKinematicPos(this.drumBody, pz.drumX, 0.85, pz.drumZ);
+      setKinematicPos(this.courtyardGateBody, 0, -5.0, PUZZLE_POS.courtyardGateCollider.cz);
+      this.hallWaveSpawned = true;
+    }
+    if (saved.leverLatched || saved.chapter >= 3) {
+      pz.leverLatched = true;
+      pz.eastGateOpen = true;
+      setKinematicPos(this.eastGateBody, PUZZLE_POS.eastGateCollider.cx, -4.5, PUZZLE_POS.eastGateCollider.cz);
+    }
+    if (saved.mirrorSolved || saved.chapter >= 3) {
+      pz.mirror1Step = PUZZLE_POS.mirror1.targetStep;
+      pz.mirror2Step = PUZZLE_POS.mirror2.targetStep;
+      pz.mirrorSolved = true;
+      pz.northGateOpen = true;
+      setKinematicPos(this.northGateBody, PUZZLE_POS.northGateCollider.cx, -5.0, PUZZLE_POS.northGateCollider.cz);
+    }
+    if (saved.bridgeSolved || saved.chapter >= 4) {
+      pz.bridgeSolved = true;
+      this.sanctuaryWaveSpawned = true;
+    }
+    if (saved.keypadSolved || saved.chapter >= 5) {
+      pz.keypadSolved = true;
+    }
+    if (typeof saved.sealSolvedCount === "number") {
+      pz.sealSolvedCount = saved.sealSolvedCount;
+      pz.bossDoorOpen = pz.sealSolvedCount >= pz.sealRequired;
+    }
+    pz.chapter = this.computeChapter();
+  }
+
+  computeChapter() {
+    const pz = this.state.puzzle;
+    if (pz.bossDoorOpen) return 6;
+    if (pz.keypadSolved) return 5;
+    if (pz.bridgeSolved) return 4;
+    if (pz.mirrorSolved) return 3;
+    if (pz.courtyardGateOpen) return 2;
+    return 1;
+  }
+
+  persistProgressAndReward(xpGain = 30) {
+    const pz = this.state.puzzle;
+    pz.chapter = this.computeChapter();
+    if (!this.isEphemeralTestRoom) {
+      store.saveRoomProgress(this.state.roomCode, {
+        chapter: pz.chapter,
+        courtyardGateOpen: pz.courtyardGateOpen,
+        leverLatched: pz.leverLatched,
+        mirrorSolved: pz.mirrorSolved,
+        bridgeSolved: pz.bridgeSolved,
+        keypadSolved: pz.keypadSolved,
+        sealSolvedCount: pz.sealSolvedCount,
+        bossDoorOpen: pz.bossDoorOpen,
+        bossDefeated: pz.bossDefeated,
+      });
+    }
+    this.bodies.forEach((phys, sid) => {
+      const p = this.state.players.get(sid);
+      if (phys.email && p) {
+        const updated = store.updateUserProgress(phys.email, {
+          addXp: xpGain,
+          chapterReached: pz.chapter,
+          lastRoomCode: this.state.roomCode,
+          preferredRole: p.role,
+        });
+        if (updated) {
+          p.level = updated.level;
+          p.xp = updated.xp;
+        }
+      }
+    });
+  }
+
+  startOrSendSealQuiz(requesterId) {
+    const pz = this.state.puzzle;
+    if (!pz.keypadSolved) {
+      this.bodies.get(requesterId)?.client?.send("puzzle_notice", {
+        text: "Buka Kunci 3 Angka Dua Dunia dulu sebelum membuka Segel Ilmu Pintu Bos!",
+      });
+      return;
+    }
+    if (pz.bossDoorOpen) {
+      this.bodies.get(requesterId)?.client?.send("puzzle_notice", {
+        text: "Segel Ilmu Pintu Bos sudah terbuka semua!",
+      });
+      return;
+    }
+
+    const allQuestions = store.listQuestions();
+    if (!this.activeQuiz || !allQuestions.some((q) => q.id === this.activeQuiz.questionId)) {
+      const pool = allQuestions.filter((q) => !this.usedQuestionIds.has(q.id));
+      const chosen = (pool.length > 0 ? pool : allQuestions)[
+        Math.floor(Math.random() * (pool.length > 0 ? pool.length : allQuestions.length))
+      ];
+      const playerIds = Array.from(this.state.players.keys());
+      let readerId = requesterId;
+      let answererId = requesterId;
+      if (playerIds.length >= 2) {
+        // Rotate reader & answerer on each seal so everyone gets a turn!
+        const offset = pz.sealSolvedCount % playerIds.length;
+        readerId = playerIds[offset];
+        answererId = playerIds[(offset + 1) % playerIds.length];
+      }
+      this.activeQuiz = {
+        questionId: chosen.id,
+        readerId,
+        answererId,
+      };
+    }
+
+    const q = allQuestions.find((item) => item.id === this.activeQuiz.questionId);
+    if (!q) return;
+
+    const soloMode = this.state.players.size < 2;
+    const readerName = this.state.players.get(this.activeQuiz.readerId)?.name || "Pembaca";
+    const answererName = this.state.players.get(this.activeQuiz.answererId)?.name || "Penjawab";
+
+    this.bodies.forEach((phys, sid) => {
+      const isReader = soloMode || sid === this.activeQuiz.readerId;
+      const isAnswerer = soloMode || sid === this.activeQuiz.answererId;
+      phys.client?.send("seal_quiz_state", {
+        active: true,
+        soloMode,
+        sealIndex: pz.sealSolvedCount + 1,
+        sealTotal: pz.sealRequired,
+        subject: q.subject,
+        readerName,
+        answererName,
+        role: soloMode ? "both" : isReader ? "reader" : isAnswerer ? "answerer" : "observer",
+        question: isReader ? q.question : null,
+        options: isAnswerer ? q.options : null,
+      });
+    });
+  }
+
+  handleSealQuizAnswer(client, choiceIndex) {
+    const pz = this.state.puzzle;
+    if (!this.activeQuiz || pz.bossDoorOpen) return;
+    const soloMode = this.state.players.size < 2;
+    if (!soloMode && client.sessionId !== this.activeQuiz.answererId) {
+      client.send("puzzle_notice", {
+        text: "Giliran temanmu yang menekan tombol jawaban setelah kamu membacakan soalnya!",
+      });
+      return;
+    }
+
+    const q = store.listQuestions().find((item) => item.id === this.activeQuiz.questionId);
+    if (!q) return;
+
+    const isCorrect = choiceIndex === q.correctIndex;
+    store.recordQuestionAttempt(q.id, isCorrect);
+
+    if (!isCorrect) {
+      // Wrong answer = NO punishment ("Salah tidak dihukum")
+      this.broadcast("seal_quiz_feedback", {
+        correct: false,
+        text: "Belum tepat — tidak ada hukuman! Diskusikan lagi bersama pembaca soal.",
+      });
+      return;
+    }
+
+    // Correct answer = short educational explanation ("benar diberi penjelasan singkat")
+    this.usedQuestionIds.add(q.id);
+    this.activeQuiz = null;
+    pz.sealSolvedCount += 1;
+    if (pz.sealSolvedCount >= pz.sealRequired) {
+      pz.bossDoorOpen = true;
+    }
+    this.persistProgressAndReward(50);
+
+    this.broadcast("seal_quiz_feedback", {
+      correct: true,
+      explanation: q.explanation,
+      sealSolvedCount: pz.sealSolvedCount,
+      sealTotal: pz.sealRequired,
+      bossDoorOpen: pz.bossDoorOpen,
+    });
+
+    if (!pz.bossDoorOpen) {
+      setTimeout(() => {
+        if (this.state.players.size > 0 && !this.state.puzzle.bossDoorOpen) {
+          const firstId = Array.from(this.state.players.keys())[0];
+          if (firstId) this.startOrSendSealQuiz(firstId);
+        }
+      }, 2600);
+    }
   }
 
   getCurrentHint() {
@@ -579,10 +868,26 @@ export class TempleRoom extends Room {
   }
 
   onJoin(client, options) {
-    const role = this.pickAvailableRole(options?.role);
-    const rawName = String(options?.name || "").trim().slice(0, 18);
+    let accountProfile = null;
+    if (options?.authToken) {
+      const tokenPayload = verifyToken(String(options.authToken));
+      if (tokenPayload?.kind === "player" && tokenPayload.email) {
+        accountProfile = store.getUserProfile(tokenPayload.email);
+      }
+    }
+
+    const role = this.pickAvailableRole(options?.role || accountProfile?.preferredRole);
+    const rawName = String(options?.name || accountProfile?.name || "").trim().slice(0, 18);
     const name = rawName || DEFAULT_NAMES[role] || "Petualang";
-    const spawn = SPAWN_POINTS[role] || SPAWN_POINTS.ayah;
+    const pz = this.state.puzzle;
+    const baseSpawn = SPAWN_POINTS[role] || SPAWN_POINTS.ayah;
+    // Spawn near latest unlocked chapter checkpoint when resuming a saved room!
+    let spawn = baseSpawn;
+    if (!this.isEphemeralTestRoom && pz.chapter >= 4) {
+      spawn = { x: baseSpawn.x, y: 4.15, z: -28.0, yaw: Math.PI };
+    } else if (!this.isEphemeralTestRoom && pz.chapter >= 2) {
+      spawn = { x: baseSpawn.x, y: 0.15, z: 6.5, yaw: Math.PI };
+    }
     const stats = ROLE_STATS[role] || ROLE_STATS.ayah;
 
     const player = new PlayerState();
@@ -597,6 +902,8 @@ export class TempleRoom extends Room {
     player.anim = "idle";
     player.hp = stats.maxHp;
     player.maxHp = stats.maxHp;
+    player.level = accountProfile?.level || 1;
+    player.xp = accountProfile?.xp || 0;
     this.state.players.set(client.sessionId, player);
 
     const centerY = spawn.y + MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
@@ -621,6 +928,7 @@ export class TempleRoom extends Room {
 
     this.bodies.set(client.sessionId, {
       client,
+      email: accountProfile?.email || null,
       body,
       collider,
       controller,
@@ -920,11 +1228,15 @@ export class TempleRoom extends Room {
       player.x - PUZZLE_POS.keypadAltar.x,
       player.z - PUZZLE_POS.keypadAltar.z
     );
-    if (dKey <= 4.2 && player.y > 2.5) {
-      this.bodies.get(sessionId)?.client?.send("open_keypad", {
-        bridgeSolved: pz.bridgeSolved,
-        keypadSolved: pz.keypadSolved,
-      });
+    if (dKey <= 4.8 && player.y > 2.5) {
+      if (!pz.keypadSolved) {
+        this.bodies.get(sessionId)?.client?.send("open_keypad", {
+          bridgeSolved: pz.bridgeSolved,
+          keypadSolved: pz.keypadSolved,
+        });
+      } else {
+        this.startOrSendSealQuiz(sessionId);
+      }
     }
   }
 
@@ -1088,10 +1400,11 @@ export class TempleRoom extends Room {
         this.hallWaveSpawned = true;
         this.spawnZoneEnemies("hall");
       }
+      this.persistProgressAndReward(35);
       this.broadcast("combat_event", {
         type: "puzzle_solved",
         puzzle: "courtyard_gate",
-        text: "Gerbang Utama Aula Pilar Terbuka!",
+        text: "Bab 1 Selesai! Gerbang Utama Aula Pilar Terbuka!",
       });
     }
 
@@ -1136,6 +1449,7 @@ export class TempleRoom extends Room {
       pz.northGateOpen = true;
       const ng = PUZZLE_POS.northGateCollider;
       setKinematicPos(this.northGateBody, ng.cx, -5.0, ng.cz);
+      this.persistProgressAndReward(40);
     }
 
     // --- ZONA 3 & 4: Shadow Bridge & Sanctuary Twin Plates ---
@@ -1188,10 +1502,11 @@ export class TempleRoom extends Room {
         this.sanctuaryWaveSpawned = true;
         this.spawnZoneEnemies("sanctuary");
       }
+      this.persistProgressAndReward(40);
       this.broadcast("combat_event", {
         type: "puzzle_solved",
         puzzle: "bridge",
-        text: "Pelataran Segel Utara Aktif! Kalahkan Penjaga & buka Kunci 3 Angka!",
+        text: "Bab 3 Selesai! Pelataran Segel Utara Aktif!",
       });
     }
   }
@@ -1695,6 +2010,7 @@ export class TempleRoom extends Room {
   }
 
   onDispose() {
+    liveRooms.delete(this.roomId);
     if (this.world) {
       this.world.free();
       this.world = null;

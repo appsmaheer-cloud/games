@@ -18,56 +18,102 @@
 <body>
   <div id="viewport"></div>
 
-  <!-- Lobby / Join Screen -->
-  <div id="lobby-overlay" class="lobby-overlay">
-    <div class="lobby-panel">
+  <!-- STEP 1: Dedicated Email Login & Registration Screen -->
+  <div id="auth-overlay" class="lobby-overlay">
+    <div class="lobby-panel auth-panel">
       <div class="lobby-emblem">✦ KUIL KRISTAL CAHAYA ✦</div>
       <h1 class="lobby-title">Adventure Ayah &amp; Anak</h1>
-      <p class="lobby-subtitle">Ekspedisi Co-op 2–3 Pemain · 4 Zona Berantai</p>
+      <p class="lobby-subtitle">Masuk atau Daftar Akun untuk Menyimpan Level &amp; Progres Misi</p>
 
-      <div class="field-row">
-        <label class="field-label" for="input-name">Nama Panggilan</label>
-        <input id="input-name" class="text-input" type="text" maxlength="18" placeholder="Contoh: Ayah Budi / Raka" value="Ayah" />
+      <div class="auth-tabs">
+        <button id="tab-login" type="button" class="auth-tab active">Masuk Akun</button>
+        <button id="tab-register" type="button" class="auth-tab">Daftar via Email</button>
       </div>
 
-      <div class="field-row">
-        <span class="field-label">Pilih Peran</span>
-        <div class="role-grid" id="role-grid">
-          <button type="button" class="role-card selected" data-role="ayah">
-            <span class="role-badge role-ayah">Ksatria</span>
-            <strong>Ayah</strong>
-            <small>Pedang cepat · dorong &amp; tarik balok</small>
-          </button>
-          <button type="button" class="role-card" data-role="anak">
-            <span class="role-badge role-anak">Penyihir</span>
-            <strong>Anak</strong>
-            <small>Sihir cahaya · penembus Dunia Bayang</small>
-          </button>
-          <button type="button" class="role-card" data-role="pemanah">
-            <span class="role-badge role-pemanah">Pemanah</span>
-            <strong>Pemanah</strong>
-            <small>Busur gesit · pemain ke-3 opsional</small>
-          </button>
+      <form id="auth-form">
+        <div id="row-reg-name" class="field-row hidden">
+          <label class="field-label" for="auth-name">Nama Panggilan Keluarga</label>
+          <input id="auth-name" class="text-input" type="text" maxlength="18" placeholder="Contoh: Ayah Budi / Raka" />
         </div>
-      </div>
 
-      <div class="field-split">
         <div class="field-row">
-          <label class="field-label" for="input-room">Kode Room</label>
-          <input id="input-room" class="text-input" type="text" maxlength="12" value="KUIL01" />
+          <label class="field-label" for="auth-email">Alamat Email</label>
+          <input id="auth-email" class="text-input" type="email" placeholder="nama@keluarga.id" required />
         </div>
+
         <div class="field-row">
-          <label class="field-label" for="select-quality">Kualitas Grafik</label>
-          <select id="select-quality" class="text-input">
-            <option value="high" selected>Tinggi (HDR + Bloom)</option>
-            <option value="low">Rendah (Hemat HP)</option>
-          </select>
+          <label class="field-label" for="auth-password">Password</label>
+          <input id="auth-password" class="text-input" type="password" placeholder="Minimal 4 karakter" required />
         </div>
+
+        <div id="auth-status" class="lobby-status"></div>
+
+        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D</button>
+      </form>
+
+      <div class="auth-footer">
+        <a href="/admin" class="admin-link">⚙️ Panel Admin</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Direct 3D Character Selection Stage (Unblurred 3D Pedestal!) -->
+  <div id="charselect-screen" class="charselect-screen hidden">
+    <div class="cs-topbar">
+      <div class="cs-account-pill">
+        <span class="hall-dot"></span>
+        <strong id="cs-user-name">Petualang</strong>
+        <span id="cs-user-meta" class="room-tag">Lv.1 · Bab 1</span>
+      </div>
+      <div class="cs-top-actions">
+        <select id="select-quality" class="cs-select">
+          <option value="high" selected>Grafik: Tinggi</option>
+          <option value="low">Grafik: Rendah (HP)</option>
+        </select>
+        <button id="btn-logout-user" class="hud-btn" type="button">Ganti Akun</button>
+      </div>
+    </div>
+
+    <div class="cs-header">
+      <h2>Klik Karakter 3D Langsung untuk Memilih Peran</h2>
+      <p id="cs-role-desc">Ayah (Ksatria): Pedang 3-kombo kuat · mampu mendorong &amp; menarik balok batu raksasa</p>
+    </div>
+
+    <!-- Bottom 3D Stage Controls & Room Join -->
+    <div class="cs-bottom-bar">
+      <div class="cs-hero-pills" id="cs-hero-pills">
+        <button type="button" class="cs-hero-btn selected" data-role="ayah">
+          <span class="role-badge role-ayah">Ksatria</span>
+          <strong>Ayah</strong>
+        </button>
+        <button type="button" class="cs-hero-btn" data-role="anak">
+          <span class="role-badge role-anak">Penyihir</span>
+          <strong>Anak</strong>
+        </button>
+        <button type="button" class="cs-hero-btn" data-role="pemanah">
+          <span class="role-badge role-pemanah">Pemanah</span>
+          <strong>Pemanah</strong>
+        </button>
       </div>
 
-      <div id="lobby-status" class="lobby-status"></div>
+      <div class="cs-join-row">
+        <div class="cs-room-box">
+          <label for="input-room">Kode Room</label>
+          <input id="input-room" type="text" maxlength="12" value="KUIL01" />
+        </div>
+        <div class="cs-name-box">
+          <label for="input-name">Nama di Atas Kepala</label>
+          <input id="input-name" type="text" maxlength="18" value="Ayah" />
+        </div>
+        <label class="cs-fresh-chk" title="Mulai ulang room dari Bab 1">
+          <input id="chk-fresh" type="checkbox" />
+          <span>Ulang Bab 1</span>
+        </label>
+        <button id="btn-join" class="btn-start-3d" type="button">Mulai Petualangan ▶</button>
+      </div>
 
-      <button id="btn-join" class="btn-primary" type="button">Mulai Petualangan</button>
+      <div id="cs-live-rooms" class="cs-live-rooms"></div>
+      <div id="lobby-status" class="cs-err"></div>
     </div>
   </div>
 
@@ -76,7 +122,7 @@
     <div class="hud-top-left">
       <div class="hall-pill">
         <span class="hall-dot" id="hud-world-dot"></span>
-        <span id="hud-zone-name">Zona 1: Halaman Kuil</span>
+        <span id="hud-zone-name">Bab 1 · Halaman Kuil</span>
         <span class="room-tag" id="hud-room">KUIL01</span>
       </div>
       <div class="mission-line" id="hud-mission">Misi: Taruh Balok &amp; Drum di Pelat Gerbang</div>
@@ -84,18 +130,24 @@
     </div>
 
     <div class="hud-top-right">
-      <span class="fps-pill" id="hud-fps">-- FPS</span>
-      <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang (Q)</button>
-      <button id="btn-touch-toggle" class="hud-btn" type="button" title="Tampilkan / Sembunyikan Kontrol Sentuh HP">📱 Kontrol HP</button>
-      <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk">?</button>
-      <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang posisi balok/puzzle">↺ Ulang</button>
-      <button id="btn-quality" class="hud-btn" type="button">Tinggi</button>
+      <div class="top-right-btns">
+        <span class="fps-pill" id="hud-fps">-- FPS</span>
+        <button id="btn-map" class="hud-btn" type="button" title="Buka Peta Keseluruhan &amp; Daftar Misi (M)">🗺️ Peta &amp; Misi</button>
+        <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang (Q)</button>
+        <button id="btn-touch-toggle" class="hud-btn" type="button">📱 HP</button>
+        <button id="btn-hint" class="hud-btn" type="button">?</button>
+        <button id="btn-reset-puzzle" class="hud-btn" type="button">↺</button>
+        <button id="btn-quality" class="hud-btn" type="button">Tinggi</button>
+      </div>
+      <!-- Live Always-Visible Minimap Radar -->
+      <div id="minimap-card" class="minimap-card" title="Klik untuk membuka Peta Keseluruhan (M)">
+        <canvas id="minimap-canvas" width="124" height="156"></canvas>
+        <span class="minimap-caption">PETA KUIL [M]</span>
+      </div>
     </div>
 
-    <!-- Single Contextual Proximity Prompt (ONLY shown when right next to an object!) -->
     <div id="context-prompt" class="context-prompt hidden"></div>
 
-    <!-- Collapsible Family Chat Pill -->
     <div class="chat-widget" id="chat-widget">
       <button id="btn-chat-toggle" class="chat-toggle-btn" type="button">💬 Obrolan</button>
       <div id="chat-drawer" class="chat-drawer hidden">
@@ -114,6 +166,26 @@
     </div>
 
     <div id="hud-banner" class="hud-banner hidden"></div>
+  </div>
+
+  <!-- FULL WORLD MAP & LONG CAMPAIGN MISSIONS MODAL (M) -->
+  <div id="worldmap-modal" class="keypad-modal hidden">
+    <div class="worldmap-panel">
+      <div class="wm-header">
+        <div>
+          <h3>🗺️ Peta Keseluruhan Kuil &amp; Misi Ekspedisi</h3>
+          <p>Klik zona yang sudah terbuka untuk berpindah cepat (Checkpoint), atau pantau posisi teman</p>
+        </div>
+        <button id="btn-wm-close" class="hud-btn" type="button">Tutup [M]</button>
+      </div>
+      <div class="wm-body">
+        <canvas id="worldmap-canvas" width="320" height="440"></canvas>
+        <div class="wm-missions">
+          <h4>📜 Daftar Misi Panjang (6 Bab)</h4>
+          <div id="wm-chapter-list" class="wm-chapter-list"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 3-Digit Dual-World Keypad Modal -->
@@ -140,6 +212,24 @@
     </div>
   </div>
 
+  <!-- Tahap 4: Co-op Educational Boss Door Seal Modal ("Satu membaca, yang lain menjawab") -->
+  <div id="quiz-modal" class="keypad-modal hidden">
+    <div class="quiz-panel">
+      <div class="quiz-badge-row">
+        <span id="quiz-subject" class="role-badge role-anak">Sains</span>
+        <span id="quiz-progress" class="room-tag">Segel 1 / 2</span>
+      </div>
+      <h3 id="quiz-role-title">Segel Ilmu Pintu Bos</h3>
+      <p id="quiz-role-desc" class="quiz-sub"></p>
+
+      <div id="quiz-question-box" class="quiz-question-box hidden"></div>
+      <div id="quiz-options-box" class="quiz-options-box hidden"></div>
+      <div id="quiz-feedback-box" class="quiz-feedback-box hidden"></div>
+
+      <button id="btn-quiz-close" class="kp-close" type="button">Tutup Sementara</button>
+    </div>
+  </div>
+
   <!-- Ergonomic Mobile Action Arc Controls -->
   <div id="touch-controls" class="touch-controls hidden">
     <div id="joy-zone" class="joy-zone">
@@ -147,7 +237,6 @@
         <div id="joy-knob" class="joy-knob"></div>
       </div>
     </div>
-
     <div class="mobile-arc">
       <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">BAYANG</button>
       <button id="btn-touch-coop" class="m-btn m-coop" type="button">GABUNG</button>

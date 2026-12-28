@@ -10,14 +10,35 @@ import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
 import { CombatVfxManager } from "/scene/CombatVfx.js";
 
 const viewport = document.getElementById("viewport");
-const lobbyOverlay = document.getElementById("lobby-overlay");
+
+// Step 1: Email Auth Elements
+const authOverlay = document.getElementById("auth-overlay");
+const tabLogin = document.getElementById("tab-login");
+const tabRegister = document.getElementById("tab-register");
+const rowRegName = document.getElementById("row-reg-name");
+const authForm = document.getElementById("auth-form");
+const authName = document.getElementById("auth-name");
+const authEmail = document.getElementById("auth-email");
+const authPassword = document.getElementById("auth-password");
+const authStatus = document.getElementById("auth-status");
+const btnAuthSubmit = document.getElementById("btn-auth-submit");
+
+// Step 2: 3D Character Select Stage Elements
+const charSelectScreen = document.getElementById("charselect-screen");
+const csUserName = document.getElementById("cs-user-name");
+const csUserMeta = document.getElementById("cs-user-meta");
+const csRoleDesc = document.getElementById("cs-role-desc");
+const csHeroBtns = Array.from(document.querySelectorAll(".cs-hero-btn"));
+const csLiveRooms = document.getElementById("cs-live-rooms");
+const btnLogoutUser = document.getElementById("btn-logout-user");
 const lobbyStatus = document.getElementById("lobby-status");
 const inputName = document.getElementById("input-name");
 const inputRoom = document.getElementById("input-room");
+const chkFresh = document.getElementById("chk-fresh");
 const selectQuality = document.getElementById("select-quality");
 const btnJoin = document.getElementById("btn-join");
-const roleCards = Array.from(document.querySelectorAll(".role-card"));
 
+// HUD & Modals
 const hud = document.getElementById("hud");
 const hudZoneName = document.getElementById("hud-zone-name");
 const hudMission = document.getElementById("hud-mission");
@@ -27,11 +48,22 @@ const hudParty = document.getElementById("hud-party");
 const hudBanner = document.getElementById("hud-banner");
 const hudFps = document.getElementById("hud-fps");
 const contextPrompt = document.getElementById("context-prompt");
+const btnMap = document.getElementById("btn-map");
 const btnShadow = document.getElementById("btn-shadow");
 const btnTouchToggle = document.getElementById("btn-touch-toggle");
 const btnHint = document.getElementById("btn-hint");
 const btnResetPuzzle = document.getElementById("btn-reset-puzzle");
 const btnQuality = document.getElementById("btn-quality");
+
+const minimapCard = document.getElementById("minimap-card");
+const minimapCanvas = document.getElementById("minimap-canvas");
+const minimapCtx = minimapCanvas.getContext("2d");
+
+const worldmapModal = document.getElementById("worldmap-modal");
+const worldmapCanvas = document.getElementById("worldmap-canvas");
+const worldmapCtx = worldmapCanvas.getContext("2d");
+const wmChapterList = document.getElementById("wm-chapter-list");
+const btnWmClose = document.getElementById("btn-wm-close");
 
 const btnChatToggle = document.getElementById("btn-chat-toggle");
 const chatDrawer = document.getElementById("chat-drawer");
@@ -44,6 +76,16 @@ const keypadModal = document.getElementById("keypad-modal");
 const keypadDisplay = document.getElementById("keypad-display");
 const keypadGrid = document.getElementById("keypad-grid");
 const btnKeypadClose = document.getElementById("btn-keypad-close");
+
+const quizModal = document.getElementById("quiz-modal");
+const quizSubject = document.getElementById("quiz-subject");
+const quizProgress = document.getElementById("quiz-progress");
+const quizRoleTitle = document.getElementById("quiz-role-title");
+const quizRoleDesc = document.getElementById("quiz-role-desc");
+const quizQuestionBox = document.getElementById("quiz-question-box");
+const quizOptionsBox = document.getElementById("quiz-options-box");
+const quizFeedbackBox = document.getElementById("quiz-feedback-box");
+const btnQuizClose = document.getElementById("btn-quiz-close");
 
 const touchControls = document.getElementById("touch-controls");
 const joyZone = document.getElementById("joy-zone");
@@ -59,19 +101,59 @@ let selectedRole = params.get("role") || "ayah";
 let qualityMode = params.get("quality") === "low" ? "low" : "high";
 selectQuality.value = qualityMode;
 
+let authMode = "login"; // "login" | "register"
+let authToken = localStorage.getItem("aaa_player_token") || "";
+let currentUser = null;
+let inCharSelectStage = false;
+
 const ROLE_COLORS = { ayah: "#f59e0b", anak: "#38bdf8", pemanah: "#34d399" };
 const ROLE_LABELS = { ayah: "Ayah", anak: "Anak", pemanah: "Pemanah" };
+const ROLE_DESCRIPTIONS = {
+  ayah: "Ayah (Ksatria): Pedang 3-kombo cepat · satu-satunya yang kuat mendorong & menarik Balok Batu Raksasa",
+  anak: "Anak (Penyihir): Tongkat sihir cahaya · mampu menembus Dunia Bayang (Q) & melihat Jembatan Bayang",
+  pemanah: "Pemanah (Opsional): Busur silang jarak jauh yang lincah · membantu tarung, drum & tuas",
+};
 
-function syncRoleSelection(role) {
-  selectedRole = role;
-  roleCards.forEach((c) => c.classList.toggle("selected", c.dataset.role === role));
-  if (!inputName.dataset.edited) inputName.value = ROLE_LABELS[role] || "Petualang";
-}
-roleCards.forEach((card) => card.addEventListener("click", () => syncRoleSelection(card.dataset.role)));
-inputName.addEventListener("input", () => (inputName.dataset.edited = "1"));
-syncRoleSelection(selectedRole);
+const CAMPAIGN_CHAPTERS = [
+  {
+    chapter: 1,
+    zone: 1,
+    title: "Bab 1 — Gerbang & Halaman Kuno",
+    desc: "Kalahkan pengintai halaman, lalu dorong & tarik Balok Batu + Drum Kayu ke Pelat Gerbang.",
+  },
+  {
+    chapter: 2,
+    zone: 2,
+    title: "Bab 2 — Aula Pilar & Sinar Cermin",
+    desc: "Satu pemain menahan Tuas agar jeruji turun & sinar Cermin 1 menembus ke Cermin 2 -> Kristal Fokus.",
+  },
+  {
+    chapter: 3,
+    zone: 3,
+    title: "Bab 3 — Jurang Jembatan Bayang",
+    desc: "Anak masuk Dunia Bayang (Q) untuk memandu Ayah menyeberangi jurang ke 2 Pelat Kembar.",
+  },
+  {
+    chapter: 4,
+    zone: 4,
+    title: "Bab 4 — Pelataran Segel Dua Dunia",
+    desc: "Kalahkan pasukan elit pelataran & pecahkan Kunci 3 Angka gabungan Cahaya, Bayang, dan Kristal.",
+  },
+  {
+    chapter: 5,
+    zone: 5,
+    title: "Bab 5 — Segel Ilmu Pintu Bos",
+    desc: "Buka 2 Segel Soal Pelajaran bersama keluarga (satu membaca soal, yang lain menjawab).",
+  },
+  {
+    chapter: 6,
+    zone: 5,
+    title: "Bab 6 — Ruang Bos & Kristal Cahaya",
+    desc: "Tumbangkan penjaga terakhir & kembalikan cahaya ke Kuil Kuno!",
+  },
+];
 
-// --- RENDERER & SCENE (Optimized for smooth 60 FPS!) ---
+// --- RENDERER & SCENE ---
 const renderer = new THREE.WebGLRenderer({
   antialias: qualityMode === "high",
   powerPreference: "high-performance",
@@ -86,18 +168,19 @@ viewport.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.25, 150);
-camera.position.set(0, 10.5, 34.5);
-camera.lookAt(0, 1.5, 19.0);
+camera.position.set(0, 3.2, 27.2);
+camera.lookAt(0, 1.35, 22.0);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(Math.round(window.innerWidth * 0.5), Math.round(window.innerHeight * 0.5)),
-  0.28,
-  0.5,
-  0.88
+composer.addPass(
+  new UnrealBloomPass(
+    new THREE.Vector2(Math.round(window.innerWidth * 0.5), Math.round(window.innerHeight * 0.5)),
+    0.28,
+    0.5,
+    0.88
+  )
 );
-composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 const vfx = new CombatVfxManager(scene);
@@ -113,7 +196,209 @@ let bannerTimer = 0;
 let localShadowDigit = null;
 let keypadBuffer = "";
 
-// Touch mode: auto-on for phones/tablets OR ?touch=1 OR toggled via "📱 Kontrol HP"
+// --- 3D INTERACTIVE CHARACTER SELECTION STAGE ---
+const stageGroup = new THREE.Group();
+stageGroup.visible = false;
+scene.add(stageGroup);
+const stagePreviewRigs = new Map(); // role -> { rig, hitBox, pedestal, baseZ }
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+
+function build3DCharacterSelectStage() {
+  if (stagePreviewRigs.size > 0) return;
+  const slots = [
+    { role: "ayah", label: "Ayah", x: -2.25, z: 22.2, color: 0xf59e0b },
+    { role: "anak", label: "Anak", x: 0.0, z: 22.4, color: 0x38bdf8 },
+    { role: "pemanah", label: "Pemanah", x: 2.25, z: 22.2, color: 0x34d399 },
+  ];
+
+  for (const s of slots) {
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.98, 0.22, 24),
+      new THREE.MeshStandardMaterial({ color: 0x3b354d, roughness: 0.6, metalness: 0.2 })
+    );
+    pedestal.position.set(s.x, 0.11, s.z);
+    pedestal.receiveShadow = true;
+    stageGroup.add(pedestal);
+
+    const auraRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.86, 1.04, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: s.color, side: THREE.DoubleSide })
+    );
+    auraRing.position.set(s.x, 0.23, s.z);
+    stageGroup.add(auraRing);
+
+    const rig = new CharacterRig(s.role, s.label, false);
+    rig.root.position.set(s.x, 0.22, s.z);
+    rig.model.rotation.y = 0; // Face camera at +Z!
+    rig.serverPos.set(s.x, 0.22, s.z);
+    rig.serverYaw = 0;
+    rig.initialized = true;
+    rig.plate.sprite.visible = false;
+    stageGroup.add(rig.root);
+
+    // Invisible click hitbox cylinder for easy mouse/touch raycasting!
+    const hitBox = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 2.5, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.set(s.x, 1.35, s.z);
+    hitBox.userData.selectRole = s.role;
+    stageGroup.add(hitBox);
+
+    stagePreviewRigs.set(s.role, { rig, hitBox, auraRing, baseX: s.x, baseZ: s.z });
+  }
+  syncRoleSelection(selectedRole, false);
+}
+
+function syncRoleSelection(role, playCheer = true) {
+  selectedRole = role;
+  csHeroBtns.forEach((b) => b.classList.toggle("selected", b.dataset.role === role));
+  csRoleDesc.textContent = ROLE_DESCRIPTIONS[role] || "";
+  if (!inputName.dataset.edited) {
+    inputName.value = currentUser?.name || ROLE_LABELS[role] || "Petualang";
+  }
+
+  stagePreviewRigs.forEach((entry, rKey) => {
+    const isSel = rKey === role;
+    entry.auraRing.visible = isSel;
+    const tz = isSel ? entry.baseZ + 0.55 : entry.baseZ;
+    entry.rig.serverPos.set(entry.baseX, 0.22, tz);
+    if (isSel && playCheer) {
+      entry.rig.transitionAnim("coop_cast");
+      setTimeout(() => {
+        if (inCharSelectStage && entry.rig.currentAnim === "coop_cast") {
+          entry.rig.transitionAnim("idle");
+        }
+      }, 1100);
+    }
+  });
+}
+
+csHeroBtns.forEach((btn) => {
+  btn.addEventListener("click", () => syncRoleSelection(btn.dataset.role, true));
+});
+inputName.addEventListener("input", () => (inputName.dataset.edited = "1"));
+
+// Click directly on 3D character in viewport during Character Selection!
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (inCharSelectStage && !room) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const targets = Array.from(stagePreviewRigs.values()).map((v) => v.hitBox);
+    const hits = raycaster.intersectObjects(targets, false);
+    if (hits.length > 0 && hits[0].object.userData.selectRole) {
+      syncRoleSelection(hits[0].object.userData.selectRole, true);
+    }
+    return;
+  }
+
+  if (
+    e.pointerType === "mouse" &&
+    e.button === 0 &&
+    room &&
+    keypadModal.classList.contains("hidden") &&
+    quizModal.classList.contains("hidden") &&
+    worldmapModal.classList.contains("hidden")
+  ) {
+    fireAttackImmediate();
+  }
+});
+
+// --- EMAIL AUTHENTICATION FLOW ---
+function setAuthTab(mode) {
+  authMode = mode;
+  tabLogin.classList.toggle("active", mode === "login");
+  tabRegister.classList.toggle("active", mode === "register");
+  rowRegName.classList.toggle("hidden", mode === "login");
+  btnAuthSubmit.textContent =
+    mode === "login" ? "Masuk & Pilih Karakter 3D" : "Daftar Akun & Pilih Karakter 3D";
+  authStatus.textContent = "";
+}
+tabLogin.addEventListener("click", () => setAuthTab("login"));
+tabRegister.addEventListener("click", () => setAuthTab("register"));
+
+async function enter3DCharacterSelect(user) {
+  currentUser = user;
+  authOverlay.classList.add("hidden");
+  charSelectScreen.classList.remove("hidden");
+  inCharSelectStage = true;
+  build3DCharacterSelectStage();
+  stageGroup.visible = true;
+
+  csUserName.textContent = `${user.name} (${user.email})`;
+  csUserMeta.textContent = `Lv.${user.level || 1} · Bab ${user.highestChapter || 1}`;
+  inputName.value = user.name;
+  inputName.dataset.edited = "1";
+  if (user.lastRoomCode) inputRoom.value = user.lastRoomCode;
+  syncRoleSelection(user.preferredRole || selectedRole, true);
+  refreshLiveRoomsList();
+}
+
+async function refreshLiveRoomsList() {
+  try {
+    const res = await fetch("/api/rooms");
+    const data = await res.json();
+    csLiveRooms.innerHTML = "";
+    if (data.ok && Array.isArray(data.rooms) && data.rooms.length > 0) {
+      const lbl = document.createElement("span");
+      lbl.textContent = "Room Mabar Aktif:";
+      csLiveRooms.appendChild(lbl);
+      data.rooms.forEach((r) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "live-room-chip";
+        chip.textContent = `${r.roomCode} · Bab ${r.chapter} (${r.playerCount}/3)`;
+        chip.addEventListener("click", () => {
+          inputRoom.value = r.roomCode;
+        });
+        csLiveRooms.appendChild(chip);
+      });
+    }
+  } catch {}
+}
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authStatus.textContent = "Memproses akun...";
+  btnAuthSubmit.disabled = true;
+  try {
+    const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: authEmail.value,
+        password: authPassword.value,
+        name: authName.value,
+        preferredRole: selectedRole,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Gagal memproses akun");
+    authToken = data.token;
+    localStorage.setItem("aaa_player_token", authToken);
+    await enter3DCharacterSelect(data.user);
+  } catch (err) {
+    authStatus.textContent = err.message;
+  } finally {
+    btnAuthSubmit.disabled = false;
+  }
+});
+
+btnLogoutUser.addEventListener("click", () => {
+  authToken = "";
+  currentUser = null;
+  localStorage.removeItem("aaa_player_token");
+  inCharSelectStage = false;
+  stageGroup.visible = false;
+  charSelectScreen.classList.add("hidden");
+  authOverlay.classList.remove("hidden");
+});
+
+// Touch Controls Visibility
 let touchVisible =
   params.get("touch") === "1" ||
   "ontouchstart" in window ||
@@ -122,23 +407,19 @@ let touchVisible =
 
 function setTouchControlsVisible(vis) {
   touchVisible = Boolean(vis);
-  if (room) {
-    touchControls.classList.toggle("hidden", !touchVisible);
-  }
+  if (room) touchControls.classList.toggle("hidden", !touchVisible);
   document.body.classList.toggle("touch-active", touchVisible);
   btnTouchToggle.classList.toggle("active", touchVisible);
 }
 btnTouchToggle.addEventListener("click", () => setTouchControlsVisible(!touchVisible));
 
-function showBanner(text, duration = 2.8) {
+function showBanner(text, duration = 3.0) {
   hudBanner.textContent = text;
   hudBanner.classList.remove("hidden");
   bannerTimer = duration;
 }
 
-btnChatToggle.addEventListener("click", () => {
-  chatDrawer.classList.toggle("hidden");
-});
+btnChatToggle.addEventListener("click", () => chatDrawer.classList.toggle("hidden"));
 
 function appendChatLine(name, role, text) {
   const div = document.createElement("div");
@@ -171,6 +452,179 @@ btnHint.addEventListener("click", () => room?.send("request_hint"));
 btnResetPuzzle.addEventListener("click", () => room?.send("reset_puzzle"));
 btnShadow.addEventListener("click", () => room?.send("toggle_shadow"));
 
+// --- FULL WORLD MAP & MINIMAP RADAR ---
+function toggleWorldMap() {
+  if (!room) return;
+  const open = worldmapModal.classList.contains("hidden");
+  worldmapModal.classList.toggle("hidden", !open);
+  if (open) renderWorldMapModal();
+}
+btnMap.addEventListener("click", toggleWorldMap);
+minimapCard.addEventListener("click", toggleWorldMap);
+btnWmClose.addEventListener("click", () => worldmapModal.classList.add("hidden"));
+
+function drawTempleMapCanvas(ctx, w, h) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#0d0b16";
+  ctx.fillRect(0, 0, w, h);
+
+  // World coordinates: X in [-13..+13], Z in [-42..+29] (North = top of map!)
+  const toX = (wx) => ((wx + 13) / 26) * w;
+  const toY = (wz) => ((wz - -42) / 71) * h;
+
+  const pz = room?.state?.puzzle;
+
+  const zones = [
+    { label: "Z5: Gerbang Bos", minX: -8, maxX: 8, minZ: -40.2, maxZ: -33, open: pz?.keypadSolved, col: "#4c1d95" },
+    { label: "Z4: Pelataran Segel", minX: -8, maxX: 8, minZ: -33, maxZ: -24.6, open: pz?.bridgeSolved, col: "#1e3a5f" },
+    { label: "Z3: Jurang Bayang", minX: -6, maxX: 6, minZ: -24.6, maxZ: -14, open: pz?.northGateOpen, col: "#0f2942" },
+    { label: "Z2: Aula Pilar", minX: -12, maxX: 12, minZ: -14, maxZ: 10.1, open: pz?.courtyardGateOpen, col: "#2b2438" },
+    { label: "Z1: Halaman Kuil", minX: -12, maxX: 12, minZ: 10.1, maxZ: 27.6, open: true, col: "#352c24" },
+  ];
+
+  for (const z of zones) {
+    const x1 = toX(z.minX);
+    const y1 = toY(z.minZ);
+    const zw = toX(z.maxX) - x1;
+    const zh = toY(z.maxZ) - y1;
+    ctx.fillStyle = z.open ? z.col : "rgba(255,255,255,0.04)";
+    ctx.strokeStyle = z.open ? "rgba(240,190,103,0.5)" : "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x1, y1, zw, zh);
+    ctx.strokeRect(x1, y1, zw, zh);
+
+    if (w > 200) {
+      ctx.fillStyle = z.open ? "#f8dda4" : "#78716c";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(z.label, x1 + zw / 2, y1 + zh / 2 + 4);
+    }
+  }
+
+  // Objective Star Pin
+  let objZ = 13.6;
+  if (pz?.bossDoorOpen) objZ = -39.5;
+  else if (pz?.keypadSolved) objZ = -38.0;
+  else if (pz?.bridgeSolved) objZ = -36.2;
+  else if (pz?.northGateOpen) objZ = -26.4;
+  else if (pz?.courtyardGateOpen) objZ = 1.6;
+
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(toX(0), toY(objZ), w > 200 ? 6 : 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Enemy dots
+  enemyRigs.forEach((er) => {
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(toX(er.root.position.x), toY(er.root.position.z), w > 200 ? 4 : 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Player pins
+  if (room) {
+    room.state.players.forEach((p, id) => {
+      const rig = rigs.get(id);
+      const px = rig ? rig.root.position.x : p.x;
+      const pzPos = rig ? rig.root.position.z : p.z;
+      ctx.fillStyle = ROLE_COLORS[p.role] || "#f0be67";
+      ctx.beginPath();
+      ctx.arc(toX(px), toY(pzPos), w > 200 ? 6 : 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+  }
+}
+
+function renderWorldMapModal() {
+  if (!room) return;
+  drawTempleMapCanvas(worldmapCtx, worldmapCanvas.width, worldmapCanvas.height);
+
+  const pz = room.state.puzzle;
+  const curChap = pz?.chapter || 1;
+  wmChapterList.innerHTML = "";
+
+  CAMPAIGN_CHAPTERS.forEach((ch) => {
+    const isDone = curChap > ch.chapter || (ch.chapter === 6 && pz?.bossDefeated);
+    const isActive = curChap === ch.chapter;
+    const unlocked = curChap >= ch.chapter;
+
+    const row = document.createElement("div");
+    row.className = "wm-chap-item" + (isDone ? " done" : isActive ? " active" : "");
+
+    const info = document.createElement("div");
+    info.className = "wm-chap-info";
+    info.innerHTML = `<strong>${isDone ? "✓ " : isActive ? "▶ " : "🔒 "}${ch.title}</strong><small>${ch.desc}</small>`;
+    row.appendChild(info);
+
+    if (unlocked) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hud-btn";
+      btn.textContent = "Ke Lokasi";
+      btn.addEventListener("click", () => {
+        room.send("fast_travel", { zone: ch.zone });
+        worldmapModal.classList.add("hidden");
+      });
+      row.appendChild(btn);
+    }
+    wmChapterList.appendChild(row);
+  });
+}
+
+// --- CO-OP EDUCATIONAL QUIZ SEAL UI ---
+btnQuizClose.addEventListener("click", () => quizModal.classList.add("hidden"));
+
+function renderQuizModal(qState) {
+  quizModal.classList.remove("hidden");
+  quizFeedbackBox.classList.add("hidden");
+  quizSubject.textContent = qState.subject || "Pelajaran";
+  quizProgress.textContent = `Segel ${qState.sealIndex} / ${qState.sealTotal}`;
+
+  if (qState.role === "reader") {
+    quizRoleTitle.textContent = `📖 Kamu Pembaca Soal!`;
+    quizRoleDesc.textContent = `Bacakan soal di bawah ini dengan jelas kepada ${qState.answererName} (Penjawab):`;
+  } else if (qState.role === "answerer") {
+    quizRoleTitle.textContent = `✍️ Kamu Penjawab Segel!`;
+    quizRoleDesc.textContent = `Dengarkan pertanyaan dari ${qState.readerName}, lalu klik jawaban yang tepat:`;
+  } else if (qState.role === "both") {
+    quizRoleTitle.textContent = `📖✍️ Segel Ilmu Pintu Bos`;
+    quizRoleDesc.textContent = `Mode 1 layar (Saat bermain berdua/bertiga, tugas membaca & menjawab dibagi otomatis!):`;
+  } else {
+    quizRoleTitle.textContent = `👀 Menyaksikan Pembukaan Segel`;
+    quizRoleDesc.textContent = `${qState.readerName} membaca soal & ${qState.answererName} menjawab.`;
+  }
+
+  if (qState.question) {
+    quizQuestionBox.textContent = qState.question;
+    quizQuestionBox.classList.remove("hidden");
+  } else {
+    quizQuestionBox.classList.add("hidden");
+  }
+
+  quizOptionsBox.innerHTML = "";
+  if (Array.isArray(qState.options)) {
+    quizOptionsBox.classList.remove("hidden");
+    const letters = ["A", "B", "C", "D"];
+    qState.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-opt-btn";
+      btn.textContent = `${letters[idx]}. ${opt}`;
+      btn.addEventListener("click", () => {
+        room?.send("answer_seal_quiz", { choiceIndex: idx });
+      });
+      quizOptionsBox.appendChild(btn);
+    });
+  } else {
+    quizOptionsBox.classList.add("hidden");
+  }
+}
+
+// Chat & Keypad handlers
 chatForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const txt = chatInput.value.trim();
@@ -180,9 +634,7 @@ chatForm.addEventListener("submit", (e) => {
   }
   chatInput.blur();
 });
-quickChatBtns.forEach((b) => {
-  b.addEventListener("click", () => room?.send("chat", { text: b.dataset.msg }));
-});
+quickChatBtns.forEach((b) => b.addEventListener("click", () => room?.send("chat", { text: b.dataset.msg })));
 
 function updateKeypadDisplay() {
   keypadDisplay.textContent = (keypadBuffer + "___").slice(0, 3).split("").join(" ");
@@ -212,7 +664,7 @@ window.addEventListener("resize", () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- ZERO-DELAY INPUT & INSTANT ATTACK ---
+// --- INPUT & ZERO-DELAY ATTACK ---
 const keys = new Set();
 const touchState = {
   mx: 0,
@@ -242,7 +694,6 @@ function fireAttackImmediate() {
       step
     );
   }
-  // Immediate WebSocket packet (0ms queue delay!)
   room.send("attack_now", { yaw: myRig.model.rotation.y });
 }
 
@@ -262,15 +713,11 @@ window.addEventListener("keydown", (e) => {
   } else if ((e.code === "KeyQ" || e.code === "Tab") && !isRepeat) {
     e.preventDefault();
     room?.send("toggle_shadow");
+  } else if (e.code === "KeyM" && !isRepeat) {
+    toggleWorldMap();
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
-
-renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse" && e.button === 0 && room && keypadModal.classList.contains("hidden")) {
-    fireAttackImmediate();
-  }
-});
 
 // Virtual Joystick
 let joyPointerId = null;
@@ -312,36 +759,18 @@ function updateJoystick(cx, cy) {
   touchState.run = dist / JOY_MAX > 0.68;
 }
 
-btnTouchAttack.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  fireAttackImmediate();
-});
-btnTouchJump.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  touchState.jumpQueued = true;
-});
-btnTouchCoop.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  touchState.coopQueued = true;
-});
-btnTouchShadow.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  room?.send("toggle_shadow");
-});
+btnTouchAttack.addEventListener("pointerdown", (e) => { e.preventDefault(); fireAttackImmediate(); });
+btnTouchJump.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.jumpQueued = true; });
+btnTouchCoop.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.coopQueued = true; });
+btnTouchShadow.addEventListener("pointerdown", (e) => { e.preventDefault(); room?.send("toggle_shadow"); });
 btnTouchAction.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   touchState.actionHeld = true;
   touchState.interactQueued = true;
   btnTouchAction.classList.add("active");
 });
-btnTouchAction.addEventListener("pointerup", () => {
-  touchState.actionHeld = false;
-  btnTouchAction.classList.remove("active");
-});
-btnTouchAction.addEventListener("pointercancel", () => {
-  touchState.actionHeld = false;
-  btnTouchAction.classList.remove("active");
-});
+btnTouchAction.addEventListener("pointerup", () => { touchState.actionHeld = false; btnTouchAction.classList.remove("active"); });
+btnTouchAction.addEventListener("pointercancel", () => { touchState.actionHeld = false; btnTouchAction.classList.remove("active"); });
 
 function readRawMovement() {
   let mx = 0;
@@ -350,7 +779,6 @@ function readRawMovement() {
   if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
   if (keys.has("KeyW") || keys.has("ArrowUp")) mz -= 1;
   if (keys.has("KeyS") || keys.has("ArrowDown")) mz += 1;
-
   if (Math.hypot(touchState.mx, touchState.mz) > 0.08) {
     mx = touchState.mx;
     mz = touchState.mz;
@@ -366,18 +794,11 @@ function consumeInputPacket() {
   const jump = jumpQueued || touchState.jumpQueued;
   const coop = coopQueued || touchState.coopQueued;
   const interact = interactQueued || touchState.interactQueued;
-
-  jumpQueued = false;
-  coopQueued = false;
-  interactQueued = false;
-  touchState.jumpQueued = false;
-  touchState.coopQueued = false;
-  touchState.interactQueued = false;
-
+  jumpQueued = false; coopQueued = false; interactQueued = false;
+  touchState.jumpQueued = false; touchState.coopQueued = false; touchState.interactQueued = false;
   return { ...mv, jump, coop, interact };
 }
 
-// --- CONTEXTUAL PROMPT & SMART MOBILE BUTTON LABEL ---
 function updateContextAndZoneHud() {
   if (!room) return;
   const myRig = rigs.get(room.sessionId);
@@ -387,76 +808,60 @@ function updateContextAndZoneHud() {
   const x = myRig.root.position.x;
   const y = myRig.root.position.y;
   const z = myRig.root.position.z;
+  const chap = pz.chapter || 1;
 
-  // Active Zone name
-  if (z > 10.2) hudZoneName.textContent = "Zona 1: Halaman Kuil";
-  else if (z > -14.0) hudZoneName.textContent = "Zona 2: Aula Pilar";
-  else if (z > -24.8) hudZoneName.textContent = "Zona 3: Jurang Bayang";
-  else hudZoneName.textContent = "Zona 4: Pelataran Segel";
+  if (z > 10.2) hudZoneName.textContent = `Bab ${chap} · Halaman Kuil`;
+  else if (z > -14.0) hudZoneName.textContent = `Bab ${chap} · Aula Pilar`;
+  else if (z > -24.8) hudZoneName.textContent = `Bab ${chap} · Jurang Bayang`;
+  else hudZoneName.textContent = `Bab ${chap} · Pelataran Segel`;
 
-  // Concise single mission objective
   if (!pz.courtyardGateOpen) {
-    hudMission.textContent = `Misi 1/4: Dorong/Tarik Balok (${pz.blockSolved ? "✓" : "…"}) & Drum (${pz.drumSolved ? "✓" : "…"}) ke Pelat`;
+    hudMission.textContent = `Bab 1/6: Dorong/Tarik Balok (${pz.blockSolved ? "✓" : "…"}) & Drum (${pz.drumSolved ? "✓" : "…"}) ke Pelat`;
   } else if (!pz.mirrorSolved) {
-    hudMission.textContent = "Misi 2/4: Tahan Tuas agar Sinar Cermin 1 tembus ke Cermin 2 -> Kristal";
+    hudMission.textContent = "Bab 2/6: Tahan Tuas agar Sinar Cermin 1 tembus ke Cermin 2 -> Kristal";
   } else if (!pz.bridgeSolved) {
-    hudMission.textContent = "Misi 3/4: Anak (Dunia Bayang) pandu Ayah seberangi Jurang ke 2 Pelat";
+    hudMission.textContent = "Bab 3/6: Anak (Dunia Bayang) pandu Ayah seberangi Jurang ke 2 Pelat";
   } else if (!pz.keypadSolved) {
-    hudMission.textContent = "Misi 4/4: Buka Kunci 3 Angka Dua Dunia di Gerbang Segel Utara";
+    hudMission.textContent = "Bab 4/6: Buka Kunci 3 Angka Dua Dunia di Gerbang Segel Utara";
+  } else if (!pz.bossDoorOpen) {
+    hudMission.textContent = `Bab 5/6: Jawab Soal Segel Ilmu Pintu Bos (${pz.sealSolvedCount}/${pz.sealRequired}) [Tekan G]`;
   } else {
-    hudMission.textContent = "✦ Semua Misi Zona 1–4 Selesai! Gerbang Segel Bos Siap! ✦";
+    hudMission.textContent = "Bab 6/6: Pintu Bos Terbuka! Masuki Singgasana Kristal Cahaya!";
   }
 
-  // Contextual single proximity hint + smart mobile button label
   let prompt = "";
   let mobileLabel = "TARIK / G";
 
-  // Check downed teammate nearby
   let downedNear = false;
   room.state.players.forEach((p, id) => {
-    if (id !== room.sessionId && p.downed && Math.hypot(p.x - x, p.z - z) <= 3.0) {
-      downedNear = true;
-    }
+    if (id !== room.sessionId && p.downed && Math.hypot(p.x - x, p.z - z) <= 3.0) downedNear = true;
   });
 
   if (downedNear) {
-    prompt = "Tahan [F / TOLONG] untuk membangkitkan teman";
+    prompt = "Tahan [F / TOLONG] membangkitkan teman";
     mobileLabel = "TOLONG";
   } else if (!pz.blockSolved && Math.hypot(pz.blockX - x, pz.blockZ - z) <= 2.3) {
-    prompt =
-      myRig.role === "ayah"
-        ? "Maju: Dorong Balok · Tahan [G] sambil mundur: Tarik Balok"
-        : "Balok khusus Ayah · Kamu bisa dorong/tarik Drum di kanan";
+    prompt = myRig.role === "ayah" ? "Maju: Dorong · Tahan [G] + Mundur: Tarik Balok" : "Balok khusus Ayah · Dorong/tarik Drum di kanan";
     mobileLabel = "TARIK";
   } else if (!pz.drumSolved && Math.hypot(pz.drumX - x, pz.drumZ - z) <= 2.2) {
-    prompt = "Maju: Dorong Drum · Tahan [G] sambil mundur: Tarik Drum";
+    prompt = "Maju: Dorong · Tahan [G] + Mundur: Tarik Drum";
     mobileLabel = "TARIK";
   } else if (Math.hypot(-3.6 - x, 1.6 - z) <= 2.4 && y < 2) {
-    prompt = "Tekan [G] memutar Cermin 1 (arahkan sinar ke Ruang Timur)";
+    prompt = "Tekan [G] memutar Cermin 1";
     mobileLabel = "PUTAR";
   } else if (Math.hypot(9.2 - x, 1.6 - z) <= 2.4 && y < 2) {
-    prompt = "Tekan [G] memutar Cermin 2 ke Kristal Balkon";
+    prompt = "Tekan [G] memutar Cermin 2";
     mobileLabel = "PUTAR";
-  } else if (Math.hypot(4.6 - x, 4.4 - z) <= 2.1 && y < 2 && !pz.leverLatched) {
-    prompt = "Berdiri di sini menahan Tuas agar jeruji turun & cahaya tembus!";
-  } else if (Math.hypot(0 - x, -36.2 - z) <= 4.2 && y > 2.5) {
-    prompt = "Tekan [G] membuka Kunci Segel 3 Angka";
-    mobileLabel = "KUNCI";
+  } else if (Math.hypot(0 - x, -36.2 - z) <= 4.6 && y > 2.5) {
+    prompt = !pz.keypadSolved ? "Tekan [G] membuka Kunci 3 Angka" : !pz.bossDoorOpen ? "Tekan [G] membuka Soal Segel Ilmu Pintu Bos" : "";
+    mobileLabel = !pz.keypadSolved ? "KUNCI" : "SOAL";
   }
 
   btnTouchAction.textContent = mobileLabel;
-  if (prompt) {
-    contextPrompt.textContent = prompt;
-    contextPrompt.classList.remove("hidden");
-  } else {
-    contextPrompt.classList.add("hidden");
-  }
+  contextPrompt.classList.toggle("hidden", !prompt);
+  if (prompt) contextPrompt.textContent = prompt;
 
-  // Auto-open chat drawer gently when entering Zona 3 Shadow Bridge
-  if (z < -13.2 && z > -25.5 && !chatDrawer.dataset.autoShown) {
-    chatDrawer.dataset.autoShown = "1";
-    chatDrawer.classList.remove("hidden");
-  }
+  drawTempleMapCanvas(minimapCtx, minimapCanvas.width, minimapCanvas.height);
 }
 
 function renderHudState() {
@@ -484,19 +889,17 @@ function renderHudState() {
     puzzleApi?.syncPuzzleState(pz);
   }
 
-  const energy = room.state.teamEnergy ?? 0;
-  btnTouchCoop.classList.toggle("ready", energy >= 100);
+  btnTouchCoop.classList.toggle("ready", (room.state.teamEnergy ?? 0) >= 100);
 
   hudParty.innerHTML = "";
   room.state.players.forEach((p, id) => {
     const chip = document.createElement("div");
-    chip.className =
-      "party-chip" + (id === room.sessionId ? " me" : "") + (p.downed ? " downed" : "");
+    chip.className = "party-chip" + (id === room.sessionId ? " me" : "") + (p.downed ? " downed" : "");
     const dot = document.createElement("span");
     dot.className = "party-dot";
     dot.style.background = ROLE_COLORS[p.role] || "#f0be67";
     const label = document.createElement("span");
-    label.textContent = p.name;
+    label.textContent = `${p.name} Lv.${p.level || 1}`;
     const hpSpan = document.createElement("span");
     hpSpan.className = "party-hp";
     hpSpan.textContent = p.downed ? "TOLONG!" : `${p.hp}`;
@@ -505,8 +908,8 @@ function renderHudState() {
   });
 }
 
-// --- COLYSEUS CONNECTION ---
-async function joinTemple(name, role, roomCode) {
+// --- COLYSEUS ROOM JOIN ---
+async function joinTemple(name, role, roomCode, freshStart = false) {
   btnJoin.disabled = true;
   lobbyStatus.textContent = "Menghubungkan ke server kuil...";
 
@@ -517,9 +920,14 @@ async function joinTemple(name, role, roomCode) {
       name: name.trim() || ROLE_LABELS[role] || "Petualang",
       role,
       roomCode: roomCode.trim().toUpperCase() || "KUIL01",
+      authToken,
+      freshStart,
     });
 
-    lobbyOverlay.classList.add("hidden");
+    inCharSelectStage = false;
+    stageGroup.visible = false;
+    authOverlay.classList.add("hidden");
+    charSelectScreen.classList.add("hidden");
     hud.classList.remove("hidden");
     setTouchControlsVisible(touchVisible);
 
@@ -585,13 +993,33 @@ async function joinTemple(name, role, roomCode) {
         showBanner("Injak 2 Pelat Kembar bersama temanmu dulu!", 2.8);
         return;
       }
-      if (data?.keypadSolved) {
-        showBanner("Segel 3 Angka sudah terbuka!", 2.4);
-        return;
-      }
       keypadBuffer = "";
       updateKeypadDisplay();
       keypadModal.classList.remove("hidden");
+    });
+
+    room.onMessage("seal_quiz_state", (qState) => {
+      renderQuizModal(qState);
+    });
+
+    room.onMessage("seal_quiz_feedback", (fb) => {
+      quizFeedbackBox.classList.remove("hidden", "ok", "retry");
+      if (fb.correct) {
+        quizFeedbackBox.classList.add("ok");
+        quizFeedbackBox.textContent = `✓ BENAR! ${fb.explanation}`;
+        if (fb.bossDoorOpen) {
+          showBanner("✦ SELURUH SEGEL ILMU TERBUKA! Pintu Ruang Bos Terbuka! ✦", 4.5);
+          setTimeout(() => quizModal.classList.add("hidden"), 2800);
+        }
+      } else {
+        quizFeedbackBox.classList.add("retry");
+        quizFeedbackBox.textContent = fb.text;
+      }
+    });
+
+    room.onMessage("room_closed_by_admin", (d) => {
+      alert(d?.text || "Room ditutup oleh Admin.");
+      window.location.reload();
     });
 
     room.onMessage("chat_msg", (msg) => {
@@ -629,7 +1057,7 @@ async function joinTemple(name, role, roomCode) {
       } else if (ev.type === "puzzle_solved") {
         showBanner(`✦ ${ev.text} ✦`, 3.0);
       } else if (ev.type === "all_puzzles_solved") {
-        showBanner(`✦ SELAMAT! Gerbang Segel (${ev.code}) terbuka oleh ${ev.solver}! ✦`, 4.5);
+        showBanner(`✦ Kunci 3 Angka (${ev.code}) Terbuka! Lanjut Segel Ilmu Pintu Bos! ✦`, 3.8);
       }
     });
 
@@ -649,13 +1077,24 @@ async function joinTemple(name, role, roomCode) {
   }
 }
 
-btnJoin.addEventListener("click", () => joinTemple(inputName.value, selectedRole, inputRoom.value));
+btnJoin.addEventListener("click", () =>
+  joinTemple(inputName.value, selectedRole, inputRoom.value, chkFresh.checked)
+);
 
-// --- MULTI-ZONE SHARED CINEMATIC CAMERA ---
-const camTarget = new THREE.Vector3(0, 1.5, 20);
-const camDesiredPos = new THREE.Vector3(0, 9.5, 32);
+// --- CAMERA ---
+const camTarget = new THREE.Vector3(0, 1.4, 22);
+const camDesiredPos = new THREE.Vector3(0, 3.0, 27.2);
 
 function updateSharedCamera(dt, elapsed) {
+  if (inCharSelectStage && !room) {
+    // Showcase 3D Heroes standing on Courtyard Pedestals!
+    const sway = Math.sin(elapsed * 0.45) * 0.35;
+    camera.position.set(sway, 2.55, 27.1);
+    camera.lookAt(0, 1.15, 22.2);
+    hallApi?.trackFocusZ(22.0);
+    return;
+  }
+
   if (rigs.size === 0) {
     const angle = Math.sin(elapsed * 0.18) * 0.3;
     camera.position.set(Math.sin(angle) * 12, 9.5, 24 + Math.cos(angle) * 8);
@@ -688,14 +1127,7 @@ function updateSharedCamera(dt, elapsed) {
   hallApi?.trackFocusZ(cz);
 
   const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.25, cz - 1.5);
-  // High unobstructed crane angle whenever crossing dividing walls at z=+10 or z=-14!
-  if (cz < -13.5) {
-    camDesiredPos.set(cx * 0.72, cy + 11.2 + zoomOut * 0.4, cz + 8.8 + zoomOut * 0.5);
-  } else if (cz > 6.5 && cz < 13.5) {
-    camDesiredPos.set(cx * 0.72, cy + 11.0 + zoomOut * 0.4, cz + 9.5 + zoomOut * 0.5);
-  } else {
-    camDesiredPos.set(cx * 0.72, cy + 7.6 + zoomOut * 0.5, cz + 10.8 + zoomOut * 0.7);
-  }
+  camDesiredPos.set(cx * 0.72, cy + 7.8 + zoomOut * 0.5, cz + 10.6 + zoomOut * 0.7);
 
   const smooth = 1 - Math.exp(-6.5 * dt);
   camTarget.lerp(desiredLook, smooth);
@@ -710,7 +1142,7 @@ function updateSharedCamera(dt, elapsed) {
   camera.lookAt(camTarget);
 }
 
-// --- MAIN LOOP (60 Hz Prediction & Responsive Input) ---
+// --- MAIN LOOP ---
 let lastTime = performance.now();
 let inputAccum = 0;
 let hudAccum = 0;
@@ -723,18 +1155,30 @@ function animate(now) {
   lastTime = now;
   const elapsed = now / 1000;
 
+  if (inCharSelectStage && !room) {
+    stagePreviewRigs.forEach((entry) => entry.rig.update(dt, elapsed));
+  }
+
   if (room) {
     const mv = readRawMovement();
     rigs.get(room.sessionId)?.predictLocalMovement(dt, mv.mx, mv.mz, mv.run, mv.grab);
 
     inputAccum += dt;
-    if (inputAccum >= 1 / 45 || jumpQueued || coopQueued || interactQueued || touchState.jumpQueued || touchState.coopQueued || touchState.interactQueued) {
+    if (
+      inputAccum >= 1 / 45 ||
+      jumpQueued ||
+      coopQueued ||
+      interactQueued ||
+      touchState.jumpQueued ||
+      touchState.coopQueued ||
+      touchState.interactQueued
+    ) {
       inputAccum = 0;
       room.send("input", consumeInputPacket());
     }
 
     hudAccum += dt;
-    if (hudAccum >= 0.15) {
+    if (hudAccum >= 0.16) {
       hudAccum = 0;
       updateContextAndZoneHud();
     }
@@ -765,39 +1209,59 @@ function animate(now) {
 }
 
 async function boot() {
-  lobbyStatus.textContent = "Memuat 4 Zona Kuil & Karakter...";
-  btnJoin.disabled = true;
+  authStatus.textContent = "Memuat dunia 3D...";
+  btnAuthSubmit.disabled = true;
 
   try {
     const autoRoom = params.get("autojoin");
+    const showStagePreview = params.get("charselect") === "1";
     const hallPromise = buildTempleHall(scene, renderer, qualityMode);
     const puzzlePromise = buildPuzzleZone(scene);
     await Promise.all([preloadCharacterModels(), preloadEnemyModels()]);
 
+    const [h, pz] = await Promise.all([hallPromise, puzzlePromise]);
+    hallApi = h;
+    puzzleApi = pz;
+    applyQuality(qualityMode);
+
     if (autoRoom) {
       const autoName = params.get("name") || ROLE_LABELS[selectedRole] || "Petualang";
-      inputName.value = autoName;
-      inputRoom.value = autoRoom;
-      const [h, pz] = await Promise.all([
-        hallPromise,
-        puzzlePromise,
-        joinTemple(autoName, selectedRole, autoRoom),
-      ]);
-      hallApi = h;
-      puzzleApi = pz;
-      applyQuality(qualityMode);
+      await joinTemple(autoName, selectedRole, autoRoom, false);
       renderHudState();
-    } else {
-      const [h, pz] = await Promise.all([hallPromise, puzzlePromise]);
-      hallApi = h;
-      puzzleApi = pz;
-      applyQuality(qualityMode);
-      lobbyStatus.textContent = "";
-      btnJoin.disabled = false;
+      return;
     }
+
+    if (showStagePreview) {
+      await enter3DCharacterSelect({
+        name: "Ayah Budi",
+        email: "keluarga@mabar.id",
+        preferredRole: "ayah",
+        level: 2,
+        highestChapter: 3,
+        lastRoomCode: "KUIL01",
+      });
+      window.__CHARSELECT_READY__ = true;
+      return;
+    }
+
+    // Resume saved email login automatically if token valid!
+    if (authToken) {
+      const res = await fetch("/api/auth/me", {
+        headers: { Authorization: "Bearer " + authToken },
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.user) {
+        await enter3DCharacterSelect(data.user);
+        return;
+      }
+    }
+
+    authStatus.textContent = "";
+    btnAuthSubmit.disabled = false;
   } catch (err) {
     console.error("Boot error:", err);
-    lobbyStatus.textContent = "Gagal memuat aset: " + (err?.message || err);
+    authStatus.textContent = "Gagal memuat aset: " + (err?.message || err);
+    btnAuthSubmit.disabled = false;
   }
 }
 

@@ -23,7 +23,7 @@ Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Pen
   - Teka-teki: dorong balok raksasa ke pelat, tuas ditahan, jembatan bayang, cermin cahaya ke kristal, kunci angka dua dunia.
   - Tombol petunjuk dan ulang agar tidak buntu; semua teka-teki dapat diselesaikan berdua atau bertiga.
 
-- [ ] **Tahap 4 — Soal, admin, simpan progres**
+- [x] **Tahap 4 — Soal, admin, simpan progres**
   - Segel pintu bos berupa soal pelajaran (satu membaca, yang lain menjawab; salah tanpa hukuman, benar mendapat penjelasan singkat).
   - Panel Admin berpassword (ubah soal, lihat & tutup room, statistik soal yang sering salah).
   - Simpan progres petualangan.

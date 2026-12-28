@@ -21,6 +21,8 @@ export class PlayerState extends Schema {
     this.anim = "idle";
     this.hp = 120;
     this.maxHp = 120;
+    this.level = 1;
+    this.xp = 0;
     this.downed = false;
     this.reviveProgress = 0;
     this.comboStep = 0;
@@ -45,6 +47,8 @@ defineTypes(PlayerState, {
   anim: "string",
   hp: "int16",
   maxHp: "int16",
+  level: "uint8",
+  xp: "uint16",
   downed: "boolean",
   reviveProgress: "float32",
   comboStep: "uint8",
@@ -130,6 +134,13 @@ export class PuzzleState extends Schema {
     this.crystalDigit = 2;
     this.keypadSolved = false;
     this.lastAttempt = "";
+
+    // Tahap 4 & 5: Boss Door Educational Quiz Seal (2 questions) + Long Campaign Chapter (1..6)
+    this.chapter = 1;
+    this.sealSolvedCount = 0;
+    this.sealRequired = 2;
+    this.bossDoorOpen = false;
+    this.bossDefeated = false;
   }
 }
 
@@ -155,6 +166,11 @@ defineTypes(PuzzleState, {
   crystalDigit: "uint8",
   keypadSolved: "boolean",
   lastAttempt: "string",
+  chapter: "uint8",
+  sealSolvedCount: "uint8",
+  sealRequired: "uint8",
+  bossDoorOpen: "boolean",
+  bossDefeated: "boolean",
 });
 
 export class TempleState extends Schema {
