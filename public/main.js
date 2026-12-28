@@ -1450,8 +1450,13 @@ function updateSharedCamera(dt, elapsed) {
       const orbit = Math.sin(elapsed * 0.42) * 2.4;
       const desiredPos = new THREE.Vector3(-1.4 + orbit + px, 4.1 + py, 26.2);
       const desiredLook = new THREE.Vector3(-1.1, 1.15, 18.4);
-      camera.position.lerp(desiredPos, 1 - Math.exp(-3.5 * dt));
-      camTarget.lerp(desiredLook, 1 - Math.exp(-4.5 * dt));
+      if (camera.position.distanceTo(desiredPos) > 16) {
+        camera.position.copy(desiredPos);
+        camTarget.copy(desiredLook);
+      } else {
+        camera.position.lerp(desiredPos, 1 - Math.exp(-3.5 * dt));
+        camTarget.lerp(desiredLook, 1 - Math.exp(-4.5 * dt));
+      }
       camera.lookAt(camTarget);
     } else if (attractSceneIdx === 1) {
       hallApi?.trackFocusZ(2.0);
