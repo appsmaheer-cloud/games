@@ -33,5 +33,5 @@ Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Pen
   - Pertarungan Bos penjaga Kristal Cahaya.
   - Efek suara & musik atmosfer ramah keluarga.
 
-- [ ] **Tahap 6 — VPS, domain, HTTPS**
+- [x] **Tahap 6 — VPS, domain, HTTPS**
   - Konfigurasi produksi di VPS, reverse proxy, domain, dan sertifikat HTTPS (setelah konfirmasi pengguna).
