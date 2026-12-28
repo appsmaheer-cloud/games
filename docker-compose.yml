@@ -1,0 +1,20 @@
+services:
+  adventure_ayah_anak_app:
+    build: .
+    container_name: adventure_ayah_anak_app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2567:2567"
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "2567"
+      ADMIN_USER: "${ADMIN_USER:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-admin@123}"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
