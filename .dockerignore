@@ -2,6 +2,6 @@ node_modules
 .git
 screenshots
 test
-data
+/data
 *.log
 .DS_Store
