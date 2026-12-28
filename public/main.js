@@ -8,6 +8,11 @@ import { buildPuzzleZone } from "/scene/PuzzleZone.js";
 import { preloadCharacterModels, CharacterRig } from "/scene/CharacterRig.js";
 import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
 import { CombatVfxManager } from "/scene/CombatVfx.js";
+import { SoundEngine } from "/audio/SoundEngine.js";
+
+const sfx = new SoundEngine();
+window.addEventListener("pointerdown", () => sfx.unlock(), { once: false });
+window.addEventListener("keydown", () => sfx.unlock(), { once: false });
 
 const viewport = document.getElementById("viewport");
 
@@ -49,6 +54,12 @@ const hudBanner = document.getElementById("hud-banner");
 const hudFps = document.getElementById("hud-fps");
 const contextPrompt = document.getElementById("context-prompt");
 const btnMap = document.getElementById("btn-map");
+const btnSound = document.getElementById("btn-sound");
+const bossBar = document.getElementById("boss-bar");
+const bossFill = document.getElementById("boss-fill");
+const bossTag = document.getElementById("boss-tag");
+const victoryModal = document.getElementById("victory-modal");
+const btnVictoryClose = document.getElementById("btn-victory-close");
 const btnShadow = document.getElementById("btn-shadow");
 const btnTouchToggle = document.getElementById("btn-touch-toggle");
 const btnHint = document.getElementById("btn-hint");
@@ -147,9 +158,9 @@ const CAMPAIGN_CHAPTERS = [
   },
   {
     chapter: 6,
-    zone: 5,
-    title: "Bab 6 — Ruang Bos & Kristal Cahaya",
-    desc: "Tumbangkan penjaga terakhir & kembalikan cahaya ke Kuil Kuno!",
+    zone: 6,
+    title: "Bab 6 — Singgasana Bos & Kristal Cahaya",
+    desc: "Kalahkan Panglima Kabut Kuno (2 Fase) & pulihkan Kristal Cahaya Kuil!",
   },
 ];
 
@@ -447,6 +458,12 @@ function applyQuality(mode) {
 }
 
 btnQuality.addEventListener("click", () => applyQuality(qualityMode === "high" ? "low" : "high"));
+btnSound.addEventListener("click", () => {
+  const on = sfx.toggleMute();
+  btnSound.textContent = on ? "🔊" : "🔇";
+  btnSound.classList.toggle("active", on);
+});
+btnVictoryClose.addEventListener("click", () => victoryModal.classList.add("hidden"));
 selectQuality.addEventListener("change", () => applyQuality(selectQuality.value));
 btnHint.addEventListener("click", () => room?.send("request_hint"));
 btnResetPuzzle.addEventListener("click", () => room?.send("reset_puzzle"));
@@ -468,14 +485,15 @@ function drawTempleMapCanvas(ctx, w, h) {
   ctx.fillStyle = "#0d0b16";
   ctx.fillRect(0, 0, w, h);
 
-  // World coordinates: X in [-13..+13], Z in [-42..+29] (North = top of map!)
+  // World coordinates: X in [-13..+13], Z in [-61..+29] (North = top of map!)
   const toX = (wx) => ((wx + 13) / 26) * w;
-  const toY = (wz) => ((wz - -42) / 71) * h;
+  const toY = (wz) => ((wz - -61) / 90) * h;
 
   const pz = room?.state?.puzzle;
 
   const zones = [
-    { label: "Z5: Gerbang Bos", minX: -8, maxX: 8, minZ: -40.2, maxZ: -33, open: pz?.keypadSolved, col: "#4c1d95" },
+    { label: "Z6: Singgasana Bos", minX: -10, maxX: 10, minZ: -60.4, maxZ: -39.8, open: pz?.bossDoorOpen, col: "#581c87" },
+    { label: "Z5: Segel Ilmu", minX: -8, maxX: 8, minZ: -39.8, maxZ: -33, open: pz?.keypadSolved, col: "#4c1d95" },
     { label: "Z4: Pelataran Segel", minX: -8, maxX: 8, minZ: -33, maxZ: -24.6, open: pz?.bridgeSolved, col: "#1e3a5f" },
     { label: "Z3: Jurang Bayang", minX: -6, maxX: 6, minZ: -24.6, maxZ: -14, open: pz?.northGateOpen, col: "#0f2942" },
     { label: "Z2: Aula Pilar", minX: -12, maxX: 12, minZ: -14, maxZ: 10.1, open: pz?.courtyardGateOpen, col: "#2b2438" },
@@ -503,7 +521,7 @@ function drawTempleMapCanvas(ctx, w, h) {
 
   // Objective Star Pin
   let objZ = 13.6;
-  if (pz?.bossDoorOpen) objZ = -39.5;
+  if (pz?.bossDoorOpen) objZ = -54.0;
   else if (pz?.keypadSolved) objZ = -38.0;
   else if (pz?.bridgeSolved) objZ = -36.2;
   else if (pz?.northGateOpen) objZ = -26.4;
@@ -685,6 +703,7 @@ function fireAttackImmediate() {
   if (!myRig || myRig.downed) return;
   const step = myRig.triggerLocalAttackImmediate();
   if (step > 0) {
+    sfx.playAttack(myRig.role, step);
     vfx.spawnSlashArc(
       myRig.root.position.x,
       myRig.root.position.y,
@@ -704,6 +723,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Space" && !isRepeat) {
     e.preventDefault();
     jumpQueued = true;
+    sfx.playJump();
   } else if ((e.code === "KeyJ" || e.code === "Enter") && !isRepeat) {
     fireAttackImmediate();
   } else if ((e.code === "KeyE" || e.code === "KeyK") && !isRepeat) {
@@ -813,7 +833,8 @@ function updateContextAndZoneHud() {
   if (z > 10.2) hudZoneName.textContent = `Bab ${chap} · Halaman Kuil`;
   else if (z > -14.0) hudZoneName.textContent = `Bab ${chap} · Aula Pilar`;
   else if (z > -24.8) hudZoneName.textContent = `Bab ${chap} · Jurang Bayang`;
-  else hudZoneName.textContent = `Bab ${chap} · Pelataran Segel`;
+  else if (z > -39.8) hudZoneName.textContent = `Bab ${chap} · Pelataran Segel`;
+  else hudZoneName.textContent = `Bab 6 · Singgasana Bos`;
 
   if (!pz.courtyardGateOpen) {
     hudMission.textContent = `Bab 1/6: Dorong/Tarik Balok (${pz.blockSolved ? "✓" : "…"}) & Drum (${pz.drumSolved ? "✓" : "…"}) ke Pelat`;
@@ -825,8 +846,12 @@ function updateContextAndZoneHud() {
     hudMission.textContent = "Bab 4/6: Buka Kunci 3 Angka Dua Dunia di Gerbang Segel Utara";
   } else if (!pz.bossDoorOpen) {
     hudMission.textContent = `Bab 5/6: Jawab Soal Segel Ilmu Pintu Bos (${pz.sealSolvedCount}/${pz.sealRequired}) [Tekan G]`;
+  } else if (!pz.bossDefeated) {
+    hudMission.textContent = pz.bossShield
+      ? "Bab 6/6: Pecahkan Perisai Bayang Bos dengan Dunia Bayang Anak (Q) / Jurus Gabungan (E)!"
+      : "Bab 6/6: Kalahkan Panglima Kabut Kuno di Singgasana Utara!";
   } else {
-    hudMission.textContent = "Bab 6/6: Pintu Bos Terbuka! Masuki Singgasana Kristal Cahaya!";
+    hudMission.textContent = "✦ TAMAT! Kristal Cahaya Telah Kembali Bersinar! ✦";
   }
 
   let prompt = "";
@@ -887,6 +912,16 @@ function renderHudState() {
     hallApi?.setCourtyardGateOpen(Boolean(pz.courtyardGateOpen));
     hallApi?.setNorthGateOpen(Boolean(pz.northGateOpen));
     puzzleApi?.syncPuzzleState(pz);
+
+    // Boss HP Bar & Dynamic Music Atmosphere
+    bossBar.classList.toggle("hidden", !pz.bossActive);
+    if (pz.bossActive) {
+      const pct = Math.max(0, Math.min(100, Math.round((pz.bossHp / Math.max(1, pz.bossMaxHp)) * 100)));
+      bossFill.style.width = `${pct}%`;
+      bossTag.textContent = pz.bossShield ? "PERISAI BAYANG!" : `Fase ${pz.bossPhase || 1}`;
+      bossTag.classList.toggle("shielded", Boolean(pz.bossShield));
+    }
+    sfx.setAtmosphere(pz.bossActive ? "boss" : inShadow ? "shadow" : "light");
   }
 
   btnTouchCoop.classList.toggle("ready", (room.state.teamEnergy ?? 0) >= 100);
@@ -1031,6 +1066,7 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     room.onMessage("combat_event", (ev) => {
       if (!ev) return;
       if (ev.type === "hit") {
+        sfx.playHit(ev.comboStep >= 3);
         vfx.spawnHitSpark(ev.x, ev.y, ev.z, ev.comboStep || 1);
         enemyRigs.get(ev.targetId)?.flashHit();
         if (ev.comboStep >= 3) {
@@ -1038,8 +1074,10 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
           camShakeAmp = 0.16;
         }
       } else if (ev.type === "smoke") {
+        sfx.playSmoke();
         vfx.spawnSmokeCloud(ev.x, ev.y, ev.z);
       } else if (ev.type === "coop_blast") {
+        sfx.playCoopBlast();
         const posList = (ev.participants || [])
           .map((id) => rigs.get(id)?.root?.position)
           .filter(Boolean);
@@ -1052,12 +1090,38 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       } else if (ev.type === "player_downed") {
         showBanner(`${ev.name} jatuh! Dekati & tahan F / TOLONG!`, 2.8);
       } else if (ev.type === "player_revived") {
+        sfx.playPuzzleSolved();
         vfx.spawnReviveBurst(ev.x, ev.y, ev.z);
         showBanner(`${ev.name} bangkit kembali!`, 2.0);
       } else if (ev.type === "puzzle_solved") {
+        sfx.playPuzzleSolved();
         showBanner(`✦ ${ev.text} ✦`, 3.0);
       } else if (ev.type === "all_puzzles_solved") {
+        sfx.playPuzzleSolved();
         showBanner(`✦ Kunci 3 Angka (${ev.code}) Terbuka! Lanjut Segel Ilmu Pintu Bos! ✦`, 3.8);
+      } else if (ev.type === "boss_intro") {
+        sfx.playBossTelegraph();
+        showBanner(`⚔️ ${ev.name} Bangkit Menjaga Kristal Cahaya! ⚔️`, 3.5);
+      } else if (ev.type === "boss_telegraph") {
+        sfx.playBossTelegraph();
+        vfx.spawnBossTelegraph(ev.x, ev.y, ev.z, ev.radius);
+      } else if (ev.type === "boss_slam") {
+        sfx.playHit(true);
+        vfx.spawnBossSlamWave(ev.x, ev.y, ev.z);
+        camShakeTimer = 0.22;
+        camShakeAmp = 0.28;
+      } else if (ev.type === "boss_phase2") {
+        sfx.playBossTelegraph();
+        showBanner("⚠️ FASE 2: Perisai Bayang Bos Aktif! Gunakan Dunia Bayang Anak (Q) atau Jurus Gabungan (E)!", 4.2);
+      } else if (ev.type === "boss_shield_break") {
+        sfx.playCoopBlast();
+        vfx.spawnHitSpark(ev.x, ev.y, ev.z, 3);
+        showBanner("✦ PERISAI BAYANG BOS HANCUR! Serang Sekarang! ✦", 3.0);
+      } else if (ev.type === "boss_victory") {
+        sfx.playVictory();
+        vfx.spawnSmokeCloud(ev.x, ev.y, ev.z);
+        vfx.spawnCoopBlast(0, 4.6, -56.8, []);
+        setTimeout(() => victoryModal.classList.remove("hidden"), 1200);
       }
     });
 
@@ -1125,13 +1189,28 @@ function updateSharedCamera(dt, elapsed) {
   const zoomOut = THREE.MathUtils.clamp(spread * 0.42, 0, 7.5);
 
   hallApi?.trackFocusZ(cz);
+  puzzleApi?.trackFocusZ(cz);
 
-  const desiredLook = new THREE.Vector3(cx * 0.85, cy + 1.25, cz - 1.5);
-  camDesiredPos.set(cx * 0.72, cy + 7.8 + zoomOut * 0.5, cz + 10.6 + zoomOut * 0.7);
+  const inBossSanctum = cz < -40.0;
+  const desiredLook = new THREE.Vector3(
+    cx * 0.8,
+    cy + (inBossSanctum ? 1.8 : 1.25),
+    cz - (inBossSanctum ? 3.8 : 1.5)
+  );
+  camDesiredPos.set(
+    cx * 0.68,
+    cy + (inBossSanctum ? 4.8 : 7.8) + zoomOut * 0.4,
+    inBossSanctum ? Math.min(-40.6, cz + 6.6 + zoomOut * 0.35) : cz + 10.6 + zoomOut * 0.65
+  );
 
   const smooth = 1 - Math.exp(-6.5 * dt);
-  camTarget.lerp(desiredLook, smooth);
-  camera.position.lerp(camDesiredPos, smooth);
+  if (camera.position.distanceTo(camDesiredPos) > 22) {
+    camTarget.copy(desiredLook);
+    camera.position.copy(camDesiredPos);
+  } else {
+    camTarget.lerp(desiredLook, smooth);
+    camera.position.lerp(camDesiredPos, smooth);
+  }
 
   if (camShakeTimer > 0) {
     camShakeTimer = Math.max(0, camShakeTimer - dt);

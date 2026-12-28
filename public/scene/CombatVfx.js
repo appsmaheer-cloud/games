@@ -202,6 +202,47 @@ export class CombatVfxManager {
     });
   }
 
+  spawnBossTelegraph(x, y, z, radius = 4.1) {
+    const geo = new THREE.RingGeometry(radius - 0.25, radius, 40).rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(geo, mat);
+    ring.position.set(x, y + 0.08, z);
+    this.group.add(ring);
+    this.effects.push({
+      kind: "beam",
+      mesh: ring,
+      disposeGeo: true,
+      age: 0,
+      maxAge: 1.1,
+    });
+  }
+
+  spawnBossSlamWave(x, y, z) {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(this.ringGeo, ringMat);
+    ring.position.set(x, y + 0.08, z);
+    this.group.add(ring);
+    this.effects.push({
+      kind: "ring",
+      mesh: ring,
+      maxScale: 9.2,
+      age: 0,
+      maxAge: 0.45,
+    });
+  }
+
   syncProjectile(st) {
     let mesh = this.projectileMeshes.get(st.id);
     if (!mesh) {

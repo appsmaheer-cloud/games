@@ -6,8 +6,8 @@
 
 export const HALL_BOUNDS = {
   minX: -11.4,
-  maxX: 11.4,
-  minZ: -39.5,
+  maxX: 16.5,
+  minZ: -60.5,
   maxZ: 27.2,
 };
 
@@ -60,6 +60,16 @@ export const PUZZLE_POS = {
   runeLight: { x: -9.2, y: 5.5, z: -13.3 },
   runeShadow: { x: 9.2, y: 5.5, z: -13.3 },
   keypadAltar: { x: 0.0, y: 4.0, z: -36.2, radius: 3.2 },
+
+  // Secret East Relic Chest (inside hidden East alcove niche at x = 10.2, z = -7.8, y = 0)
+  secretRelic: { x: 10.2, y: 0.0, z: -7.8, radius: 1.8 },
+
+  // Boss Gate Collider (at z = -39.8, opens when sealSolvedCount >= 2!)
+  bossGateCollider: { cx: 0.0, cy: 6.0, cz: -39.8, hx: 2.8, hy: 2.4, hz: 0.45 },
+
+  // Zona 6: Grand Boss Sanctum & Crystal of Light Pedestal (z = -40 .. -60, y = 4.0)
+  bossSpawn: { x: 0.0, y: 4.15, z: -51.0 },
+  greatCrystal: { x: 0.0, y: 5.8, z: -56.8 },
 };
 
 export const STATIC_COLLIDERS = [
@@ -106,11 +116,19 @@ export const STATIC_COLLIDERS = [
   { cx: -8.0, cy: 6.0, cz: -10.0, hx: 0.95, hy: 2.2, hz: 0.85 },
   { cx: 8.0, cy: 6.0, cz: -10.0, hx: 0.95, hy: 2.2, hz: 0.85 },
 
-  // ZONA 4: Expanded Upper Sanctuary Courtyard & Boss Seal Forecourt (x: -8..+8, z: -24.6..-40.0, top at y = 4.0)
+  // ZONA 4 & 5: Upper Sanctuary Courtyard (x: -8..+8, z: -24.6..-40.0, top at y = 4.0)
   { cx: 0, cy: 3.75, cz: -32.3, hx: 8.2, hy: 0.25, hz: 7.7 },
-  { cx: 0, cy: 5.5, cz: -40.2, hx: 8.4, hy: 2.0, hz: 0.45 },
+  // Dividing Boss Wall Left & Right of Central Boss Gate (leaving x = -2.6..+2.6 open when Boss Door unlocks!)
+  { cx: -5.6, cy: 5.8, cz: -39.8, hx: 3.0, hy: 2.2, hz: 0.45 },
+  { cx: 5.6, cy: 5.8, cz: -39.8, hx: 3.0, hy: 2.2, hz: 0.45 },
   { cx: -8.2, cy: 5.2, cz: -32.3, hx: 0.4, hy: 1.5, hz: 7.7 },
   { cx: 8.2, cy: 5.2, cz: -32.3, hx: 0.4, hy: 1.5, hz: 7.7 },
+
+  // ZONA 6: Grand Boss Sanctum Arena (x: -10..+10, z: -39.8..-60.5, top at y = 4.0)
+  { cx: 0, cy: 3.75, cz: -50.2, hx: 10.2, hy: 0.25, hz: 10.4 },
+  { cx: 0, cy: 5.8, cz: -60.6, hx: 10.4, hy: 2.2, hz: 0.5 },
+  { cx: -10.2, cy: 5.8, cz: -50.2, hx: 0.5, hy: 2.2, hz: 10.4 },
+  { cx: 10.2, cy: 5.8, cz: -50.2, hx: 0.5, hy: 2.2, hz: 10.4 },
 ];
 
 export const STAIR_RAMP = {

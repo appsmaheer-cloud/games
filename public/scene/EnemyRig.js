@@ -6,6 +6,7 @@ const ENEMY_MODELS = {
   minion: "/assets/kaykit/enemies/Skeleton_Minion.glb",
   warrior: "/assets/kaykit/enemies/Skeleton_Warrior.glb",
   mage: "/assets/kaykit/enemies/Skeleton_Mage.glb",
+  boss: "/assets/kaykit/enemies/Skeleton_Warrior.glb",
 };
 
 const WEAPON_MODELS = {
@@ -42,6 +43,15 @@ const KIND_META = {
     attackClip: "Spellcast_Shoot",
     rightHand: "staff",
     leftHand: null,
+  },
+  boss: {
+    scaleXZ: 1.48,
+    scaleY: 1.85,
+    headScale: 0.78,
+    color: "#f43f5e",
+    attackClip: "1H_Melee_Attack_Jump_Chop",
+    rightHand: "axe",
+    leftHand: "shield",
   },
 };
 
@@ -120,7 +130,8 @@ export class EnemyRig {
 
     this.root.add(this.model);
 
-    const ringGeo = new THREE.RingGeometry(0.36, 0.45, 22);
+    const ringRad = this.kind === "boss" ? 1.15 : 0.36;
+    const ringGeo = new THREE.RingGeometry(ringRad, ringRad + 0.14, 28);
     ringGeo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(
       ringGeo,

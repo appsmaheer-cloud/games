@@ -6,6 +6,9 @@ const DUNGEON_PATH = "/assets/kaykit/dungeon/";
 const EXTRA_PROPS = [
   "box_large.gltf.glb",
   "barrel_large.gltf.glb",
+  "chest_gold.glb",
+  "banner_patternA_yellow.gltf.glb",
+  "banner_patternA_blue.gltf.glb",
   "floor_tile_small.gltf.glb",
   "floor_tile_large.gltf.glb",
   "wall_arched.gltf.glb",
@@ -296,18 +299,88 @@ export async function buildPuzzleZone(scene) {
     pR.position.set(7.4, 4.0, gz);
     altarGroup.add(pL, pR);
   }
-  // Boss Seal Grand Gate at z = -39.8
+  // Secret East Relic Chest (hidden niche at x = 10.2, z = -7.8, y = 0)
+  const secretChest = cloneProp("chest_gold.glb", 1.1);
+  secretChest.position.set(10.2, 0.02, -7.8);
+  const secretChestRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1.1, 24).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+  );
+  secretChestRing.position.set(10.2, 0.05, -7.8);
+  root.add(secretChest, secretChestRing);
+
+  // Boss Seal Grand Gate at z = -39.8 (swings open & auto-cutaway when entering Zona 6 Boss Arena!)
+  const bossDivideGroup = new THREE.Group();
   const bossDoor = cloneProp("wall_doorway.glb", 1.35);
   bossDoor.position.set(0, 4.0, -39.8);
-  const bWallL = cloneProp("wall_arched.gltf.glb", 1.2);
-  bWallL.position.set(-5.2, 4.0, -39.8);
-  const bWallR = cloneProp("wall_arched.gltf.glb", 1.2);
-  bWallR.position.set(5.2, 4.0, -39.8);
+  let bossDoorLeaf = null;
+  bossDoor.traverse((c) => {
+    if (c.name === "wall_doorway_door") bossDoorLeaf = c;
+  });
+  const bWallL = cloneProp("wall_arched.gltf.glb", 1.25);
+  bWallL.position.set(-5.4, 4.0, -39.8);
+  const bWallR = cloneProp("wall_arched.gltf.glb", 1.25);
+  bWallR.position.set(5.4, 4.0, -39.8);
   const tL = cloneProp("torch_lit.gltf.glb", 1.2);
   tL.position.set(-3.2, 4.3, -38.6);
   const tR = cloneProp("torch_lit.gltf.glb", 1.2);
   tR.position.set(3.2, 4.3, -38.6);
-  altarGroup.add(bossDoor, bWallL, bWallR, tL, tR);
+  bossDivideGroup.add(bossDoor, bWallL, bWallR, tL, tR);
+  altarGroup.add(bossDivideGroup);
+
+  // =========================================================================
+  // ZONA 6: SINGGASANA BOS & ALTAR AGUNG KRISTAL CAHAYA (z = -40 .. -60, y = 4.0)
+  // =========================================================================
+  const bossArenaGroup = new THREE.Group();
+  for (const gx of [-8, -4, 0, 4, 8]) {
+    for (const gz of [-42, -46, -50, -54, -58]) {
+      const tile = cloneProp("floor_tile_large.gltf.glb", 1);
+      tile.position.set(gx, 4.0, gz);
+      bossArenaGroup.add(tile);
+    }
+  }
+  for (const gz of [-44, -51, -58]) {
+    const colL = cloneProp("pillar_decorated.gltf.glb", 1.25);
+    colL.position.set(-9.6, 4.0, gz);
+    const colR = cloneProp("pillar_decorated.gltf.glb", 1.25);
+    colR.position.set(9.6, 4.0, gz);
+    const trL = cloneProp("torch_lit.gltf.glb", 1.25);
+    trL.position.set(-8.2, 4.3, gz);
+    const trR = cloneProp("torch_lit.gltf.glb", 1.25);
+    trR.position.set(8.2, 4.3, gz);
+    bossArenaGroup.add(colL, colR, trL, trR);
+  }
+  // North Throne Back Wall & Banners
+  for (const gx of [-8, -4, 0, 4, 8]) {
+    const bw = cloneProp("wall_arched.gltf.glb", 1.05);
+    bw.position.set(gx, 4.0, -60.4);
+    bossArenaGroup.add(bw);
+  }
+  const banL = cloneProp("banner_patternA_yellow.gltf.glb", 1.35);
+  banL.position.set(-3.5, 6.2, -59.7);
+  const banR = cloneProp("banner_patternA_blue.gltf.glb", 1.35);
+  banR.position.set(3.5, 6.2, -59.7);
+  bossArenaGroup.add(banL, banR);
+
+  // Pedestal & Great Crystal of Light (Kristal Cahaya Utama!)
+  const crystalPedestal = cloneProp("column.gltf.glb", [0.95, 0.55, 0.95]);
+  crystalPedestal.position.set(0, 4.0, -56.8);
+  const greatCrystalMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    emissive: 0x3b82f6,
+    emissiveIntensity: 0.45,
+    roughness: 0.12,
+    metalness: 0.3,
+  });
+  const greatCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), greatCrystalMat);
+  greatCrystal.position.set(0, 6.4, -56.8);
+  const greatCrystalRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.8, 2.2, 36).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+  );
+  greatCrystalRing.position.set(0, 4.06, -56.8);
+  bossArenaGroup.add(crystalPedestal, greatCrystal, greatCrystalRing);
+  root.add(bossArenaGroup);
 
   // Twin Co-op Arrival Plates
   const altarPlateL = new THREE.Mesh(
@@ -386,6 +459,7 @@ export async function buildPuzzleZone(scene) {
   let localInShadow = false;
   let knownShadowDigit = null;
   let lastBeamSig = "";
+  let targetBossDoorRot = 0;
 
   function setLocalShadowState(inShadow, shadowDigit) {
     localInShadow = Boolean(inShadow);
@@ -445,6 +519,19 @@ export async function buildPuzzleZone(scene) {
     altarPlateL.material.color.setHex(pz.altarLeftOccupied || pz.bridgeSolved ? 0x4ade80 : 0xf59e0b);
     altarPlateR.material.color.setHex(pz.altarRightOccupied || pz.bridgeSolved ? 0x4ade80 : 0x38bdf8);
     keypadRing.material.color.setHex(pz.keypadSolved ? 0x4ade80 : 0xfde047);
+    secretChestRing.material.color.setHex(pz.secretRelicFound ? 0x4ade80 : 0xfde047);
+    targetBossDoorRot = pz.bossDoorOpen ? -Math.PI * 0.65 : 0;
+
+    if (pz.bossDefeated) {
+      greatCrystalMat.color.setHex(0xfffbeb);
+      greatCrystalMat.emissive.setHex(0xfbbf24);
+      greatCrystalMat.emissiveIntensity = 4.2;
+      greatCrystalRing.material.color.setHex(0x4ade80);
+    } else {
+      greatCrystalMat.color.setHex(0x64748b);
+      greatCrystalMat.emissive.setHex(0x6366f1);
+      greatCrystalMat.emissiveIntensity = 0.55;
+    }
   }
 
   function update(dt, elapsed) {
@@ -465,11 +552,20 @@ export async function buildPuzzleZone(scene) {
 
     focusCrystal.rotation.y = elapsed * 1.4;
     focusCrystal.position.y = 4.95 + Math.sin(elapsed * 2.2) * 0.12;
+    greatCrystal.rotation.y = elapsed * 0.9;
+    greatCrystal.position.y = 6.45 + Math.sin(elapsed * 1.8) * 0.2;
+    if (bossDoorLeaf) {
+      bossDoorLeaf.rotation.y += (targetBossDoorRot - bossDoorLeaf.rotation.y) * Math.min(1, dt * 4.5);
+    }
     if (blockedSpark.visible) {
       blockedSpark.scale.setScalar(0.85 + Math.sin(elapsed * 14) * 0.25);
     }
     shadowTileMat.opacity = 0.74 + Math.sin(elapsed * 3.2) * 0.14;
   }
 
-  return { root, syncPuzzleState, setLocalShadowState, update };
+  function trackFocusZ(focusZ) {
+    bossDivideGroup.visible = focusZ > -40.2;
+  }
+
+  return { root, syncPuzzleState, setLocalShadowState, trackFocusZ, update };
 }

@@ -132,6 +132,7 @@
     <div class="hud-top-right">
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
+        <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
         <button id="btn-map" class="hud-btn" type="button" title="Buka Peta Keseluruhan &amp; Daftar Misi (M)">🗺️ Peta &amp; Misi</button>
         <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang (Q)</button>
         <button id="btn-touch-toggle" class="hud-btn" type="button">📱 HP</button>
@@ -166,6 +167,29 @@
     </div>
 
     <div id="hud-banner" class="hud-banner hidden"></div>
+
+    <!-- Top-Center Boss HP Bar -->
+    <div id="boss-bar" class="boss-bar hidden">
+      <div class="boss-bar-top">
+        <strong id="boss-name">PANGLIMA KABUT KUNO</strong>
+        <span id="boss-tag" class="boss-phase-tag">Fase 1</span>
+      </div>
+      <div class="boss-track">
+        <div id="boss-fill" class="boss-fill" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign Victory Modal -->
+  <div id="victory-modal" class="keypad-modal hidden">
+    <div class="quiz-panel" style="text-align:center">
+      <div class="lobby-emblem">✦ KRISTAL CAHAYA PULIH! ✦</div>
+      <h3 style="font-size:24px;margin-bottom:8px">Kemenangan Keluarga!</h3>
+      <p class="quiz-sub" style="font-size:13px;color:#f3ead8">
+        Panglima Kabut Kuno telah lenyap menjadi asap dan Kristal Cahaya kembali menyinari seluruh Kuil Kuno! Progres &amp; XP (+150 XP) telah disimpan ke akun kalian.
+      </p>
+      <button id="btn-victory-close" class="btn-primary" type="button">Lanjut Jelajahi Kuil</button>
+    </div>
   </div>
 
   <!-- FULL WORLD MAP & LONG CAMPAIGN MISSIONS MODAL (M) -->

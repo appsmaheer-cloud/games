@@ -126,6 +126,17 @@ const ENEMY_TYPES = {
     damage: 13,
     ranged: true,
   },
+  boss: {
+    name: "Panglima Kabut Kuno",
+    maxHp: 420,
+    speed: 2.75,
+    attackRange: 2.85,
+    windup: 0.48,
+    duration: 0.95,
+    cooldown: 1.55,
+    damage: 20,
+    isBoss: true,
+  },
 };
 
 // Nimble, light, responsive character physics ("jangan terlalu berat / kaku")
@@ -181,6 +192,8 @@ export class TempleRoom extends Room {
     this.state.puzzle.crystalDigit = 2;
     this.hallWaveSpawned = false;
     this.sanctuaryWaveSpawned = false;
+    this.bossSpawned = false;
+    this.bossEnemyId = null;
     this.activeQuiz = null; // { questionId, readerId, answererId }
     this.usedQuestionIds = new Set();
     this.isEphemeralTestRoom = /^(UJI|TARUNG|EMPATZONA|DIAG|AUDIT|FOTO|SEAL)/.test(roomCode);
@@ -341,6 +354,7 @@ export class TempleRoom extends Room {
         3: { ok: pz.northGateOpen, x: 0, y: 4.15, z: -12.2, label: "Zona 3: Tepi Jurang Bayang" },
         4: { ok: pz.bridgeSolved, x: 0, y: 4.15, z: -28.0, label: "Zona 4: Pelataran Segel" },
         5: { ok: pz.keypadSolved, x: 0, y: 4.15, z: -37.2, label: "Zona 5: Gerbang Ilmu Bos" },
+        6: { ok: pz.bossDoorOpen, x: 0, y: 4.15, z: -43.0, label: "Zona 6: Singgasana Bos" },
       };
       const dest = targets[zone];
       if (!dest || !dest.ok) {
@@ -385,6 +399,28 @@ export class TempleRoom extends Room {
         this.state.puzzle.drumSolved = true;
         this.state.puzzle.courtyardGateOpen = true;
         setKinematicPos(this.courtyardGateBody, 0, -5.0, PUZZLE_POS.courtyardGateCollider.cz);
+      } else if (data.action === "open_boss_door") {
+        const pz = this.state.puzzle;
+        pz.blockSolved = true;
+        pz.drumSolved = true;
+        pz.courtyardGateOpen = true;
+        pz.leverLatched = true;
+        pz.eastGateOpen = true;
+        pz.mirrorSolved = true;
+        pz.northGateOpen = true;
+        pz.bridgeSolved = true;
+        pz.keypadSolved = true;
+        pz.sealSolvedCount = pz.sealRequired;
+        pz.bossDoorOpen = true;
+        pz.chapter = 6;
+        setKinematicPos(this.courtyardGateBody, 0, -5.0, PUZZLE_POS.courtyardGateCollider.cz);
+        setKinematicPos(this.eastGateBody, PUZZLE_POS.eastGateCollider.cx, -4.5, PUZZLE_POS.eastGateCollider.cz);
+        setKinematicPos(this.northGateBody, 0, -5.0, PUZZLE_POS.northGateCollider.cz);
+        setKinematicPos(this.bossGateBody, 0, -5.0, PUZZLE_POS.bossGateCollider.cz);
+      } else if (data.action === "damage_boss") {
+        if (this.bossEnemyId) {
+          this.applyDamageToEnemy(this.bossEnemyId, Number(data.dmg) || 120, 0, -1, 2.0, client.sessionId, 3);
+        }
       } else if (data.action === "teleport") {
         const phys = this.bodies.get(client.sessionId);
         const p = this.state.players.get(client.sessionId);
@@ -448,12 +484,19 @@ export class TempleRoom extends Room {
     if (typeof saved.sealSolvedCount === "number") {
       pz.sealSolvedCount = saved.sealSolvedCount;
       pz.bossDoorOpen = pz.sealSolvedCount >= pz.sealRequired;
+      if (pz.bossDoorOpen) {
+        setKinematicPos(this.bossGateBody, 0, -5.0, PUZZLE_POS.bossGateCollider.cz);
+      }
+    }
+    if (saved.bossDefeated) {
+      pz.bossDefeated = true;
     }
     pz.chapter = this.computeChapter();
   }
 
   computeChapter() {
     const pz = this.state.puzzle;
+    if (pz.bossDefeated) return 7;
     if (pz.bossDoorOpen) return 6;
     if (pz.keypadSolved) return 5;
     if (pz.bridgeSolved) return 4;
@@ -589,6 +632,7 @@ export class TempleRoom extends Room {
     pz.sealSolvedCount += 1;
     if (pz.sealSolvedCount >= pz.sealRequired) {
       pz.bossDoorOpen = true;
+      setKinematicPos(this.bossGateBody, 0, -5.0, PUZZLE_POS.bossGateCollider.cz);
     }
     this.persistProgressAndReward(50);
 
@@ -624,7 +668,13 @@ export class TempleRoom extends Room {
     if (!pz.keypadSolved) {
       return "Zona 4 (Pelataran Segel): Buka kunci 3 angka di Gerbang Utara (G) dari Angka Cahaya (kiri balkon), Bayang (kanan balkon - Anak), & Kristal!";
     }
-    return "Seluruh 4 Zona berhasil diselesaikan!";
+    if (!pz.bossDoorOpen) {
+      return "Zona 5 (Segel Ilmu): Tekan G di depan Pintu Bos untuk menjawab 2 Soal Pelajaran bersama keluarga!";
+    }
+    if (!pz.bossDefeated) {
+      return "Zona 6 (Singgasana Bos): Hindari lingkaran hentakan Bos! Saat Perisai Bayang Bos aktif di Fase 2, pecahkan dengan Dunia Bayang Anak (Q) atau Jurus Gabungan (E)!";
+    }
+    return "Kristal Cahaya telah pulih! Selamat atas kemenangan ekspedisi keluarga!";
   }
 
   buildStaticWorld() {
@@ -701,6 +751,16 @@ export class TempleRoom extends Room {
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(ng.hx, ng.hy, ng.hz).setCollisionGroups(worldGroup),
       this.northGateBody
+    );
+
+    // 6. Grand Boss Sanctum Gate (at z = -39.8, opens when 2 Educational Quiz Seals are solved!)
+    const bg = PUZZLE_POS.bossGateCollider;
+    this.bossGateBody = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(bg.cx, bg.cy, bg.cz)
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(bg.hx, bg.hy, bg.hz).setCollisionGroups(worldGroup),
+      this.bossGateBody
     );
   }
 
@@ -806,10 +866,33 @@ export class TempleRoom extends Room {
       attackTimer: 0,
       attackStruck: false,
       cooldownTimer: 0.6 + Math.random() * 0.5,
+      slamCooldown: kind === "boss" ? 5.0 : 9999,
+      slamWindup: 0,
+      shieldHits: 0,
       deathTimer: 0,
       dying: false,
     });
     return id;
+  }
+
+  spawnBossEncounter() {
+    if (this.bossSpawned || this.state.puzzle.bossDefeated) return;
+    this.bossSpawned = true;
+    const bs = PUZZLE_POS.bossSpawn;
+    this.bossEnemyId = this.spawnEnemy("boss", bs.x, bs.y, bs.z, 0);
+    const pz = this.state.puzzle;
+    pz.bossActive = true;
+    pz.bossPhase = 1;
+    pz.bossShield = false;
+    pz.bossHp = ENEMY_TYPES.boss.maxHp;
+    pz.bossMaxHp = ENEMY_TYPES.boss.maxHp;
+    this.broadcast("combat_event", {
+      type: "boss_intro",
+      name: ENEMY_TYPES.boss.name,
+      x: bs.x,
+      y: bs.y,
+      z: bs.z,
+    });
   }
 
   spawnZoneEnemies(zone = "courtyard") {
@@ -1006,13 +1089,51 @@ export class TempleRoom extends Room {
     const actor = this.enemyActors.get(enemyId);
     if (!st || !actor || actor.dying) return false;
 
-    st.hp = Math.max(0, st.hp - dmg);
+    const pz = this.state.puzzle;
+    let finalDmg = dmg;
+    if (actor.kind === "boss" && pz.bossShield) {
+      actor.shieldHits = (actor.shieldHits || 0) + 1;
+      if (dmg >= 70 || actor.shieldHits >= 6) {
+        // Jurus Gabungan or sustained teamwork shatters the Boss Shadow Shield!
+        pz.bossShield = false;
+        actor.stunTimer = 2.2;
+        this.broadcast("combat_event", {
+          type: "boss_shield_break",
+          x: st.x,
+          y: st.y + 1.4,
+          z: st.z,
+        });
+      } else {
+        finalDmg = Math.max(6, Math.round(dmg * 0.4));
+      }
+    }
+
+    st.hp = Math.max(0, st.hp - finalDmg);
+    if (actor.kind === "boss") {
+      pz.bossHp = st.hp;
+      // Trigger Phase 2 at 50% HP!
+      if (pz.bossPhase === 1 && st.hp > 0 && st.hp <= Math.round(st.maxHp * 0.5)) {
+        pz.bossPhase = 2;
+        pz.bossShield = true;
+        actor.shieldHits = 0;
+        this.spawnEnemy("minion", -4.2, 4.15, -49.0, 0);
+        this.spawnEnemy("minion", 4.2, 4.15, -49.0, 0);
+        this.broadcast("combat_event", {
+          type: "boss_phase2",
+          x: st.x,
+          y: st.y + 1.5,
+          z: st.z,
+        });
+      }
+    }
+
     actor.hitstopTimer = 0.055;
-    actor.hitTimer = 0.26;
-    actor.attackTimer = 0;
+    actor.hitTimer = actor.kind === "boss" ? 0.14 : 0.26;
+    if (actor.kind !== "boss") actor.attackTimer = 0;
+    const kScale = actor.kind === "boss" ? 0.25 : 1.0;
     const kLen = Math.hypot(knockDirX, knockDirZ) || 1;
-    actor.knockVx = (knockDirX / kLen) * knockSpeed;
-    actor.knockVz = (knockDirZ / kLen) * knockSpeed;
+    actor.knockVx = (knockDirX / kLen) * knockSpeed * kScale;
+    actor.knockVz = (knockDirZ / kLen) * knockSpeed * kScale;
 
     this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 15);
 
@@ -1021,7 +1142,7 @@ export class TempleRoom extends Room {
       x: st.x,
       y: st.y + 1.05,
       z: st.z,
-      dmg,
+      dmg: finalDmg,
       comboStep,
       attackerId,
       targetId: enemyId,
@@ -1029,9 +1150,32 @@ export class TempleRoom extends Room {
 
     if (st.hp <= 0) {
       actor.dying = true;
-      actor.deathTimer = 0.65;
+      actor.deathTimer = actor.kind === "boss" ? 1.1 : 0.65;
       st.anim = "death";
       this.state.enemiesDefeated += 1;
+
+      if (actor.kind === "boss") {
+        pz.bossActive = false;
+        pz.bossShield = false;
+        pz.bossDefeated = true;
+        // Dissolve remaining minions into smoke & reward all accounts!
+        this.enemyActors.forEach((otherAct, oid) => {
+          if (oid !== enemyId && !otherAct.dying) {
+            otherAct.dying = true;
+            otherAct.deathTimer = 0.3;
+          }
+        });
+        this.bodies.forEach((phys) => {
+          if (phys.email) store.updateUserProgress(phys.email, { bossDefeated: true });
+        });
+        this.persistProgressAndReward(150);
+        this.broadcast("combat_event", {
+          type: "boss_victory",
+          x: st.x,
+          y: st.y + 1.2,
+          z: st.z,
+        });
+      }
     } else {
       st.anim = "hit";
     }
@@ -1509,6 +1653,64 @@ export class TempleRoom extends Room {
         text: "Bab 3 Selesai! Pelataran Segel Utara Aktif!",
       });
     }
+
+    // Secret East Relic Chest (+25 Max HP & +40 XP for whole family!)
+    if (!pz.secretRelicFound) {
+      this.state.players.forEach((p) => {
+        if (
+          !p.downed &&
+          p.y < 1.8 &&
+          Math.hypot(p.x - PUZZLE_POS.secretRelic.x, p.z - PUZZLE_POS.secretRelic.z) <=
+            PUZZLE_POS.secretRelic.radius
+        ) {
+          pz.secretRelicFound = true;
+          this.state.players.forEach((ally) => {
+            ally.maxHp += 25;
+            ally.hp = Math.min(ally.maxHp, ally.hp + 45);
+          });
+          this.persistProgressAndReward(40);
+          this.broadcast("combat_event", {
+            type: "puzzle_solved",
+            puzzle: "secret_relic",
+            text: "Relik Rahasia Ditemukan! Nyawa Maksimal Tim +25!",
+          });
+        }
+      });
+    }
+
+    // Trigger Boss Encounter when entering Zona 6 Singgasana Bos (z < -40.2)
+    if (pz.bossDoorOpen && !pz.bossDefeated && !this.bossSpawned) {
+      this.state.players.forEach((p) => {
+        if (!p.downed && p.z < -40.2) {
+          this.spawnBossEncounter();
+        }
+      });
+    }
+
+    // Anak's Dunia Bayang aura shatters Boss Phase 2 Shadow Shield when close!
+    if (pz.bossActive && pz.bossShield && this.bossEnemyId) {
+      const bossSt = this.state.enemies.get(this.bossEnemyId);
+      const bossAct = this.enemyActors.get(this.bossEnemyId);
+      if (bossSt && bossAct) {
+        this.state.players.forEach((p) => {
+          if (
+            !p.downed &&
+            p.role === "anak" &&
+            p.inShadow &&
+            Math.hypot(p.x - bossSt.x, p.z - bossSt.z) <= 6.5
+          ) {
+            pz.bossShield = false;
+            bossAct.stunTimer = 2.4;
+            this.broadcast("combat_event", {
+              type: "boss_shield_break",
+              x: bossSt.x,
+              y: bossSt.y + 1.4,
+              z: bossSt.z,
+            });
+          }
+        });
+      }
+    }
   }
 
   stepPlayers(clampedDt) {
@@ -1806,6 +2008,46 @@ export class TempleRoom extends Room {
       if (actor.stunTimer > 0) actor.stunTimer = Math.max(0, actor.stunTimer - clampedDt);
       if (actor.hitTimer > 0) actor.hitTimer = Math.max(0, actor.hitTimer - clampedDt);
       if (actor.cooldownTimer > 0) actor.cooldownTimer = Math.max(0, actor.cooldownTimer - clampedDt);
+
+      // Boss Telegraphed AoE Ground Slam
+      if (actor.kind === "boss" && actor.stunTimer <= 0) {
+        if (actor.slamWindup > 0) {
+          actor.slamWindup -= clampedDt;
+          st.anim = "attack";
+          if (actor.slamWindup <= 0) {
+            this.broadcast("combat_event", {
+              type: "boss_slam",
+              x: st.x,
+              y: st.y + 0.2,
+              z: st.z,
+              radius: 4.1,
+            });
+            this.state.players.forEach((pl, pid) => {
+              if (
+                !pl.downed &&
+                pl.y < st.y + 0.75 &&
+                Math.hypot(pl.x - st.x, pl.z - st.z) <= 4.1
+              ) {
+                this.applyDamageToPlayer(pid, 24);
+              }
+            });
+          }
+          return;
+        }
+        actor.slamCooldown -= clampedDt;
+        if (actor.slamCooldown <= 0 && this.state.players.size > 0) {
+          actor.slamCooldown = this.state.puzzle.bossPhase === 2 ? 5.2 : 6.8;
+          actor.slamWindup = 1.1;
+          this.broadcast("combat_event", {
+            type: "boss_telegraph",
+            x: st.x,
+            y: st.y + 0.1,
+            z: st.z,
+            radius: 4.1,
+          });
+          return;
+        }
+      }
 
       actor.knockVx = approach(actor.knockVx, 0, 18 * clampedDt);
       actor.knockVz = approach(actor.knockVz, 0, 18 * clampedDt);

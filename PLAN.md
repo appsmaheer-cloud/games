@@ -28,7 +28,7 @@ Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Pen
   - Panel Admin berpassword (ubah soal, lihat & tutup room, statistik soal yang sering salah).
   - Simpan progres petualangan.
 
-- [ ] **Tahap 5 — Level lengkap, bos, suara**
+- [x] **Tahap 5 — Level lengkap, bos, suara**
   - Jalur berantai lengkap: Gerbang -> Halaman -> Aula Pilar -> Jembatan Jurang -> Ruang Bos.
   - Pertarungan Bos penjaga Kristal Cahaya.
   - Efek suara & musik atmosfer ramah keluarga.
