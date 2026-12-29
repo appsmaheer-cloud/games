@@ -73,41 +73,38 @@
 
     <aside class="lobby-panel auth-panel">
       <div class="portal-head">
-        <h2 class="portal-title">Portal Keluarga</h2>
-        <p class="portal-sub">Masuk ramah anak dengan Kode Keluarga &amp; PIN (tanpa email) · 3 Slot Simpanan</p>
+        <h2 class="portal-title">Masuk &amp; Daftar Akun</h2>
+        <p class="portal-sub">Wajib daftar &amp; login akun — hanya pemain asli yang masuk (tanpa bot AI)</p>
       </div>
 
       <div class="auth-tabs">
-        <button id="tab-login" type="button" class="auth-tab active">Masuk Keluarga</button>
-        <button id="tab-register" type="button" class="auth-tab">Buat Kode Baru</button>
+        <button id="tab-login" type="button" class="auth-tab active">Masuk Akun</button>
+        <button id="tab-register" type="button" class="auth-tab">Daftar Akun</button>
       </div>
 
       <form id="auth-form">
         <div id="row-reg-name" class="field-row hidden">
-          <label class="field-label" for="auth-name">Nama Keluarga</label>
-          <input id="auth-name" class="text-input" type="text" maxlength="24" placeholder="Contoh: Keluarga Budi" />
+          <label class="field-label" for="auth-name">Nama Panggilan Pemain</label>
+          <input id="auth-name" class="text-input" type="text" maxlength="24" placeholder="Contoh: Ayah Budi / Raka" />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-email">Kode Keluarga</label>
-          <input id="auth-email" class="text-input" type="text" maxlength="16" placeholder="Contoh: KELUARGA01" required />
+          <label class="field-label" for="auth-email">Username / Kode Akun</label>
+          <input id="auth-email" class="text-input" type="text" maxlength="16" placeholder="Contoh: BUDI01" required />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-password">PIN Keluarga (4–8 Angka)</label>
-          <input id="auth-password" class="text-input" type="password" inputmode="numeric" maxlength="8" placeholder="Contoh: 1234" required />
+          <label class="field-label" for="auth-password">Password / PIN (Min. 4 karakter)</label>
+          <input id="auth-password" class="text-input" type="password" maxlength="24" placeholder="Masukkan password atau PIN" required />
         </div>
 
         <div id="auth-status" class="lobby-status"></div>
 
-        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Slot Simpanan</button>
+        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D</button>
       </form>
 
-      <div class="guest-divider"><span>atau ingin langsung mencoba</span></div>
-      <button id="btn-guest-play" class="btn-guest" type="button">Main Cepat sebagai Tamu</button>
-
-      <div class="auth-footer">
-        <span>1–4 Pemain PC &amp; HP</span>
+      <div class="auth-footer" style="margin-top:14px">
+        <span>1–4 Pemain Asli (PC &amp; HP)</span>
         <a href="/admin" class="admin-link">Panel Admin</a>
       </div>
     </aside>
@@ -267,6 +264,13 @@
           <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang Teka-Teki">↺</button>
           <button id="btn-quality" class="hud-btn" type="button">Rendah</button>
         </div>
+      </div>
+
+      <!-- Per-Player 360° Camera Orbit Controls (visible on BOTH PC & HP + drag layar / Panah Kiri-Kanan!) -->
+      <div class="cam-orbit-pill" id="cam-orbit-pill" title="Putar arah kamera kamu (atau geser layar / Panah Kiri-Kanan)">
+        <button id="btn-cam-left" class="cam-orb-btn" type="button" aria-label="Putar Kamera Kiri">⟲</button>
+        <button id="btn-cam-behind" class="cam-orb-btn cam-orb-mid" type="button" aria-label="Hadap Depan Karakter">🎥</button>
+        <button id="btn-cam-right" class="cam-orb-btn" type="button" aria-label="Putar Kamera Kanan">⟳</button>
       </div>
 
       <div id="map-guide-card" class="map-guide-card">

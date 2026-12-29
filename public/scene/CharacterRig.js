@@ -326,6 +326,25 @@ export class CharacterRig {
       const cape = this.nodeMap.get(capeKey);
       if (cape) cape.visible = Boolean(app.showCape);
     }
+    if (this.headBone && !this.healerCrownMesh && app.healerCrown) {
+      const crownGroup = new THREE.Group();
+      const circlet = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.038, 8, 24).rotateX(Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.25 })
+      );
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.085, 0),
+        new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.6, roughness: 0.2 })
+      );
+      gem.position.set(0, 0.04, 0.34);
+      crownGroup.add(circlet, gem);
+      crownGroup.position.set(0, 0.44, 0);
+      this.headBone.add(crownGroup);
+      this.healerCrownMesh = crownGroup;
+    }
+    if (this.healerCrownMesh) {
+      this.healerCrownMesh.visible = Boolean(app.healerCrown);
+    }
   }
 
   refreshArmorAndShadowMaterials() {

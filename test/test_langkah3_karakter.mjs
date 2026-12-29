@@ -31,6 +31,7 @@ async function run() {
     role: "ayah",
     appearanceId: "ayah_panglima",
     name: "Ayah",
+    enableBots: true,
   });
   const events = [];
   rAyah.onMessage("combat_event", (ev) => events.push(ev));

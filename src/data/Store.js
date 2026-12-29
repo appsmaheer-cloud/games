@@ -380,8 +380,8 @@ class GameStore {
       throw new Error("Kode Keluarga minimal 3 huruf/angka (contoh: KELUARGA01)");
     }
     const pinStr = String(pin || "").trim();
-    if (!/^\d{4,8}$/.test(pinStr)) {
-      throw new Error("PIN Keluarga harus berupa 4–8 angka (contoh: 1234)");
+    if (pinStr.length < 4 || pinStr.length > 24) {
+      throw new Error("Password / PIN minimal 4 karakter");
     }
     if (this.data.families[code]) {
       throw new Error("Kode Keluarga sudah terdaftar, silakan pilih Masuk.");

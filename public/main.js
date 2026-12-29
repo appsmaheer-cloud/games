@@ -784,17 +784,6 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-
-  if (
-    e.pointerType === "mouse" &&
-    e.button === 0 &&
-    room &&
-    keypadModal.classList.contains("hidden") &&
-    quizModal.classList.contains("hidden") &&
-    worldmapModal.classList.contains("hidden")
-  ) {
-    fireAttackImmediate();
-  }
 });
 
 // --- LANGKAH 6 (SIMPAN): KODE KELUARGA + PIN TER-HASH (TANPA EMAIL) + 3 SLOT + BACKUP ---
@@ -815,7 +804,7 @@ function setAuthTab(mode) {
   tabRegister.classList.toggle("active", mode === "register");
   rowRegName.classList.toggle("hidden", mode === "login");
   btnAuthSubmit.textContent =
-    mode === "login" ? "Masuk & Pilih Slot Simpanan" : "Buat Kode Keluarga & Masuk";
+    mode === "login" ? "Masuk & Pilih Karakter 3D" : "Daftar Akun & Pilih Karakter 3D";
   authStatus.textContent = "";
 }
 tabLogin.addEventListener("click", () => setAuthTab("login"));
@@ -1587,11 +1576,42 @@ let mouseDragPointer = null;
 let mouseDragMoved = 0;
 
 function resetPlayerCamera() {
-  camOrbit.yaw = 0;
-  camOrbit.pitch = 0.48;
-  camOrbit.zoom = 9.8;
+  const myRig = room ? rigs.get(room.sessionId) : null;
+  // Snap camera directly behind YOUR character's current facing direction!
+  if (myRig) {
+    camOrbit.yaw = (myRig.model?.rotation?.y ?? myRig.serverYaw ?? Math.PI) + Math.PI;
+  } else {
+    camOrbit.yaw = 0;
+  }
+  camOrbit.pitch = 0.46;
+  camOrbit.zoom = 9.4;
 }
 btnCamReset?.addEventListener("click", resetPlayerCamera);
+
+let camTurnHold = 0; // -1 = rotate left, +1 = rotate right
+const btnCamLeft = document.getElementById("btn-cam-left");
+const btnCamRight = document.getElementById("btn-cam-right");
+const btnCamBehind = document.getElementById("btn-cam-behind");
+btnCamBehind?.addEventListener("click", resetPlayerCamera);
+const bindCamHold = (btn, dir) => {
+  if (!btn) return;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    camTurnHold = dir;
+    btn.classList.add("active");
+    btn.setPointerCapture?.(e.pointerId);
+  });
+  const stop = () => {
+    if (camTurnHold === dir) camTurnHold = 0;
+    btn.classList.remove("active");
+  };
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointercancel", stop);
+  btn.addEventListener("lostpointercapture", stop);
+};
+bindCamHold(btnCamLeft, 1);
+bindCamHold(btnCamRight, -1);
 
 window.__SET_CAMERA__ = (yaw, pitch, zoom) => {
   if (typeof yaw === "number") camOrbit.yaw = yaw;
@@ -1615,10 +1635,13 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   if (
     !keypadModal.classList.contains("hidden") ||
     !quizModal.classList.contains("hidden") ||
-    !worldmapModal.classList.contains("hidden")
+    !worldmapModal.classList.contains("hidden") ||
+    (collectionModal && !collectionModal.classList.contains("hidden")) ||
+    (campfireModal && !campfireModal.classList.contains("hidden"))
   ) {
     return;
   }
+  renderer.domElement.setPointerCapture?.(e.pointerId);
   activeCamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, btn: e.button });
   if (e.pointerType === "mouse" && (e.button === 2 || e.button === 0)) {
     mouseDragPointer = e.pointerId;
@@ -1649,17 +1672,22 @@ window.addEventListener("pointermove", (e) => {
     return;
   }
 
-  // Rotate 360° via touch drag OR mouse drag (right-button or left-drag)
+  // Rotate 360° via touch drag OR mouse drag (smooth & independent per player!)
   if (e.pointerType === "touch" || e.pointerId === mouseDragPointer) {
     mouseDragMoved += Math.hypot(dx, dy);
-    if (e.pointerType === "touch" || prev.btn === 2 || mouseDragMoved > 5) {
-      camOrbit.yaw -= dx * 0.0068;
-      camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch + dy * 0.0052, 0.16, 1.08);
+    if (e.pointerType === "touch" || prev.btn === 2 || mouseDragMoved > 4) {
+      camOrbit.yaw -= dx * 0.0085;
+      camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch + dy * 0.006, 0.16, 1.08);
     }
   }
 });
 
 function clearCamPointer(e) {
+  const prev = activeCamPointers.get(e.pointerId);
+  // Quick left-click (< 6px drag) fires attack; dragging rotates camera without attacking!
+  if (room && prev && e.pointerType === "mouse" && prev.btn === 0 && mouseDragMoved < 6) {
+    fireAttackImmediate();
+  }
   activeCamPointers.delete(e.pointerId);
   if (e.pointerId === mouseDragPointer) mouseDragPointer = null;
   if (activeCamPointers.size < 2) camPinchStartDist = 0;
@@ -1668,17 +1696,16 @@ window.addEventListener("pointerup", clearCamPointer);
 window.addEventListener("pointercancel", clearCamPointer);
 
 window.addEventListener("keydown", (e) => {
-  if (e.code === "KeyC" && room) resetPlayerCamera();
   if (e.code === "KeyH" && room) room.send("cast_heal");
 });
 
 function readRawMovement() {
   let rawX = 0;
   let rawZ = 0;
-  if (keys.has("KeyA") || keys.has("ArrowLeft")) rawX -= 1;
-  if (keys.has("KeyD") || keys.has("ArrowRight")) rawX += 1;
-  if (keys.has("KeyW") || keys.has("ArrowUp")) rawZ -= 1;
-  if (keys.has("KeyS") || keys.has("ArrowDown")) rawZ += 1;
+  if (keys.has("KeyA")) rawX -= 1;
+  if (keys.has("KeyD")) rawX += 1;
+  if (keys.has("KeyW")) rawZ -= 1;
+  if (keys.has("KeyS")) rawZ += 1;
   if (Math.hypot(touchState.mx, touchState.mz) > 0.08) {
     rawX = touchState.mx;
     rawZ = touchState.mz;
@@ -2210,6 +2237,19 @@ function updateSharedCamera(dt, elapsed) {
   }
 
   // Langkah 2: Per-Player 360° Orbit + Zoom Camera centered on Local Player!
+  let turnDir = camTurnHold;
+  if (keys.has("ArrowLeft")) turnDir += 1;
+  if (keys.has("ArrowRight")) turnDir -= 1;
+  if (turnDir !== 0) {
+    camOrbit.yaw += turnDir * dt * 2.25;
+  }
+  if (keys.has("ArrowUp")) {
+    camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch - dt * 1.1, 0.16, 1.08);
+  }
+  if (keys.has("ArrowDown")) {
+    camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch + dt * 1.1, 0.16, 1.08);
+  }
+
   const myRig = (room && rigs.get(room.sessionId)) || rigs.values().next().value;
   if (!myRig) return;
 

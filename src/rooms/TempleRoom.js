@@ -210,8 +210,8 @@ export class TempleRoom extends Room {
     this.activeQuiz = null; // { questionId, readerId, answererId }
     this.usedQuestionIds = new Set();
     this.isEphemeralTestRoom = /^(UJI|TARUNG|EMPATZONA|DIAG|AUDIT|FOTO|SEAL|BOS)/.test(roomCode);
-    this.autoCompanionsEnabled =
-      options?.enableBots === true || (!this.isEphemeralTestRoom && options?.enableBots !== false);
+    // Hanya pemain manusia yang daftar/login yang masuk room (AI mati secara default!)
+    this.autoCompanionsEnabled = Boolean(options?.enableBots === true);
 
     await ensureRapier();
     this.world = new RAPIER.World({ x: 0.0, y: MOVE_CONFIG.gravity, z: 0.0 });
@@ -2756,7 +2756,7 @@ export class TempleRoom extends Room {
       reach: 1.68,
       plate: PUZZLE_POS.blockPlate,
       bounds: { minX: -10.4, maxX: -1.5, minZ: 11.6, maxZ: 26.2 },
-      ayahOnly: true,
+      ayahOnly: this.state.players.size > 1,
       solvedText: "Balok Batu mengunci Pelat Kiri Halaman!",
     });
 
@@ -2817,6 +2817,9 @@ export class TempleRoom extends Room {
     });
 
     pz.leverHeld = anyoneHoldingLever;
+    if (anyoneHoldingLever && this.state.players.size <= 1) {
+      pz.leverLatched = true;
+    }
     const shouldEastOpen = pz.leverHeld || pz.leverLatched;
     if (shouldEastOpen !== pz.eastGateOpen) {
       pz.eastGateOpen = shouldEastOpen;
@@ -2874,8 +2877,15 @@ export class TempleRoom extends Room {
       }
     });
 
-    pz.altarLeftOccupied = leftPlate;
-    pz.altarRightOccupied = rightPlate;
+    if (this.state.players.size <= 1) {
+      if (leftPlate) pz.altarLeftOccupied = true;
+      if (rightPlate) pz.altarRightOccupied = true;
+      leftPlate = pz.altarLeftOccupied;
+      rightPlate = pz.altarRightOccupied;
+    } else {
+      pz.altarLeftOccupied = leftPlate;
+      pz.altarRightOccupied = rightPlate;
+    }
     if (leftPlate && rightPlate && !pz.bridgeSolved) {
       pz.bridgeSolved = true;
       if (!this.sanctuaryWaveSpawned) {
