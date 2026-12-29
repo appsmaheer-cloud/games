@@ -2414,6 +2414,26 @@ colTabBtns.forEach((btn) => {
   });
 });
 
+const SVG_ICONS = {
+  shield: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  fortress: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l3-2 3 2v14"/><path d="M13 21V7l3-2 3 2v14"/><path d="M9 14h6"/></svg>',
+  sword: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>',
+  bolt: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  flame: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M12 2c1 4-2 6-2 10a4 4 0 0 0 8 0c0-4-3-7-6-10z"/></svg>',
+  sun: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+  heart: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+  clock: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+  spark: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>',
+  book: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  wind: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>',
+  moon: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  gem: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><polygon points="6 3 18 3 22 9 12 22 2 9 6 3"/></svg>',
+  target: '<svg class="ui-ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+  lock: '<svg class="ui-ico-xs" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  check: '<svg class="ui-ico-xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+  anvil: '<svg class="ui-ico-xs" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+};
+
 function renderCollectionModal() {
   if (!room || !colTabContent) return;
   const me = room.state.players.get(room.sessionId);
@@ -2426,16 +2446,18 @@ function renderCollectionModal() {
   const unlockedCosmetics = parseJsonArray(room.state.unlockedCosmeticsJson, ["aura_default"]);
   const skillBonuses = computeSkillBonuses(me.role, unlockedSkills);
 
-  if (colLvBadge) colLvBadge.textContent = `Lv.${lvInfo.level} / ${lvInfo.maxLevel}`;
+  if (colLvBadge) colLvBadge.textContent = `Lv. ${lvInfo.level}`;
   if (colXpFill) colXpFill.style.width = `${lvInfo.progressPct}%`;
   if (colXpText) {
     colXpText.textContent =
       lvInfo.level >= lvInfo.maxLevel
-        ? `${lvInfo.xp} XP · MAKSIMAL (Dibagi Rata)`
-        : `${lvInfo.intoLevel} / ${lvInfo.neededForNext} XP · Total ${lvInfo.xp} XP (Dibagi Rata)`;
+        ? `${lvInfo.xp} XP (Maks)`
+        : `${lvInfo.intoLevel}/${lvInfo.neededForNext} XP`;
   }
-  if (colShardsBadge) colShardsBadge.textContent = `✨ ${shards} Serpihan`;
-  if (colSpBadge) colSpBadge.textContent = `🌟 ${me.skillPoints || 0} Poin Jurus`;
+  const xpTip = document.getElementById("col-xp-tip");
+  if (xpTip) xpTip.title = `Total ${lvInfo.xp} XP · XP dibagi rata ke seluruh anggota keluarga`;
+  if (colShardsBadge) colShardsBadge.textContent = `${shards} Serpihan`;
+  if (colSpBadge) colSpBadge.textContent = `${me.skillPoints || 0} Poin`;
 
   syncColPreviewRig(me);
 
@@ -2445,12 +2467,19 @@ function renderCollectionModal() {
   const upDmg = Math.round(
     (wep.damage[0] || 16) * (arm.dmgMult || 1) * getWeaponUpgradeMult(me.weaponUpgrade || 0) * skillBonuses.dmgMult
   );
+  const totalDefPct = Math.round(((wep.defBonus || 0) + (arm.defBonus || 0) + (skillBonuses.defBonus || 0)) * 100);
   if (colStatSummary) {
     colStatSummary.innerHTML = `
-      <div><strong>${me.name}</strong> (${hero.label} · ${hero.badge})</div>
-      <div>❤️ Max HP: <strong>${me.maxHp}</strong> · ⚔️ Serangan: <strong>${upDmg}</strong></div>
-      <div>⚒️ Senjata <strong>+${me.weaponUpgrade || 0}</strong> · Zirah <strong>+${me.armorUpgrade || 0}</strong></div>
-      <div style="color:#94a3b8;font-size:10px">🎨 Kosmetik murni visual (0% ubah stat)</div>
+      <div class="col-char-head">
+        <span class="col-char-name">${me.name}</span>
+        <span class="col-char-role">${hero.badge}</span>
+      </div>
+      <div class="col-core-stats">
+        <div class="col-stat-box"><div class="col-stat-lbl">HP</div><div class="col-stat-val">${me.maxHp}</div></div>
+        <div class="col-stat-box"><div class="col-stat-lbl">ATK</div><div class="col-stat-val">${upDmg}</div></div>
+        <div class="col-stat-box"><div class="col-stat-lbl">DEF</div><div class="col-stat-val">${totalDefPct}%</div></div>
+      </div>
+      <div class="col-stat-note">Kostum tidak memengaruhi stat</div>
     `;
   }
 
@@ -2459,7 +2488,7 @@ function renderCollectionModal() {
   if (activeColTab === "inventory") {
     const t1 = document.createElement("div");
     t1.className = "col-section-title";
-    t1.textContent = `⚔️ Senjata ${hero.label} (Biasa · Langka · Legendaris)`;
+    t1.textContent = `Senjata ${hero.label} (Saat ini +${me.weaponUpgrade || 0})`;
     colTabContent.appendChild(t1);
 
     const wGrid = document.createElement("div");
@@ -2473,18 +2502,18 @@ function renderCollectionModal() {
       card.className = "col-card" + (isEq ? " equipped" : "");
       card.innerHTML = `
         <div class="col-card-head">
-          <div class="col-card-name"><span>${w.icon || "⚔️"}</span><span>${w.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
-          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+          <div class="col-card-name">${SVG_ICONS.sword}<span>${w.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
+          <span class="col-rarity ${w.rarity || "biasa"}">${rMeta.label}</span>
         </div>
         <div class="col-card-desc">${w.desc}</div>
-        <div class="col-card-src">Sumber: ${w.source || "Kuil Kuno"}</div>
+        <div class="col-card-src">${w.source || "Kuil Kuno"}</div>
         <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-w="${w.id}">${isEq ? "✓ Dipakai" : "Pakai"}</button>
+          <button type="button" class="col-act-btn ${isEq ? "active-state" : "primary"}" data-equip-w="${w.id}">${isEq ? `${SVG_ICONS.check} Dipakai` : "Pakai"}</button>
           ${
             isEq
               ? `<button type="button" class="col-act-btn primary" data-up-w="${w.id}" ${
                   upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
-                }>${upLv >= MAX_UPGRADE_LEVEL ? "MAKS +5" : `⚒️ +${upLv + 1} (✨${cost})`}</button>`
+                }>${upLv >= MAX_UPGRADE_LEVEL ? "Maks +5" : `${SVG_ICONS.anvil} +${upLv + 1} (${cost})`}</button>`
               : ""
           }
         </div>
@@ -2495,7 +2524,7 @@ function renderCollectionModal() {
 
     const t2 = document.createElement("div");
     t2.className = "col-section-title";
-    t2.textContent = "🛡️ Zirah & Jubah Pelindung (Bisa Ditingkatkan)";
+    t2.textContent = `Zirah & Jubah (Saat ini +${me.armorUpgrade || 0})`;
     colTabContent.appendChild(t2);
 
     const aGrid = document.createElement("div");
@@ -2509,18 +2538,18 @@ function renderCollectionModal() {
       card.className = "col-card" + (isEq ? " equipped" : "");
       card.innerHTML = `
         <div class="col-card-head">
-          <div class="col-card-name"><span>${a.icon || "🛡️"}</span><span>${a.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
-          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+          <div class="col-card-name">${SVG_ICONS.shield}<span>${a.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
+          <span class="col-rarity ${a.rarity || "biasa"}">${rMeta.label}</span>
         </div>
         <div class="col-card-desc">${a.desc}</div>
-        <div class="col-card-src">Sumber: ${a.source || "Kuil Kuno"}</div>
+        <div class="col-card-src">${a.source || "Kuil Kuno"}</div>
         <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-a="${a.id}">${isEq ? "✓ Dipakai" : "Pakai"}</button>
+          <button type="button" class="col-act-btn ${isEq ? "active-state" : "primary"}" data-equip-a="${a.id}">${isEq ? `${SVG_ICONS.check} Dipakai` : "Pakai"}</button>
           ${
             isEq
               ? `<button type="button" class="col-act-btn primary" data-up-a="${a.id}" ${
                   upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
-                }>${upLv >= MAX_UPGRADE_LEVEL ? "MAKS +5" : `⚒️ +${upLv + 1} (✨${cost})`}</button>`
+                }>${upLv >= MAX_UPGRADE_LEVEL ? "Maks +5" : `${SVG_ICONS.anvil} +${upLv + 1} (${cost})`}</button>`
               : ""
           }
         </div>
@@ -2542,45 +2571,79 @@ function renderCollectionModal() {
       b.addEventListener("click", () => room.send("upgrade_armor", { armorId: b.dataset.upA }))
     );
   } else if (activeColTab === "skills") {
-    const t = document.createElement("div");
-    t.className = "col-section-title";
-    t.textContent = `🌟 Pohon Jurus ${hero.label} (6 Jurus · Buka dengan Poin Level)`;
-    colTabContent.appendChild(t);
-
-    const grid = document.createElement("div");
-    grid.className = "col-grid";
     const tree = getSkillTreeForRole(me.role);
+    const branches = [];
     tree.forEach((sk) => {
-      const isUnlocked = unlockedSkills.includes(sk.id);
-      const reqMet = !sk.req || unlockedSkills.includes(sk.req);
-      const canBuy = !isUnlocked && reqMet && (me.skillPoints || 0) > 0;
-      const reqName = sk.req ? tree.find((x) => x.id === sk.req)?.name : "";
-      const card = document.createElement("div");
-      card.className = "col-card" + (isUnlocked ? " unlocked" : !reqMet ? " locked" : "");
-      card.innerHTML = `
-        <div class="col-card-head">
-          <div class="col-card-name"><span>${sk.icon}</span><span>${sk.name}</span></div>
-          <span class="col-rarity" style="color:#bae6fd;background:rgba(56,189,248,0.18)">Tingkat ${sk.tier}</span>
-        </div>
-        <div class="col-card-desc">${sk.desc}</div>
-        ${reqName ? `<div class="col-card-src">Syarat: ${reqName}</div>` : `<div class="col-card-src">Jurus Dasar Peran</div>`}
-        <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${canBuy ? "primary" : ""}" data-unlock-sk="${sk.id}" ${
-        canBuy ? "" : "disabled"
-      }>${isUnlocked ? "✓ Terbuka" : !reqMet ? "🔒 Terkunci" : "Buka (1 Poin)"}</button>
-        </div>
-      `;
-      grid.appendChild(card);
+      const bName = sk.branch || "Jalur";
+      let grp = branches.find((b) => b.name === bName);
+      if (!grp) {
+        grp = { name: bName, nodes: [] };
+        branches.push(grp);
+      }
+      grp.nodes.push(sk);
     });
-    colTabContent.appendChild(grid);
 
+    const wrap = document.createElement("div");
+    wrap.className = "skill-tree-wrap";
+
+    branches.forEach((br) => {
+      const sorted = [...br.nodes].sort((a, b) => a.tier - b.tier);
+      const box = document.createElement("div");
+      box.className = "skill-branch";
+      box.innerHTML = `<div class="skill-branch-head"><span>Jalur ${br.name}</span><span>T1 → T2 → T3</span></div>`;
+
+      const track = document.createElement("div");
+      track.className = "skill-track";
+
+      sorted.forEach((sk, idx) => {
+        const isUnlocked = unlockedSkills.includes(sk.id);
+        const reqMet = !sk.req || unlockedSkills.includes(sk.req);
+        const canBuy = !isUnlocked && reqMet && (me.skillPoints || 0) > 0;
+        const stateCls = isUnlocked ? "state-active" : reqMet ? "state-available" : "state-locked";
+        const reqName = sk.req ? tree.find((x) => x.id === sk.req)?.name : "";
+
+        const node = document.createElement("div");
+        node.className = `skill-node ${stateCls}`;
+        node.innerHTML = `
+          <div class="skill-node-top">
+            <div class="skill-node-title">${SVG_ICONS[sk.icon] || SVG_ICONS.bolt}<span>${sk.name}</span></div>
+            <span class="skill-tier-tag">T${sk.tier}</span>
+          </div>
+          <div class="skill-node-desc">${sk.desc}</div>
+          ${reqName ? `<div class="skill-node-req">Butuh: ${reqName}</div>` : `<div class="skill-node-req">Jurus Awal</div>`}
+          <div class="col-card-actions">
+            <button type="button" class="col-act-btn ${
+              isUnlocked ? "active-state" : canBuy ? "primary" : ""
+            }" data-unlock-sk="${sk.id}" ${canBuy ? "" : "disabled"}>${
+          isUnlocked
+            ? `${SVG_ICONS.check} Aktif`
+            : !reqMet
+            ? `${SVG_ICONS.lock} Terkunci`
+            : "Buka (1 Poin)"
+        }</button>
+          </div>
+        `;
+        track.appendChild(node);
+
+        if (idx < sorted.length - 1) {
+          const conn = document.createElement("div");
+          conn.className = "skill-conn" + (isUnlocked ? " lit" : "");
+          track.appendChild(conn);
+        }
+      });
+
+      box.appendChild(track);
+      wrap.appendChild(box);
+    });
+
+    colTabContent.appendChild(wrap);
     colTabContent.querySelectorAll("[data-unlock-sk]").forEach((b) =>
       b.addEventListener("click", () => room.send("unlock_skill", { skillId: b.dataset.unlockSk }))
     );
   } else if (activeColTab === "cosmetics") {
     const t1 = document.createElement("div");
     t1.className = "col-section-title";
-    t1.textContent = "🧥 Tampilan & Kostum Peran (Kosmetik Murni · 0% Ubah Kekuatan)";
+    t1.textContent = "Tampilan Karakter (Kostum tidak memengaruhi stat)";
     colTabContent.appendChild(t1);
 
     const g1 = document.createElement("div");
@@ -2592,11 +2655,11 @@ function renderCollectionModal() {
       card.innerHTML = `
         <div class="col-card-head">
           <div class="col-card-name"><span class="cs-app-swatch" style="background:${app.swatch}"></span><span>${app.name}</span></div>
-          <span class="col-rarity" style="color:#a7f3d0;background:rgba(16,185,129,0.18)">Kosmetik</span>
+          <span class="col-rarity">Kostum</span>
         </div>
-        <div class="col-card-desc">Skin, helm, dan jubah karakter. Tidak mengubah HP atau serangan.</div>
+        <div class="col-card-desc">Mengubah skin, helm, dan jubah karakter.</div>
         <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-app="${app.id}">${isEq ? "✓ Dipakai" : "Pakai Tampilan"}</button>
+          <button type="button" class="col-act-btn ${isEq ? "active-state" : "primary"}" data-equip-app="${app.id}">${isEq ? `${SVG_ICONS.check} Dipakai` : "Pakai"}</button>
         </div>
       `;
       g1.appendChild(card);
@@ -2605,7 +2668,7 @@ function renderCollectionModal() {
 
     const t2 = document.createElement("div");
     t2.className = "col-section-title";
-    t2.textContent = "✨ Aura & Lencana Hadiah Peti / Bos / Pencapaian (Tanpa Pembelian)";
+    t2.textContent = "Aura & Lencana Pencapaian";
     colTabContent.appendChild(t2);
 
     const g2 = document.createElement("div");
@@ -2618,14 +2681,14 @@ function renderCollectionModal() {
       card.className = "col-card" + (isEq ? " equipped" : !isOwned ? " locked" : "");
       card.innerHTML = `
         <div class="col-card-head">
-          <div class="col-card-name"><span>${c.icon}</span><span>${c.name}</span></div>
-          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+          <div class="col-card-name">${SVG_ICONS.spark}<span>${c.name}</span></div>
+          <span class="col-rarity ${c.rarity || "biasa"}">${rMeta.label}</span>
         </div>
-        <div class="col-card-desc">Sumber: ${c.source}</div>
+        <div class="col-card-desc">${c.source}</div>
         <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isOwned && !isEq ? "primary" : ""}" data-equip-aura="${c.id}" ${
+          <button type="button" class="col-act-btn ${isEq ? "active-state" : isOwned ? "primary" : ""}" data-equip-aura="${c.id}" ${
         !isOwned ? "disabled" : ""
-      }>${isEq ? "✓ Dipakai" : isOwned ? "Pakai Aura" : "🔒 Selesaikan Misi"}</button>
+      }>${isEq ? `${SVG_ICONS.check} Dipakai` : isOwned ? "Pakai" : `${SVG_ICONS.lock} Terkunci`}</button>
         </div>
       `;
       g2.appendChild(card);
@@ -2641,7 +2704,7 @@ function renderCollectionModal() {
   } else {
     const t = document.createElement("div");
     t.className = "col-section-title";
-    t.textContent = `📖 Buku Koleksi & Pencapaian Keluarga (${achievements.length}/${ACHIEVEMENTS.length} Terbuka · Tanpa Gacha Berbayar)`;
+    t.textContent = `Kodeks Pencapaian (${achievements.length}/${ACHIEVEMENTS.length} Terbuka)`;
     colTabContent.appendChild(t);
 
     const grid = document.createElement("div");
@@ -2652,10 +2715,8 @@ function renderCollectionModal() {
       card.className = "col-card" + (done ? " unlocked" : " locked");
       card.innerHTML = `
         <div class="col-card-head">
-          <div class="col-card-name"><span>${a.icon}</span><span>${a.name}</span></div>
-          <span class="col-rarity" style="color:${done ? "#86efac" : "#94a3b8"};background:rgba(255,255,255,0.08)">${
-        done ? "✓ Tercapai" : "Belum"
-      }</span>
+          <div class="col-card-name">${SVG_ICONS.book}<span>${a.name}</span></div>
+          <span class="col-rarity ${done ? "done" : ""}">${done ? "Tercapai" : "Belum"}</span>
         </div>
         <div class="col-card-desc">${a.desc}</div>
         <div class="col-card-src">Hadiah: ${a.rewardText}</div>

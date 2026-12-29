@@ -555,39 +555,39 @@ export function getArmorUpgradeHpBonus(upgradeLevel = 0) {
   return Math.max(0, Math.min(MAX_UPGRADE_LEVEL, upgradeLevel || 0)) * 10;
 }
 
-// === POHON JURUS (6 Jurus per Peran = 24 Jurus Total) ===
+// === POHON JURUS (6 Jurus per Peran = 2 Jalur Bertingkat T1 -> T2 -> T3) ===
 export const SKILL_TREES = {
   ayah: [
-    { id: "ayah_kokoh", tier: 1, icon: "🛡️", name: "Langkah Kokoh", desc: "+15 Max HP & tangkis lebih mantap", hpBonus: 15, defBonus: 0.04 },
-    { id: "ayah_dorong", tier: 1, icon: "💪", name: "Bahu Pelindung", desc: "+10% kerusakan kombo pedang & kapak", dmgMult: 0.10 },
-    { id: "ayah_tebas", tier: 2, icon: "⚔️", name: "Tebasan Fajar", desc: "+12% kerusakan serangan & dorongan musuh", req: "ayah_dorong", dmgMult: 0.12 },
-    { id: "ayah_benteng", tier: 2, icon: "🏰", name: "Benteng Keluarga", desc: "+25 Max HP & +8% tahan pukul", req: "ayah_kokoh", hpBonus: 25, defBonus: 0.08 },
-    { id: "ayah_serbu", tier: 3, icon: "🔥", name: "Semangat Kepala Keluarga", desc: "+10% kecepatan gerak & +10% serangan", req: "ayah_tebas", speedMult: 0.10, dmgMult: 0.10 },
-    { id: "ayah_surya", tier: 3, icon: "☀️", name: "Perisai Cahaya Agung", desc: "+30 Max HP & +10% energi jurus keluarga", req: "ayah_benteng", hpBonus: 30, energyGainMult: 0.10 },
+    { id: "ayah_kokoh", tier: 1, branch: "Bertahan", icon: "shield", name: "Langkah Kokoh", desc: "Max HP +15, stabilitas tangkis naik", hpBonus: 15, defBonus: 0.04 },
+    { id: "ayah_benteng", tier: 2, branch: "Bertahan", icon: "fortress", name: "Benteng Keluarga", desc: "Max HP +25, poise +8%", req: "ayah_kokoh", hpBonus: 25, defBonus: 0.08 },
+    { id: "ayah_surya", tier: 3, branch: "Bertahan", icon: "sun", name: "Perisai Cahaya Agung", desc: "Max HP +30, energi tim +10%", req: "ayah_benteng", hpBonus: 30, energyGainMult: 0.10 },
+    { id: "ayah_dorong", tier: 1, branch: "Menyerang", icon: "sword", name: "Bahu Pelindung", desc: "Kombo senjata +10% DMG", dmgMult: 0.10 },
+    { id: "ayah_tebas", tier: 2, branch: "Menyerang", icon: "bolt", name: "Tebasan Fajar", desc: "Serangan +12% DMG & knockback", req: "ayah_dorong", dmgMult: 0.12 },
+    { id: "ayah_serbu", tier: 3, branch: "Menyerang", icon: "flame", name: "Semangat Kepala Keluarga", desc: "Kecepatan gerak & ATK +10%", req: "ayah_tebas", speedMult: 0.10, dmgMult: 0.10 },
   ],
   ibu: [
-    { id: "ibu_doa", tier: 1, icon: "💚", name: "Doa Penenang", desc: "+20% kekuatan Lingkaran Sembuh [H]", healMult: 0.20 },
-    { id: "ibu_hikmah", tier: 1, icon: "📖", name: "Hikmah Prasasti", desc: "+12 Max HP & +10% serangan sinar", hpBonus: 12, dmgMult: 0.10 },
-    { id: "ibu_cepat", tier: 2, icon: "⏱️", name: "Tangan Cekatan", desc: "Cooldown Sembuh [H] lebih cepat 1,5 detik", req: "ibu_doa", healCdReduce: 1.5 },
-    { id: "ibu_lindungi", tier: 2, icon: "🌿", name: "Kasih Pelindung", desc: "+20 Max HP & +8% tahan pukul", req: "ibu_hikmah", hpBonus: 20, defBonus: 0.08 },
-    { id: "ibu_sinar", tier: 3, icon: "✨", name: "Cahaya Zamrud", desc: "+25% kekuatan Sembuh & +10% kecepatan", req: "ibu_cepat", healMult: 0.25, speedMult: 0.10 },
-    { id: "ibu_rahmat", tier: 3, icon: "🌟", name: "Berkah Keluarga", desc: "+15% serangan & +20% energi jurus keluarga", req: "ibu_lindungi", dmgMult: 0.15, energyGainMult: 0.20 },
+    { id: "ibu_doa", tier: 1, branch: "Pemulihan", icon: "heart", name: "Doa Penenang", desc: "Kekuatan Sembuh [H] +20%", healMult: 0.20 },
+    { id: "ibu_cepat", tier: 2, branch: "Pemulihan", icon: "clock", name: "Tangan Cekatan", desc: "Cooldown Sembuh [H] -1,5 detik", req: "ibu_doa", healCdReduce: 1.5 },
+    { id: "ibu_sinar", tier: 3, branch: "Pemulihan", icon: "spark", name: "Cahaya Zamrud", desc: "Sembuh +25%, gerak +10%", req: "ibu_cepat", healMult: 0.25, speedMult: 0.10 },
+    { id: "ibu_hikmah", tier: 1, branch: "Dukungan", icon: "book", name: "Hikmah Prasasti", desc: "Max HP +12, ATK sinar +10%", hpBonus: 12, dmgMult: 0.10 },
+    { id: "ibu_lindungi", tier: 2, branch: "Dukungan", icon: "shield", name: "Kasih Pelindung", desc: "Max HP +20, DEF +8%", req: "ibu_hikmah", hpBonus: 20, defBonus: 0.08 },
+    { id: "ibu_rahmat", tier: 3, branch: "Dukungan", icon: "sun", name: "Berkah Keluarga", desc: "ATK +15%, energi tim +20%", req: "ibu_lindungi", dmgMult: 0.15, energyGainMult: 0.20 },
   ],
   anak: [
-    { id: "anak_lincah", tier: 1, icon: "👟", name: "Langkah Cilik Gesit", desc: "+8% kecepatan gerak & lompat ringan", speedMult: 0.08 },
-    { id: "anak_bintang", tier: 1, icon: "🪄", name: "Percikan Bintang", desc: "+12% kerusakan bola cahaya", dmgMult: 0.12 },
-    { id: "anak_bayang", tier: 2, icon: "🌙", name: "Penjelajah Bayang", desc: "+15 Max HP & +8% tahan pukul di Dunia Bayang", req: "anak_lincah", hpBonus: 15, defBonus: 0.08 },
-    { id: "anak_kristal", tier: 2, icon: "💎", name: "Fokus Kristal", desc: "+14% kerusakan sihir & energi cepat", req: "anak_bintang", dmgMult: 0.14, energyGainMult: 0.12 },
-    { id: "anak_gerhana", tier: 3, icon: "🌌", name: "Cahaya Dua Dunia", desc: "+20 Max HP & +10% kecepatan gerak", req: "anak_bayang", hpBonus: 20, speedMult: 0.10 },
-    { id: "anak_harapan", tier: 3, icon: "⭐", name: "Bintang Harapan", desc: "+18% serangan sihir & +15% energi tim", req: "anak_kristal", dmgMult: 0.18, energyGainMult: 0.15 },
+    { id: "anak_lincah", tier: 1, branch: "Bayang", icon: "wind", name: "Langkah Cilik Gesit", desc: "Kecepatan gerak +8%", speedMult: 0.08 },
+    { id: "anak_bayang", tier: 2, branch: "Bayang", icon: "moon", name: "Penjelajah Bayang", desc: "Max HP +15, DEF +8%", req: "anak_lincah", hpBonus: 15, defBonus: 0.08 },
+    { id: "anak_gerhana", tier: 3, branch: "Bayang", icon: "spark", name: "Cahaya Dua Dunia", desc: "Max HP +20, gerak +10%", req: "anak_bayang", hpBonus: 20, speedMult: 0.10 },
+    { id: "anak_bintang", tier: 1, branch: "Sihir", icon: "bolt", name: "Percikan Bintang", desc: "Bola cahaya +12% DMG", dmgMult: 0.12 },
+    { id: "anak_kristal", tier: 2, branch: "Sihir", icon: "gem", name: "Fokus Kristal", desc: "ATK sihir +14%, energi +12%", req: "anak_bintang", dmgMult: 0.14, energyGainMult: 0.12 },
+    { id: "anak_harapan", tier: 3, branch: "Sihir", icon: "sun", name: "Bintang Harapan", desc: "ATK sihir +18%, energi tim +15%", req: "anak_kristal", dmgMult: 0.18, energyGainMult: 0.15 },
   ],
   kakak: [
-    { id: "kakak_bidik", tier: 1, icon: "🎯", name: "Bidikan Jitu", desc: "+12% kerusakan panah & belati", dmgMult: 0.12 },
-    { id: "kakak_angin", tier: 1, icon: "🍃", name: "Langkah Angin", desc: "+9% kecepatan gerak", speedMult: 0.09 },
-    { id: "kakak_kilat", tier: 2, icon: "⚡", name: "Tembakan Beruntun", desc: "+14% kerusakan kombo jarak jauh", req: "kakak_bidik", dmgMult: 0.14 },
-    { id: "kakak_siaga", tier: 2, icon: "🛡️", name: "Pengawal Saudara", desc: "+20 Max HP & +8% tahan pukul", req: "kakak_angin", hpBonus: 20, defBonus: 0.08 },
-    { id: "kakak_elang", tier: 3, icon: "🦅", name: "Mata Elang", desc: "+16% serangan & +12% energi tim", req: "kakak_kilat", dmgMult: 0.16, energyGainMult: 0.12 },
-    { id: "kakak_pelopor", tier: 3, icon: "🏅", name: "Pelopor Keluarga", desc: "+25 Max HP & +10% kecepatan gerak", req: "kakak_siaga", hpBonus: 25, speedMult: 0.10 },
+    { id: "kakak_bidik", tier: 1, branch: "Bidikan", icon: "target", name: "Bidikan Jitu", desc: "Panah & belati +12% DMG", dmgMult: 0.12 },
+    { id: "kakak_kilat", tier: 2, branch: "Bidikan", icon: "bolt", name: "Tembakan Beruntun", desc: "Kombo jarak jauh +14% DMG", req: "kakak_bidik", dmgMult: 0.14 },
+    { id: "kakak_elang", tier: 3, branch: "Bidikan", icon: "sun", name: "Mata Elang", desc: "ATK +16%, energi tim +12%", req: "kakak_kilat", dmgMult: 0.16, energyGainMult: 0.12 },
+    { id: "kakak_angin", tier: 1, branch: "Lincah", icon: "wind", name: "Langkah Angin", desc: "Kecepatan gerak +9%", speedMult: 0.09 },
+    { id: "kakak_siaga", tier: 2, branch: "Lincah", icon: "shield", name: "Pengawal Saudara", desc: "Max HP +20, DEF +8%", req: "kakak_angin", hpBonus: 20, defBonus: 0.08 },
+    { id: "kakak_pelopor", tier: 3, branch: "Lincah", icon: "flame", name: "Pelopor Keluarga", desc: "Max HP +25, gerak +10%", req: "kakak_siaga", hpBonus: 25, speedMult: 0.10 },
   ],
 };
 
