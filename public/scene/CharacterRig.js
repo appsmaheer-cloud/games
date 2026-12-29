@@ -47,6 +47,23 @@ const ONE_SHOT_STATES = new Set([
 // Deduplicate URL loading so Mage.glb is loaded only once across Anak & Tabib!
 const urlCache = new Map();
 const loader = new GLTFLoader();
+let sharedDropShadowTex = null;
+
+function getDropShadowTexture() {
+  if (sharedDropShadowTex) return sharedDropShadowTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  const grad = ctx.createRadialGradient(64, 64, 10, 64, 64, 60);
+  grad.addColorStop(0, "rgba(12, 8, 18, 0.56)");
+  grad.addColorStop(0.55, "rgba(12, 8, 18, 0.28)");
+  grad.addColorStop(1, "rgba(12, 8, 18, 0.0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  sharedDropShadowTex = new THREE.CanvasTexture(c);
+  return sharedDropShadowTex;
+}
 
 export async function preloadCharacterModels() {
   const uniqueUrls = Array.from(
@@ -130,6 +147,19 @@ export class CharacterRig {
       }
     });
     this.root.add(this.model);
+
+    // Grounded Fake Drop-Shadow Blob (keeps characters grounded even in Mode Rendah HP!)
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.18, 1.18).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: getDropShadowTexture(),
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    shadowPlane.position.y = 0.025;
+    this.dropShadow = shadowPlane;
+    this.root.add(shadowPlane);
 
     // Slim subtle ground indicator ring
     const ringGeo = new THREE.RingGeometry(0.38, 0.48, 24);
@@ -580,6 +610,10 @@ export class CharacterRig {
     this.bubbleSprite.material.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
+    if (this.dropShadow) {
+      this.dropShadow.geometry.dispose();
+      this.dropShadow.material.dispose();
+    }
     this.shieldRing.geometry.dispose();
     this.shieldRing.material.dispose();
     if (this.blockDome) {

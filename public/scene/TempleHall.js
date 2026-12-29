@@ -43,11 +43,11 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     })
     .catch(() => {});
 
-  // 2. Warm Sunlit Sandstone Temple Lighting Rig (inspired by warm sunlit family RPG reference!)
-  const hemi = new THREE.HemisphereLight(0xffe8c2, 0x3b3248, 1.08);
+  // 2. Warm Sunlit Sandstone Temple Lighting Rig + Soft Rim Light
+  const hemi = new THREE.HemisphereLight(0xffefd1, 0x4a3e54, 1.14);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffd494, 2.65);
+  const sun = new THREE.DirectionalLight(0xffdf9e, 2.75);
   sun.position.set(-14, 24, 14);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality === "high" ? 1024 : 512, quality === "high" ? 1024 : 512);
@@ -62,8 +62,8 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   scene.add(sun);
   scene.add(sun.target);
 
-  const rimLight = new THREE.DirectionalLight(0x7ca6e8, 0.6);
-  rimLight.position.set(16, 12, -18);
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.78);
+  rimLight.position.set(16, 13, -18);
   scene.add(rimLight);
 
   // Per-Area Containers (Streaming & Culling!)
@@ -140,6 +140,39 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     for (const gx of [-10, -6, -2, 2, 6, 10]) {
       b.add("barrier.gltf.glb", gx, 0, 27.6, 0, 1, false, true);
     }
+    // Enriched ancient courtyard details: wooden barrels, stacked crates, stone rubble & side torches!
+    b.add("barrel_large.gltf.glb", 9.6, 0, 14.4, 0.4, 1.05, true, true);
+    b.add("crates_stacked.gltf.glb", -9.6, 0, 14.5, -0.25, 1.05, true, true);
+    b.add("rubble_half.gltf.glb", -10.3, 0, 23.6, 0.6, 0.9, false, true);
+    b.add("rubble_half.gltf.glb", 10.3, 0, 23.4, -0.8, 0.9, false, true);
+    b.add("chest_gold.glb", 10.1, 0, 11.8, -Math.PI * 0.25, 0.95, true, true);
+
+    // Subtle mossy ground accent patches along ancient courtyard edges (1 lightweight InstancedMesh!)
+    const mossSpots = [
+      [-10.6, 12.2, 1.4],
+      [10.5, 12.4, 1.3],
+      [-10.8, 18.2, 1.2],
+      [10.8, 18.5, 1.3],
+      [-9.2, 25.8, 1.1],
+      [9.4, 25.6, 1.2],
+    ];
+    const mossInst = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.95, 10).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0x5c7c47, roughness: 0.92, metalness: 0.0 }),
+      mossSpots.length
+    );
+    const md = new THREE.Object3D();
+    mossSpots.forEach(([mx, mz, ms], i) => {
+      md.position.set(mx, 0.018, mz);
+      md.scale.set(ms, 1, ms * 0.8);
+      md.rotation.set(0, i * 1.1, 0);
+      md.updateMatrix();
+      mossInst.setMatrixAt(i, md.matrix);
+    });
+    mossInst.instanceMatrix.needsUpdate = true;
+    mossInst.receiveShadow = true;
+    area1Group.add(mossInst);
+    totalInstancedMeshes += 1;
 
     // Dividing Facade Wall between Area 1 & Area 2 at z = +10.1 (auto-cutaway)
     const bd = new InstancedAreaBuilder(southDivideGroup, "A1Div");

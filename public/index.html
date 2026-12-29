@@ -179,46 +179,80 @@
     </div>
   </div>
 
-  <!-- Clean Minimal In-Game HUD -->
+  <!-- Clean Modern In-Game HUD (Langkah 3: Radar Bulat, Party Vertikal, Banner Misi + Kompas, Panduan Peta) -->
   <div id="hud" class="hud hidden">
+    <!-- KIRI ATAS: Circular Mini-Map Radar + Peta [M] + Vertical Party Status -->
     <div class="hud-top-left">
-      <div class="hall-pill">
-        <span class="hall-dot" id="hud-world-dot"></span>
-        <span id="hud-zone-name">Bab 1 · Halaman Kuil</span>
-        <span class="room-tag" id="hud-room">KUIL01</span>
-        <span class="wave-tag hidden" id="hud-wave">⚔️ Gel 1/3 · 4</span>
+      <div class="radar-party-row">
+        <div class="radar-column">
+          <div id="minimap-card" class="minimap-radar" title="Klik untuk membuka Peta Keseluruhan (M)">
+            <canvas id="minimap-canvas" width="112" height="112"></canvas>
+          </div>
+          <button id="btn-map" class="btn-map-pill" type="button" title="Buka Peta Keseluruhan (M)">🗺️ Peta [M]</button>
+        </div>
+        <div class="party-vertical-col">
+          <div class="hall-pill">
+            <span class="hall-dot" id="hud-world-dot"></span>
+            <span id="hud-zone-name">Bab 1 · Halaman Kuil</span>
+            <span class="room-tag" id="hud-room">KUIL01</span>
+            <span class="wave-tag hidden" id="hud-wave">⚔️ Gel 1/3</span>
+          </div>
+          <div class="party-list-vertical" id="hud-party"></div>
+        </div>
       </div>
-      <div class="mission-line" id="hud-mission">Misi: Taruh Balok &amp; Drum di Pelat Gerbang</div>
-      <div class="party-list" id="hud-party"></div>
     </div>
 
+    <!-- TENGAH ATAS: Banner Misi + Kompas 360° & Jarak Meter -->
+    <div class="hud-top-center">
+      <div class="mission-banner" id="mission-banner">
+        <div class="mission-banner-title" id="hud-mission-title">Bab 1: Gerbang Pelataran Kuil</div>
+        <div class="mission-banner-sub" id="hud-mission">Dorong Balok &amp; Drum ke Pelat Gerbang</div>
+      </div>
+      <div class="compass-wrap" id="compass-wrap">
+        <div class="compass-strip" id="compass-strip">
+          <span data-dir="0">U</span>
+          <span data-dir="45">TL</span>
+          <span data-dir="90">T</span>
+          <span data-dir="135">TG</span>
+          <span data-dir="180">S</span>
+          <span data-dir="225">BD</span>
+          <span data-dir="270">B</span>
+          <span data-dir="315">BL</span>
+        </div>
+        <div class="compass-dist" id="compass-dist">18m</div>
+      </div>
+    </div>
+
+    <!-- KANAN ATAS: Compact Utility Icons + Dismissible "Panduan Peta" Card -->
     <div class="hud-top-right">
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
         <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
         <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
         <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
-        <button id="btn-map" class="hud-btn" type="button" title="Peta &amp; Misi (M)">🗺️</button>
         <button id="btn-arena" class="hud-btn" type="button" title="Mulai Gelombang 4-6-8 &amp; Duel Bos">⚔️</button>
-        <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">💚 Sembuh</button>
+        <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">✚ Sembuh</button>
         <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
         <button id="btn-touch-toggle" class="hud-btn" type="button" title="Kontrol Sentuh">📱</button>
-        <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk">?</button>
+        <button id="btn-hint" class="hud-btn" type="button" title="Tampilkan Panduan Peta">?</button>
         <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang Teka-Teki">↺</button>
         <button id="btn-quality" class="hud-btn" type="button">Rendah</button>
       </div>
-      <!-- Live Always-Visible Minimap Radar -->
-      <div id="minimap-card" class="minimap-card" title="Klik untuk membuka Peta Keseluruhan (M)">
-        <canvas id="minimap-canvas" width="124" height="156"></canvas>
-        <span class="minimap-caption">PETA [M]</span>
+
+      <div id="map-guide-card" class="map-guide-card">
+        <div class="guide-head">
+          <span>ℹ️ Panduan Peta</span>
+          <button id="btn-guide-close" class="guide-close-btn" type="button" aria-label="Tutup panduan">×</button>
+        </div>
+        <p id="map-guide-text">✦ Dorong Balok &amp; Drum ke Pelat untuk membuka gerbang kuil.</p>
       </div>
     </div>
 
     <div id="context-prompt" class="context-prompt hidden"></div>
 
-    <!-- Child-Safe Quick Family Signal Widget (No free-text chat!) -->
+    <!-- KIRI BAWAH: Quick Signal / Emote Button (next to Joystick, no free-text chat!) -->
     <div class="chat-widget" id="chat-widget">
-      <button id="btn-chat-toggle" class="chat-toggle-btn" type="button">📣 Panduan</button>
+      <button id="btn-chat-toggle" class="chat-icon-btn" type="button" title="Panduan Cepat Keluarga">💬</button>
       <div id="chat-drawer" class="chat-drawer hidden">
         <div class="chat-log" id="chat-log"></div>
         <div class="chat-quick">
@@ -320,21 +354,53 @@
     </div>
   </div>
 
-  <!-- Ergonomic Mobile Action Arc Controls -->
+  <!-- Ergonomic Mobile & PC Action Controls (Langkah 4) -->
   <div id="touch-controls" class="touch-controls hidden">
-    <div id="joy-zone" class="joy-zone">
-      <div class="joy-base">
-        <div id="joy-knob" class="joy-knob"></div>
+    <div class="joy-wrap">
+      <div id="joy-zone" class="joy-zone">
+        <div class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
       </div>
+      <div class="joy-hint-label">W, A, S, D / [Joystick]</div>
     </div>
+
     <div class="mobile-arc">
-      <button id="btn-touch-heal" class="m-btn m-heal hidden" type="button">SEMBUH</button>
-      <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">BAYANG</button>
-      <button id="btn-touch-coop" class="m-btn m-coop" type="button">GABUNG</button>
-      <button id="btn-touch-block" class="m-btn m-block" type="button">TANGKIS</button>
-      <button id="btn-touch-action" class="m-btn m-action" type="button">AKSI</button>
-      <button id="btn-touch-jump" class="m-btn m-jump" type="button">LOMPAT</button>
-      <button id="btn-touch-attack" class="m-btn m-attack" type="button">PUKUL</button>
+      <!-- Golden Contextual Interaction Button (auto-shown only when near interactive object/ally!) -->
+      <button id="btn-touch-action" class="m-context-btn hidden" type="button">
+        <span id="btn-context-label">Baca Prasasti [G]</span>
+        <span class="m-context-ico" id="btn-context-ico">📖</span>
+      </button>
+
+      <!-- Jump Button directly above Main Attack -->
+      <button id="btn-touch-jump" class="m-btn m-jump" type="button">
+        <span class="m-ico">🏃</span>
+        <span class="m-sub">[Spasi]</span>
+      </button>
+
+      <!-- Large Main Attack Button (Sword Icon) in bottom-right -->
+      <button id="btn-touch-attack" class="m-btn m-attack" type="button" aria-label="Serang">
+        <span class="m-ico-lg">⚔️</span>
+        <span class="m-sub">PUKUL</span>
+      </button>
+
+      <!-- Role Skill / Block / Co-op directly to left of Attack -->
+      <button id="btn-touch-heal" class="m-btn m-heal hidden" type="button">
+        <span class="m-ico">✚</span>
+        <span class="m-sub">Sembuh [H]</span>
+      </button>
+      <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">
+        <span class="m-ico">🌙</span>
+        <span class="m-sub">Bayang [Q]</span>
+      </button>
+      <button id="btn-touch-block" class="m-btn m-block" type="button">
+        <span class="m-ico">🛡️</span>
+        <span class="m-sub">Tangkis [K]</span>
+      </button>
+      <button id="btn-touch-coop" class="m-btn m-coop" type="button">
+        <span class="m-ico">⭐</span>
+        <span class="m-sub">Gabung [E]</span>
+      </button>
     </div>
   </div>
 
