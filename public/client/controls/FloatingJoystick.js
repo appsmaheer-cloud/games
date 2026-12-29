@@ -4,19 +4,14 @@
 export function initFloatingJoystick({ joyWrap, joyZone, joyKnob, touchState, isBlockedFn }) {
   if (!joyZone || !joyKnob) return { reset: () => {} };
 
-  const JOY_MAX = 46;
+  const JOY_MAX = 54;
   let activeId = null;
   let center = { x: 0, y: 0 };
-
-  function getRestCenter() {
-    const r = joyZone.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  }
 
   function applyVisualPosition(cx, cy, kx, ky, floating) {
     if (joyWrap) {
       if (floating) {
-        const half = (joyZone.offsetWidth || 112) / 2;
+        const half = (joyZone.offsetWidth || 132) / 2;
         joyWrap.style.position = "fixed";
         joyWrap.style.left = `${Math.round(cx - half)}px`;
         joyWrap.style.top = `${Math.round(cy - half)}px`;
@@ -38,13 +33,13 @@ export function initFloatingJoystick({ joyWrap, joyZone, joyKnob, touchState, is
     let dy = clientY - center.y;
     const dist = Math.hypot(dx, dy);
 
-    // eFootball Follow-Thumb Mechanic: if thumb pulls past JOY_MAX, drag the base along with the thumb!
+    // eFootball Follow-Thumb Mechanic: base glides smoothly across the left half of screen following thumb!
     if (dist > JOY_MAX) {
       const excess = dist - JOY_MAX;
       const ux = dx / dist;
       const uy = dy / dist;
-      center.x += ux * excess;
-      center.y += uy * excess;
+      center.x = Math.max(44, Math.min(window.innerWidth * 0.52, center.x + ux * excess));
+      center.y = Math.max(76, Math.min(window.innerHeight - 44, center.y + uy * excess));
       dx = ux * JOY_MAX;
       dy = uy * JOY_MAX;
     }
@@ -52,7 +47,7 @@ export function initFloatingJoystick({ joyWrap, joyZone, joyKnob, touchState, is
     applyVisualPosition(center.x, center.y, dx, dy, true);
     touchState.mx = dx / JOY_MAX;
     touchState.mz = dy / JOY_MAX;
-    touchState.run = Math.hypot(dx, dy) / JOY_MAX > 0.62;
+    touchState.run = Math.hypot(dx, dy) / JOY_MAX > 0.58;
   }
 
   function reset() {
@@ -81,14 +76,13 @@ export function initFloatingJoystick({ joyWrap, joyZone, joyKnob, touchState, is
     updateThumb(e.clientX, e.clientY);
   });
 
-  // Dynamic eFootball zone: touching ANY empty spot in the left 45% of screen spawns & follows joystick!
+  // Dynamic eFootball zone: touching ANY empty spot in the left 48% of screen spawns & follows joystick!
   window.addEventListener(
     "pointerdown",
     (e) => {
       if (activeId !== null || isBlockedFn?.()) return;
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.pointerType === "mouse") return; // Mouse uses WASD + drag-camera; touch gets floating joystick
-      if (e.clientX > window.innerWidth * 0.46 || e.clientY < 88) return;
+      if (e.pointerType === "mouse") return; // Touch & pen get floating eFootball joystick
+      if (e.clientX > window.innerWidth * 0.48 || e.clientY < 72) return;
       if (isInteractiveUiTarget(e.target)) return;
 
       activeId = e.pointerId;
@@ -98,10 +92,14 @@ export function initFloatingJoystick({ joyWrap, joyZone, joyKnob, touchState, is
     { passive: true }
   );
 
-  window.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== activeId) return;
-    updateThumb(e.clientX, e.clientY);
-  });
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerId !== activeId) return;
+      updateThumb(e.clientX, e.clientY);
+    },
+    { passive: true }
+  );
 
   const endHandler = (e) => {
     if (e.pointerId !== activeId) return;

@@ -65,6 +65,20 @@ function getDropShadowTexture() {
   return sharedDropShadowTex;
 }
 
+async function loadGltfWithRetry(url, maxRetries = 3) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const bustUrl = attempt === 1 ? url : `${url}?r=${attempt}_${Date.now()}`;
+      return await loader.loadAsync(bustUrl);
+    } catch (err) {
+      lastErr = err;
+      await new Promise((r) => setTimeout(r, 420 * attempt));
+    }
+  }
+  throw lastErr;
+}
+
 export async function preloadCharacterModels() {
   const uniqueUrls = Array.from(
     new Set([
@@ -75,8 +89,12 @@ export async function preloadCharacterModels() {
   await Promise.all(
     uniqueUrls.map(async (url) => {
       if (urlCache.has(url)) return;
-      const gltf = await loader.loadAsync(url);
-      urlCache.set(url, gltf);
+      try {
+        const gltf = await loadGltfWithRetry(url, 3);
+        urlCache.set(url, gltf);
+      } catch (err) {
+        console.warn("[CharacterRig] Gagal memuat model:", url, err?.message || err);
+      }
     })
   );
 }

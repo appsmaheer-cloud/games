@@ -8,7 +8,7 @@ import { buildPuzzleZone } from "/scene/PuzzleZone.js";
 import { preloadCharacterModels, CharacterRig } from "/scene/CharacterRig.js";
 import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
 import { CombatVfxManager } from "/scene/CombatVfx.js";
-import { SoundEngine } from "/audio/SoundEngine.js";
+import { SoundEngine, MUSIC_PRESETS } from "/audio/SoundEngine.js";
 import { initFloatingJoystick } from "/client/controls/FloatingJoystick.js";
 import { SlashTrailVfx } from "/client/combat/SlashTrailVfx.js";
 import { DigimonTacticalArena } from "/client/combat/DigimonTacticalArena.js";
@@ -290,7 +290,33 @@ let hasReadCourtyardInscription = false;
 
 const btnRpgMode = document.getElementById("btn-rpg-mode");
 const btnBgmQuick = document.getElementById("btn-bgm-quick");
+const musicPickerPopover = document.getElementById("music-picker-popover");
+const musicPickerList = document.getElementById("music-picker-list");
 const wmMissionsContainer = document.getElementById("wm-missions-container");
+
+function renderMusicPicker() {
+  if (!musicPickerList) return;
+  const activeId = sfx.getMusicPreset();
+  musicPickerList.innerHTML = "";
+  MUSIC_PRESETS.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "mp-item" + (p.id === activeId ? " active" : "");
+    b.innerHTML = `<strong>${p.name}</strong><small>${p.desc}</small>`;
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfx.setMusicPreset(p.id);
+      if (btnBgmQuick) {
+        btnBgmQuick.classList.toggle("active", p.id !== "mati");
+        btnBgmQuick.textContent = p.id === "mati" ? "🔇 Mati" : "🎵 Musik";
+      }
+      renderMusicPicker();
+      musicPickerPopover?.classList.add("hidden");
+      showBanner(`Musik: ${p.name}`, 1.8);
+    });
+    musicPickerList.appendChild(b);
+  });
+}
 
 btnRpgMode?.addEventListener("click", () => {
   const on = tacticalArena.toggleMode();
@@ -309,11 +335,17 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-btnBgmQuick?.addEventListener("click", () => {
-  const on = sfx.toggleBgmOnly();
-  btnBgmQuick.classList.toggle("active", on);
-  btnBgmQuick.textContent = on ? "🎵" : "🔇";
-  showBanner(on ? "Musik Akustik Tenang Aktif" : "Musik Latar Dimatikan (Efek Suara Tetap Aktif)", 1.8);
+btnBgmQuick?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!musicPickerPopover) return;
+  const open = musicPickerPopover.classList.contains("hidden");
+  if (open) renderMusicPicker();
+  musicPickerPopover.classList.toggle("hidden", !open);
+});
+window.addEventListener("pointerdown", (e) => {
+  if (musicPickerPopover && !musicPickerPopover.classList.contains("hidden") && !musicPickerPopover.contains(e.target) && e.target !== btnBgmQuick) {
+    musicPickerPopover.classList.add("hidden");
+  }
 });
 
 const selectServer = document.getElementById("select-server");
@@ -1985,17 +2017,27 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     const client = new window.Colyseus.Client(`${proto}://${window.location.host}`);
     const appearanceId =
       selectedAppearanceByRole[normalizeRole(role)] || getHeroSpec(role).defaultAppearance;
-    room = await client.joinOrCreate("temple", {
+    const targetRoomCode =
+      (selectServer?.value || roomCode || "KUIL01").trim().toUpperCase() || "KUIL01";
+    const joinOpts = {
       name: name.trim() || ROLE_LABELS[normalizeRole(role)] || "Petualang",
       role: normalizeRole(role),
       appearanceId,
-      roomCode: roomCode.trim().toUpperCase() || "KUIL01",
+      roomCode: targetRoomCode,
       authToken,
       familyToken,
       slotId: selectedSlotId,
       startChapter: Number(selectChapter?.value) || null,
       freshStart,
-    });
+    };
+    try {
+      room = await client.joinOrCreate("temple", joinOpts);
+    } catch (firstErr) {
+      // Automatic 1x retry for transient VPS restart / WebSocket hiccup
+      lobbyStatus.textContent = "Menghubungkan ulang ke server kuil...";
+      await new Promise((r) => setTimeout(r, 750));
+      room = await client.joinOrCreate("temple", joinOpts);
+    }
 
     inCharSelectStage = false;
     stageGroup.visible = false;
@@ -2254,12 +2296,12 @@ const camDesiredPos = new THREE.Vector3(0, 3.0, 27.2);
 
 function updateSharedCamera(dt, elapsed) {
   if (inCharSelectStage && !room) {
-    // Split-Stage RPG Hero Showcase: frame all 4 heroes cleanly in the left-center 68% of the screen!
-    const sway = Math.sin(elapsed * 0.45) * 0.18;
+    // Split-Stage RPG Hero Showcase: frame all 4 heroes close & clear beside the right Dossier (works on ultrawide & laptop!)
+    const sway = Math.sin(elapsed * 0.45) * 0.14;
     const isPortrait = camera.aspect < 1.0;
     const focusEntry = stagePreviewRigs.get(selectedRole);
-    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 1.95;
-    const camZ = isPortrait ? 26.8 : 30.8;
+    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 1.42;
+    const camZ = isPortrait ? 26.8 : 28.8;
     const desiredStagePos = new THREE.Vector3(focusX + sway, 2.55, camZ);
     const desiredStageLook = new THREE.Vector3(focusX, 1.15, 22.3);
     if (camera.position.distanceTo(desiredStagePos) > 10) {

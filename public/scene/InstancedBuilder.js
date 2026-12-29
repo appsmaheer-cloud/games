@@ -13,11 +13,23 @@ export async function loadDungeonAsset(file) {
   if (glbCache.has(file)) return glbCache.get(file);
   if (glbPending.has(file)) return glbPending.get(file);
 
-  const p = sharedLoader.loadAsync(DUNGEON_PATH + file).then((gltf) => {
-    glbCache.set(file, gltf.scene);
+  const p = (async () => {
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const url = attempt === 1 ? DUNGEON_PATH + file : `${DUNGEON_PATH}${file}?r=${attempt}_${Date.now()}`;
+        const gltf = await sharedLoader.loadAsync(url);
+        glbCache.set(file, gltf.scene);
+        glbPending.delete(file);
+        return gltf.scene;
+      } catch (err) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+    }
     glbPending.delete(file);
-    return gltf.scene;
-  });
+    throw lastErr;
+  })();
   glbPending.set(file, p);
   return p;
 }

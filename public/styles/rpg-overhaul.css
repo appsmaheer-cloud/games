@@ -100,10 +100,14 @@
 /* 2. SPLIT-STAGE RPG CHARACTER SELECT (Unobstructed 3D Heroes on Left + Dossier on Right!) */
 .charselect-screen:not(.hidden) {
   display: grid !important;
-  grid-template-columns: 1fr 356px;
+  grid-template-columns: 1fr clamp(370px, 31vw, 430px);
   grid-template-rows: auto 1fr;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
-  gap: 10px;
+  width: 100%;
+  max-width: 1380px;
+  left: 50% !important;
+  transform: translateX(-50%);
+  padding: max(14px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)) !important;
+  gap: 14px;
   align-items: start;
 }
 
@@ -130,26 +134,27 @@
   grid-row: 2;
   align-self: center;
   width: 100% !important;
-  max-width: 356px !important;
+  max-width: 430px !important;
   margin: 0 !important;
-  padding: 14px !important;
-  border-radius: 14px !important;
+  padding: 18px !important;
+  border-radius: 16px !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
+  gap: 12px !important;
 }
 
 .cs-hero-pills {
   display: grid !important;
   grid-template-columns: 1fr 1fr !important;
-  gap: 6px !important;
+  gap: 8px !important;
 }
 
 .cs-hero-btn {
-  padding: 8px 10px !important;
+  padding: 10px 12px !important;
   border-radius: 10px !important;
   justify-content: flex-start !important;
-  gap: 6px !important;
+  gap: 8px !important;
+  font-size: 13.5px !important;
 }
 
 .cs-join-row {
@@ -426,6 +431,10 @@ body:not(.touch-active) #touch-controls .m-btn {
   overflow-y: auto !important;
   max-height: 440px !important;
   padding-right: 4px !important;
+}
+.wm-chapter-list {
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 .saga-world-tabs {
@@ -712,6 +721,105 @@ body:not(.touch-active) #touch-controls .m-btn {
 .dmg-pop.heal { color: #4ade80; font-size: 16px; }
 .dmg-pop.guard { color: #e2e8f0; font-size: 13px; }
 
+/* 7. CLEAN BIGGER BUTTONS (PC & MOBILE) + 6-TRACK MUSIC PICKER + TRANSLUCENT BIG MOBILE CONTROLS */
+.hud-btn {
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  border-radius: 10px !important;
+}
+
+.music-picker-popover {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  width: 248px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
+  z-index: 60;
+  color: #172033;
+}
+.mp-head {
+  font-size: 12px;
+  font-weight: 800;
+  color: #172033;
+  padding: 4px 6px 6px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 6px;
+}
+.mp-list { display: flex; flex-direction: column; gap: 4px; }
+.mp-item {
+  width: 100%;
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  color: #172033;
+}
+.mp-item strong { font-size: 12.5px; font-weight: 800; color: #172033; }
+.mp-item small { font-size: 10.5px; color: #475569; }
+.mp-item.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+.mp-item.active strong { color: #1d4ed8; }
+
+/* Larger, Translucent eFootball Joystick & Ergonomic Touch Buttons on Mobile */
+body.touch-active .joy-wrap {
+  opacity: 0.72;
+  transition: opacity 0.12s ease;
+}
+body.touch-active .joy-wrap.is-floating {
+  opacity: 0.90;
+}
+body.touch-active .joy-zone {
+  width: 136px !important;
+  height: 136px !important;
+}
+body.touch-active .joy-base {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border: 2px solid rgba(255, 255, 255, 0.62) !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.18) !important;
+}
+body.touch-active .joy-knob {
+  width: 58px !important;
+  height: 58px !important;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.92), rgba(251, 191, 36, 0.76)) !important;
+  border: 2px solid rgba(255, 255, 255, 0.85) !important;
+}
+body.touch-active .joy-hint-label { display: none !important; }
+
+body.touch-active .m-btn {
+  opacity: 0.74;
+  transition: opacity 0.1s ease, transform 0.08s ease;
+}
+body.touch-active .m-btn:active {
+  opacity: 0.96;
+  transform: scale(0.94);
+}
+body.touch-active .m-attack {
+  width: 82px !important;
+  height: 82px !important;
+  font-size: 13px !important;
+}
+body.touch-active .m-jump,
+body.touch-active .m-block,
+body.touch-active .m-coop,
+body.touch-active .m-heal,
+body.touch-active .m-shadow {
+  width: 58px !important;
+  height: 58px !important;
+}
+body.touch-active .m-sub { font-size: 10.5px !important; font-weight: 800 !important; }
+
 /* Mobile Landscape Split Adjustments */
 @media (max-width: 960px), (max-height: 480px) {
   .landing-showcase { max-width: 310px !important; }
@@ -720,32 +828,27 @@ body:not(.touch-active) #touch-controls .m-btn {
   .auth-panel .field-row { margin-bottom: 6px !important; }
 
   .charselect-screen:not(.hidden) {
-    grid-template-columns: 1fr 296px !important;
+    grid-template-columns: 1fr 310px !important;
+    max-width: 100%;
+    left: 0 !important;
+    transform: none;
     padding: 8px 12px !important;
-    gap: 6px !important;
+    gap: 8px !important;
   }
   .cs-header { display: none !important; }
-  .cs-bottom-bar {
-    max-width: 296px !important;
-    padding: 9px 10px !important;
-    gap: 6px !important;
-    max-height: calc(100vh - 54px);
-    overflow-y: auto;
-  }
-  .cs-hero-btn { padding: 5px 7px !important; font-size: 11px !important; }
-  .btn-start-3d { padding: 8px 12px !important; font-size: 12px !important; }
-
+  .cs-bottom-bar { max-width: 310px !important; padding: 10px !important; gap: 6px !important; max-height: calc(100vh - 54px); overflow-y: auto; }
   .col-body { grid-template-columns: 204px 1fr !important; }
   .paperdoll-layout { grid-template-columns: 38px 1fr 38px; gap: 4px; }
   .pd-slot { width: 38px; height: 38px; }
   .pd-slot-lbl { display: none; }
   .rpg-slot-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
-  .rpg-inspector-bar { padding: 7px 9px; }
-  .m-flip-btn { bottom: 206px !important; right: 64px; font-size: 10px; padding: 5px 10px; }
+  .hud-btn { min-height: 36px !important; padding: 5px 10px !important; font-size: 12px !important; }
+  .fps-pill, .compass-wrap, .map-guide-card { display: none !important; }
+  .m-flip-btn { bottom: 214px !important; right: 72px; font-size: 11px; padding: 6px 12px; opacity: 0.85; }
   .saga-world-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .digimon-target-hud { top: 48px; width: min(260px, 52vw); padding: 4px 8px; }
-  .digimon-cmd-deck { max-width: min(390px, 48vw); padding: 5px 7px; bottom: 8px; }
+  .digimon-cmd-deck { max-width: min(390px, 48vw); padding: 5px 7px; bottom: 8px; opacity: 0.86; }
   .dcd-mode-lbl { display: none; }
-  .dcd-btn { min-width: 52px; padding: 4px 5px; }
-  .dcd-lbl { font-size: 9.5px; }
+  .dcd-btn { min-width: 54px; padding: 5px 6px; }
+  .dcd-lbl { font-size: 10px; }
 }

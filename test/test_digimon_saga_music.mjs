@@ -149,27 +149,31 @@ async function run() {
     fs.writeFileSync("d:\\Mabar\\adventure-ayah-anak\\screenshots\\saga_1_worldmap_pc.png", Buffer.from(s1.data, "base64"));
     console.log("  -> Saved screenshots/saga_1_worldmap_pc.png");
 
-    // Shot 2: Digimon PS1 Controllable Tactical Arena (PC 1280x720) with enemy weakened so ★ FINISH! lights up!
+    // Shot 2: Open 6-Track Music Picker + Digimon PS1 Controllable Tactical Arena (PC 1280x720)
     await send("Runtime.evaluate", {
       expression: `
         document.getElementById("btn-wm-close")?.click();
+        window.__ROOM__.send("start_gauntlet", { wave: 1, zone: "courtyard" });
         const eId = Array.from(window.__ROOM__.state.enemies.keys())[0];
         const en = window.__ROOM__.state.enemies.get(eId);
         if (en) {
           window.__ROOM__.send("debug_combat", { action: "teleport", x: en.x - 0.6, y: 0.15, z: en.z + 2.8 });
+          window.__ROOM__.send("tactical_command", { command: "potion" });
           window.__ROOM__.send("tactical_command", { command: "skill", targetId: eId });
         }
+        document.getElementById("btn-bgm-quick")?.click();
         window.__SET_CAMERA__(0.25, 0.44, 8.6);
       `,
     });
-    await sleep(1100);
-    const deckVis = (await send("Runtime.evaluate", { expression: '!document.getElementById("digimon-cmd-deck").classList.contains("hidden")', returnByValue: true })).result.value;
-    assert(deckVis === true, "Dek Komando RPG Digimon PS1 harus tampil saat bertarung dengan musuh!");
+    await sleep(1000);
+    const mpCount = (await send("Runtime.evaluate", { expression: 'document.querySelectorAll(".mp-item").length', returnByValue: true })).result.value;
+    assert(mpCount === 6, `Pemilih musik harus punya 6 pilihan, dapat ${mpCount}`);
     const s2 = await send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync("d:\\Mabar\\adventure-ayah-anak\\screenshots\\saga_2_digimon_arena_pc.png", Buffer.from(s2.data, "base64"));
-    console.log("  -> Saved screenshots/saga_2_digimon_arena_pc.png");
+    console.log("  -> Saved screenshots/saga_2_digimon_arena_pc.png (6 Pilihan Musik + Arena RPG PC)");
 
-    // Shot 3: Digimon PS1 Controllable Tactical Arena on Mobile Landscape (844x390)
+    // Shot 3: Digimon PS1 Controllable Tactical Arena + Larger Translucent Mobile Controls (844x390)
+    await send("Runtime.evaluate", { expression: 'document.getElementById("music-picker-popover")?.classList.add("hidden");' });
     await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true });
     await sleep(900);

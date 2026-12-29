@@ -258,10 +258,15 @@
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
         <button id="btn-rpg-mode" class="hud-btn active" type="button" title="Mode Tarung RPG Digimon (Tetap Bisa Dikontrol) [V]">⚔️ RPG</button>
-        <button id="btn-bgm-quick" class="hud-btn active" type="button" title="Musik Latar Akustik Tenang / Mati">🎵</button>
-        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">Tas</button>
+        <button id="btn-bgm-quick" class="hud-btn active" type="button" title="Pilih Musik Latar (6 Pilihan)">🎵 Musik</button>
+        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">🎒 Tas</button>
         <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk Teka-Teki">?</button>
-        <button id="btn-hud-menu" class="hud-btn hud-menu-toggle" type="button" title="Menu Cepat">☰</button>
+        <button id="btn-hud-menu" class="hud-btn hud-menu-toggle" type="button" title="Menu Cepat">☰ Menu</button>
+
+        <div id="music-picker-popover" class="music-picker-popover hidden">
+          <div class="mp-head">🎵 Pilih Musik Latar Tenang</div>
+          <div id="music-picker-list" class="mp-list"></div>
+        </div>
 
         <div id="hud-more-drawer" class="hud-more-drawer">
           <button id="btn-save-shrine" class="hud-btn" type="button" title="Simpan di Prasasti Cahaya (P)">Simpan</button>

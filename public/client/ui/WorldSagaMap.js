@@ -9,18 +9,22 @@ export const SAGA_WORLDS = [
     id: "kastil_tua",
     num: 1,
     name: "Dunia 1: Kastil Tua",
-    badge: "Aktif · 6 Bab + 3 Sampingan",
+    badge: "Aktif · 10 Tahap + 3 Sampingan",
     unlocked: true,
     themeBg: "#f6efe2",
     themeAccent: "#b45309",
-    summary: "Benteng kuno penjaga Kristal Cahaya — teka-teki Balok Rune 90°, Sinar Cermin, Jurang Bayang, Segel 3 Angka, & Panglima Kabut.",
+    summary: "10 Tahapan Ekspedisi Kastil Tua — mulai dari Prasasti, Balik Balok Rune 90°, Arena Gelombang, Sinar Cermin, Peti Relik, Jurang Bayang, Segel 3 Angka, Kuis Keluarga, hingga Duel Bos & Ujian Juara!",
     chapters: [
-      { chapter: 1, zone: 1, title: "Bab 1 — Gerbang & Balok Rune Surya", desc: "Baca Prasasti, balik Balok Rune 90° ke lambang ☀ SURYA di Pelat Emas & gulirkan Drum ke Pelat Biru." },
-      { chapter: 2, zone: 2, title: "Bab 2 — Aula Pilar & Sinar Cermin", desc: "Satu pemain menahan Tuas Timur agar jeruji turun sementara teman memutar 2 Cermin ke Kristal Fokus." },
-      { chapter: 3, zone: 3, title: "Bab 3 — Jurang Jembatan Bayang", desc: "Anak masuk Dunia Bayang [Q] untuk melihat jembatan tak kasat mata & memandu keluarga ke Pelat Kembar." },
-      { chapter: 4, zone: 4, title: "Bab 4 — Pelataran Segel Dua Dunia", desc: "Kalahkan pasukan elit pelataran & pecahkan Kunci 3 Angka gabungan Dunia Cahaya, Bayang, dan Kristal." },
-      { chapter: 5, zone: 5, title: "Bab 5 — Segel Ilmu Pintu Bos", desc: "Buka 2 Segel Soal Pelajaran bersama keluarga (satu membaca soal, anggota lain memilih jawaban)." },
-      { chapter: 6, zone: 6, title: "Bab 6 — Singgasana Panglima Kabut", desc: "Taklukkan Bos Panglima Kabut Kuno dalam Arena Tarung RPG Taktis & pulihkan Kristal Cahaya Pertama!" },
+      { chapter: 1, reqChap: 1, zone: 1, title: "Tahap 1 — Baca Prasasti & Balik Balok 90°", desc: "Baca Prasasti Gerbang, balik Balok Rune 90° ke lambang ☀ SURYA di Pelat Emas & gulirkan Drum ke Pelat Biru." },
+      { chapter: 2, reqChap: 1, zone: 1, action: "wave1", title: "Tahap 2 — Arena Penjaga Pelataran (RPG)", desc: "Latih Mode Tarung RPG Taktis (OP, Jurus Peran, & ★ FINISH!) melawan Gelombang Penjaga Pelataran." },
+      { chapter: 3, reqChap: 2, zone: 2, title: "Tahap 3 — Aula Pilar & Sinar 2 Cermin", desc: "Satu pemain menahan Tuas Timur agar jeruji turun sementara teman memutar 2 Cermin ke Kristal Fokus." },
+      { chapter: 4, reqChap: 2, zone: 2, title: "Tahap 4 — Buruan Peti Relik & Pasukan Aula", desc: "Temukan Peti Relik tersembunyi di sudut Aula Pilar (+25 Max HP permanen & Kostum) sambil menumpas penjaga." },
+      { chapter: 5, reqChap: 3, zone: 3, title: "Tahap 5 — Jurang Jembatan Bayang", desc: "Anak masuk Dunia Bayang [Q] untuk melihat jembatan tak kasat mata & memandu keluarga ke 2 Pelat Kembar." },
+      { chapter: 6, reqChap: 4, zone: 4, title: "Tahap 6 — Pelataran Segel 3 Angka", desc: "Kalahkan pasukan elit pelataran & pecahkan Kunci 3 Angka gabungan Dunia Cahaya, Bayang, dan Kristal." },
+      { chapter: 7, reqChap: 5, zone: 5, title: "Tahap 7 — Segel Ilmu Pintu Bos", desc: "Buka 2 Segel Soal Pelajaran bersama keluarga (satu membaca soal, anggota lain memilih jawaban)." },
+      { chapter: 8, reqChap: 6, zone: 6, title: "Tahap 8 — Singgasana Panglima Kabut", desc: "Taklukkan Bos Panglima Kabut Kuno (Fase 1 & Perisai Bayang Fase 2) untuk memulihkan Kristal Cahaya!" },
+      { chapter: 9, reqChap: 1, zone: 1, action: "wave_elite", title: "Tahap 9 — Ujian Juara Kastil (Gelombang 4-6-8)", desc: "Tantangan tempur beruntun 3 gelombang penuh + Duel Bos untuk panen XP & Serpihan Tempa +5!" },
+      { chapter: 10, reqChap: 1, zone: 1, action: "campfire", title: "Tahap 10 — Api Unggun Syukur & Gerbang Dunia 2", desc: "Berkumpul di Api Unggun Keluarga untuk memulihkan tim & bersiap menuju Dunia 2: Hutan Kabut." },
     ],
     sideQuests: [
       { id: "side1", prop: "secretRelicFound", title: "Sampingan 1 — Peti Relik Rahasia", desc: "Temukan & buka Peti Relik tersembunyi di Aula Pilar (+25 Max HP tim & Kosmetik)." },
@@ -340,7 +344,7 @@ export function renderFullSagaWorldModal({
   // 3. Main Chapters List (6 Chapters per World -> 30 Total Chapters!)
   const hMain = document.createElement("h4");
   hMain.className = "saga-sec-title";
-  hMain.textContent = `Misi Utama ${world.name} (6 Bab — Total Saga 30 Bab)`;
+  hMain.textContent = `Tahapan Utama ${world.name} (${world.chapters.length} Tahap — Total Saga 34+ Tahap)`;
   wmMissionsContainer.appendChild(hMain);
 
   const mainList = document.createElement("div");
@@ -348,9 +352,13 @@ export function renderFullSagaWorldModal({
 
   world.chapters.forEach((ch) => {
     const inWorld1 = world.id === "kastil_tua";
-    const isDone = inWorld1 && (curChap > ch.chapter || (ch.chapter === 6 && pz?.bossDefeated));
-    const isActive = inWorld1 && curChap === ch.chapter && !pz?.bossDefeated;
-    const canTravel = inWorld1 && curChap >= ch.chapter;
+    const reqC = ch.reqChap || ch.chapter;
+    const isDone =
+      inWorld1 &&
+      !ch.action &&
+      (curChap > reqC || (reqC === 6 && pz?.bossDefeated));
+    const isActive = inWorld1 && (Boolean(ch.action) || (curChap === reqC && !pz?.bossDefeated));
+    const canTravel = inWorld1 && curChap >= reqC;
 
     const row = document.createElement("div");
     row.className = "wm-chap-item" + (isDone ? " done" : isActive ? " active" : " locked");
@@ -361,13 +369,16 @@ export function renderFullSagaWorldModal({
     info.innerHTML = `<strong>${prefix}${ch.title}</strong><small>${ch.desc}</small>`;
     row.appendChild(info);
 
-    if (canTravel && ch.zone) {
+    if (canTravel && (ch.zone || ch.action)) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "saga-travel-btn";
-      btn.textContent = "Ke Lokasi";
+      btn.textContent = ch.action === "wave1" || ch.action === "wave_elite" ? "⚔️ Mulai Arena" : ch.action === "campfire" ? "🔥 Buka" : "Ke Lokasi";
       btn.addEventListener("click", () => {
-        room.send("fast_travel", { zone: ch.zone });
+        if (ch.action === "wave1") room.send("start_gauntlet", { wave: 1, zone: "courtyard" });
+        else if (ch.action === "wave_elite") room.send("start_gauntlet", { wave: 2, zone: "courtyard" });
+        else if (ch.action === "campfire") window.__OPEN_CAMPFIRE__?.();
+        else room.send("fast_travel", { zone: ch.zone });
         onClose?.();
       });
       row.appendChild(btn);

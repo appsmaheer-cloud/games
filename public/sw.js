@@ -1,4 +1,4 @@
-const CACHE_NAME = "laskar-bw-v1";
+const CACHE_NAME = "laskar-bw-v4";
 const CORE_SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/styles.css"];
 
 self.addEventListener("install", (event) => {
