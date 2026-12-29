@@ -13,12 +13,10 @@ export const HALL_BOUNDS = {
 
 // Players now begin their expedition in Zona 1: Halaman Gerbang Kuil!
 export const SPAWN_POINTS = {
-  ayah: { x: -2.4, y: 0.15, z: 24.0, yaw: Math.PI },
-  tabib: { x: -1.1, y: 0.15, z: 24.6, yaw: Math.PI },
-  anak: { x: 0.2, y: 0.15, z: 24.8, yaw: Math.PI },
-  barbarian: { x: -3.5, y: 0.15, z: 23.6, yaw: Math.PI },
-  pemanah: { x: 2.2, y: 0.15, z: 24.0, yaw: Math.PI },
-  pendekar: { x: 3.4, y: 0.15, z: 23.6, yaw: Math.PI },
+  ayah: { x: -2.6, y: 0.15, z: 24.0, yaw: Math.PI },
+  ibu: { x: -0.9, y: 0.15, z: 24.6, yaw: Math.PI },
+  anak: { x: 0.9, y: 0.15, z: 24.6, yaw: Math.PI },
+  kakak: { x: 2.6, y: 0.15, z: 24.0, yaw: Math.PI },
 };
 
 export const PUZZLE_POS = {

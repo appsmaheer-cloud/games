@@ -34,9 +34,9 @@
             <span id="landing-online-text">Server Kuil Aktif · 6 Bab Co-op 3D</span>
           </span>
         </div>
-        <h1 class="landing-hero-title">Adventure Ayah &amp; Anak</h1>
+        <h1 class="landing-hero-title">Laskar Birrul Walidain</h1>
         <p class="landing-hero-lead">
-          Jelajahi Kuil Kristal Cahaya bersama keluarga. Ayah membuka jalan dengan kekuatan ksatria, Anak menembus Dunia Bayang untuk memandu langkah di atas jurang, dan Pemanah menjaga garis belakang.
+          Main Sama Keluarga! Ayah membuka jalan dengan kekuatan ksatria, Ibu menyembuhkan &amp; membaca prasasti kuno, Anak menembus Dunia Bayang, dan Kakak/Adik menjaga dari jauh. Peran kosong dibantu pendamping otomatis.
         </p>
       </div>
 
@@ -63,9 +63,10 @@
         </div>
 
         <div class="landing-roles-strip">
-          <div class="role-chip-mini"><span class="rc-dot rc-ayah"></span><strong>Ayah</strong> Ksatria pendorong balok</div>
-          <div class="role-chip-mini"><span class="rc-dot rc-anak"></span><strong>Anak</strong> Penyihir penembus bayang</div>
-          <div class="role-chip-mini"><span class="rc-dot rc-pemanah"></span><strong>Pemanah</strong> Penjaga jarak jauh</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-ayah"></span><strong>Ayah</strong> Ksatria kuat</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-ibu"></span><strong>Ibu</strong> Tabib &amp; prasasti</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-anak"></span><strong>Anak</strong> Dunia Bayang</div>
+          <div class="role-chip-mini"><span class="rc-dot rc-pemanah"></span><strong>Kakak/Adik</strong> Pemanah</div>
         </div>
       </div>
     </div>
@@ -106,7 +107,7 @@
       <button id="btn-guest-play" class="btn-guest" type="button">Main Cepat sebagai Tamu</button>
 
       <div class="auth-footer">
-        <span>2–3 Pemain PC &amp; HP</span>
+        <span>1–4 Pemain PC &amp; HP</span>
         <a href="/admin" class="admin-link">Panel Admin</a>
       </div>
     </aside>
@@ -134,22 +135,28 @@
       <p id="cs-role-desc">Ayah (Ksatria): Pedang 3-kombo kuat · mampu mendorong &amp; menarik balok batu raksasa</p>
     </div>
 
-    <!-- Bottom 3D Stage Controls & Room Join -->
+    <!-- Bottom 3D Stage Controls & Room Join (4 Roles + 8 Curated 3D Appearances!) -->
     <div class="cs-bottom-bar">
       <div class="cs-hero-pills" id="cs-hero-pills">
         <button type="button" class="cs-hero-btn selected" data-role="ayah">
           <span class="role-badge role-ayah">Ksatria</span>
           <strong>Ayah</strong>
         </button>
+        <button type="button" class="cs-hero-btn" data-role="ibu">
+          <span class="role-badge role-ibu">Tabib</span>
+          <strong>Ibu</strong>
+        </button>
         <button type="button" class="cs-hero-btn" data-role="anak">
-          <span class="role-badge role-anak">Penyihir</span>
+          <span class="role-badge role-anak">Bayang</span>
           <strong>Anak</strong>
         </button>
-        <button type="button" class="cs-hero-btn" data-role="pemanah">
-          <span class="role-badge role-pemanah">Pemanah</span>
-          <strong>Pemanah</strong>
+        <button type="button" class="cs-hero-btn" data-role="kakak">
+          <span class="role-badge role-kakak">Pemanah</span>
+          <strong>Kakak/Adik</strong>
         </button>
       </div>
+
+      <div class="cs-appearance-row" id="cs-appearance-row"></div>
 
       <div class="cs-join-row">
         <div class="cs-room-box">
@@ -191,6 +198,7 @@
         <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
         <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
         <button id="btn-map" class="hud-btn" type="button" title="Peta &amp; Misi (M)">🗺️</button>
+        <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">💚 Sembuh</button>
         <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
         <button id="btn-touch-toggle" class="hud-btn" type="button" title="Kontrol Sentuh">📱</button>
         <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk">?</button>
@@ -318,6 +326,7 @@
       </div>
     </div>
     <div class="mobile-arc">
+      <button id="btn-touch-heal" class="m-btn m-heal hidden" type="button">SEMBUH</button>
       <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">BAYANG</button>
       <button id="btn-touch-coop" class="m-btn m-coop" type="button">GABUNG</button>
       <button id="btn-touch-action" class="m-btn m-action" type="button">AKSI</button>

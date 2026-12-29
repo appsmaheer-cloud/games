@@ -16,10 +16,14 @@ import {
 } from "../physics/HallLayout.js";
 import { store, verifyToken } from "../data/Store.js";
 import {
+  CORE_ROLES,
   HERO_ROSTER,
+  APPEARANCES,
   ARMOR_SETS,
   CONSUMABLE_ITEMS,
+  normalizeRole,
   getHeroSpec,
+  getAppearanceSpec,
   getWeaponSpec,
   getArmorSpec,
   getItemSpec,
@@ -67,7 +71,7 @@ function ensureRapier() {
   return rapierReadyPromise;
 }
 
-const VALID_ROLES = Object.keys(HERO_ROSTER);
+const VALID_ROLES = CORE_ROLES;
 const ITEM_ORDER = Object.keys(CONSUMABLE_ITEMS);
 const DEFAULT_NAMES = Object.fromEntries(
   Object.entries(HERO_ROSTER).map(([k, v]) => [k, v.label])
@@ -177,7 +181,9 @@ export class TempleRoom extends Room {
     this.bossEnemyId = null;
     this.activeQuiz = null; // { questionId, readerId, answererId }
     this.usedQuestionIds = new Set();
-    this.isEphemeralTestRoom = /^(UJI|TARUNG|EMPATZONA|DIAG|AUDIT|FOTO|SEAL)/.test(roomCode);
+    this.isEphemeralTestRoom = /^(UJI|TARUNG|EMPATZONA|DIAG|AUDIT|FOTO|SEAL|BOS)/.test(roomCode);
+    this.autoCompanionsEnabled =
+      options?.enableBots === true || (!this.isEphemeralTestRoom && options?.enableBots !== false);
 
     await ensureRapier();
     this.world = new RAPIER.World({ x: 0.0, y: MOVE_CONFIG.gravity, z: 0.0 });
@@ -260,9 +266,13 @@ export class TempleRoom extends Room {
       this.tryTriggerHealSkill(client.sessionId);
     });
 
-    // Live Equipment & Item Swapping (Weapon, Armor, Active Consumable)
+    // Live Equipment & Item Swapping (Weapon, Armor, Appearance, Active Consumable)
     this.onMessage("change_loadout", (client, data) => {
       this.applyPlayerLoadout(client.sessionId, data || {});
+    });
+
+    this.onMessage("change_appearance", (client, data) => {
+      this.applyPlayerLoadout(client.sessionId, { appearanceId: data?.appearanceId });
     });
 
     this.onMessage("cycle_item", (client) => {
@@ -974,6 +984,13 @@ export class TempleRoom extends Room {
       }
     }
 
+    if (patch.appearanceId && APPEARANCES[patch.appearanceId]?.role === player.role) {
+      if (player.appearanceId !== patch.appearanceId) {
+        player.appearanceId = patch.appearanceId;
+        equipChanged = true;
+      }
+    }
+
     if (patch.activeItemId && CONSUMABLE_ITEMS[patch.activeItemId]) {
       player.activeItemId = patch.activeItemId;
       player.itemCharges = phys.inventory[patch.activeItemId] ?? 0;
@@ -982,6 +999,7 @@ export class TempleRoom extends Room {
     if (phys.email) {
       store.updateUserProgress(phys.email, {
         preferredRole: player.role,
+        preferredAppearance: player.appearanceId,
         preferredWeapon: player.weaponId,
         preferredArmor: player.armorId,
         preferredItem: player.activeItemId,
@@ -1159,14 +1177,277 @@ export class TempleRoom extends Room {
   }
 
   pickAvailableRole(requested) {
-    const taken = new Set();
-    this.state.players.forEach((p) => taken.add(p.role));
-    const req = String(requested || "").toLowerCase();
-    if (VALID_ROLES.includes(req) && !taken.has(req)) return req;
+    const takenByHuman = new Set();
+    this.state.players.forEach((p) => {
+      if (!p.isBot) takenByHuman.add(p.role);
+    });
+    const req = normalizeRole(requested);
+    if (VALID_ROLES.includes(req) && !takenByHuman.has(req)) return req;
     for (const r of VALID_ROLES) {
-      if (!taken.has(r)) return r;
+      if (!takenByHuman.has(r)) return r;
     }
-    return "pemanah";
+    return "kakak";
+  }
+
+  spawnCompanionBot(role, nearPos) {
+    const botId = `bot_${role}`;
+    if (this.state.players.has(botId)) return;
+    const hero = getHeroSpec(role);
+    const chosenWeapon = getWeaponSpec(role, hero.defaultWeapon);
+    const chosenArmorId = hero.defaultArmor;
+    const appSpec = getAppearanceSpec(role, hero.defaultAppearance);
+    const maxHp = this.computePlayerMaxHp(role, chosenArmorId);
+
+    const offsets = { ayah: [-2.0, 0.8], ibu: [-0.8, 1.8], anak: [0.8, 1.8], kakak: [2.0, 0.8] };
+    const off = offsets[role] || [1.5, 1.5];
+    const sx = Math.min(HALL_BOUNDS.maxX - 1, Math.max(HALL_BOUNDS.minX + 1, nearPos.x + off[0]));
+    const sy = nearPos.y;
+    const sz = Math.min(HALL_BOUNDS.maxZ - 1, Math.max(HALL_BOUNDS.minZ + 1, nearPos.z + off[1]));
+
+    const player = new PlayerState();
+    player.id = botId;
+    player.name = `${hero.label} (AI)`;
+    player.role = role;
+    player.isBot = true;
+    player.appearanceId = appSpec.id;
+    player.weaponId = chosenWeapon.id;
+    player.armorId = chosenArmorId;
+    player.activeItemId = "ramuan_cahaya";
+    player.itemCharges = 2;
+    player.x = sx;
+    player.y = sy;
+    player.z = sz;
+    player.yaw = Math.PI;
+    player.grounded = true;
+    player.anim = "idle";
+    player.hp = maxHp;
+    player.maxHp = maxHp;
+    player.level = 1;
+    player.xp = 0;
+    this.state.players.set(botId, player);
+
+    const centerY = sy + MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(sx, centerY, sz)
+    );
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.capsule(
+        MOVE_CONFIG.capsuleHalfHeight,
+        MOVE_CONFIG.capsuleRadius
+      ).setCollisionGroups((0x0002 << 16) | 0x0001),
+      body
+    );
+    const controller = this.world.createCharacterController(0.08);
+    controller.setUp({ x: 0, y: 1, z: 0 });
+    controller.setMaxSlopeClimbAngle((55 * Math.PI) / 180);
+    controller.setMinSlopeSlideAngle((62 * Math.PI) / 180);
+    controller.enableAutostep(0.5, 0.25, true);
+    controller.enableSnapToGround(0.4);
+
+    this.bodies.set(botId, {
+      client: null,
+      email: null,
+      isBot: true,
+      botAttackCd: 0.8,
+      body,
+      collider,
+      controller,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      wasGrounded: true,
+      landTimer: 0,
+      jumpStartTimer: 0,
+      comboStep: 0,
+      comboWindowTimer: 0,
+      attackTimer: 0,
+      attackWindupTimer: 0,
+      attackStruck: false,
+      queuedNextCombo: false,
+      hitstopTimer: 0,
+      hitTimer: 0,
+      invulnTimer: 1.0,
+      coopTimer: 0,
+      useItemTimer: 0,
+      itemCooldownTimer: 0,
+      healCooldownTimer: 0,
+      shieldBuffTimer: 0,
+      actionAnim: "",
+      inventory: { ramuan_cahaya: 2 },
+      standupTimer: 0,
+      movePropMode: "",
+      movePropTimer: 0,
+      pushNoticeCooldown: 0,
+    });
+    this.inputs.set(botId, {
+      mx: 0,
+      mz: 0,
+      run: false,
+      revive: false,
+      grab: false,
+      jumpQueued: false,
+      attackQueued: false,
+      coopQueued: false,
+      interactQueued: false,
+    });
+  }
+
+  removeActorById(id) {
+    const phys = this.bodies.get(id);
+    if (phys) {
+      this.world.removeCharacterController(phys.controller);
+      this.world.removeRigidBody(phys.body);
+      this.bodies.delete(id);
+    }
+    this.inputs.delete(id);
+    this.state.players.delete(id);
+  }
+
+  syncCompanions() {
+    if (!this.autoCompanionsEnabled) return;
+    const humanRoles = new Set();
+    let leaderPos = null;
+    this.state.players.forEach((p) => {
+      if (!p.isBot) {
+        humanRoles.add(p.role);
+        if (!leaderPos) leaderPos = { x: p.x, y: p.y, z: p.z };
+      }
+    });
+
+    if (humanRoles.size === 0) {
+      for (const r of CORE_ROLES) this.removeActorById(`bot_${r}`);
+      return;
+    }
+
+    for (const r of CORE_ROLES) {
+      const botId = `bot_${r}`;
+      if (humanRoles.has(r)) {
+        if (this.state.players.has(botId)) this.removeActorById(botId);
+      } else if (!this.state.players.has(botId)) {
+        this.spawnCompanionBot(r, leaderPos);
+      }
+    }
+  }
+
+  stepCompanions(clampedDt) {
+    if (!this.autoCompanionsEnabled) return;
+    let leader = null;
+    this.state.players.forEach((p) => {
+      if (!p.isBot && !p.downed && !leader) leader = p;
+    });
+    if (!leader) {
+      this.state.players.forEach((p) => {
+        if (!p.isBot && !leader) leader = p;
+      });
+    }
+    if (!leader) return;
+
+    const footOffset = MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
+    const offsets = { ayah: [-2.0, 0.8], ibu: [-0.9, 1.9], anak: [0.9, 1.9], kakak: [2.0, 0.8] };
+
+    this.state.players.forEach((bot, botId) => {
+      if (!bot.isBot || bot.downed) return;
+      const phys = this.bodies.get(botId);
+      const inp = this.inputs.get(botId);
+      if (!phys || !inp) return;
+
+      inp.mx = 0;
+      inp.mz = 0;
+      inp.run = false;
+      inp.revive = false;
+      inp.grab = false;
+      if (phys.botAttackCd > 0) phys.botAttackCd = Math.max(0, phys.botAttackCd - clampedDt);
+
+      // Warp beside leader if leader fast-traveled or crossed far away!
+      const distLeader = Math.hypot(leader.x - bot.x, leader.z - bot.z);
+      if (distLeader > 14.5 || Math.abs(leader.y - bot.y) > 3.2) {
+        const off = offsets[bot.role] || [1.4, 1.4];
+        const nx = Math.min(HALL_BOUNDS.maxX - 1, Math.max(HALL_BOUNDS.minX + 1, leader.x + off[0]));
+        const nz = Math.min(HALL_BOUNDS.maxZ - 1, Math.max(HALL_BOUNDS.minZ + 1, leader.z + off[1]));
+        setKinematicPos(phys.body, nx, leader.y + footOffset, nz);
+        bot.x = nx;
+        bot.y = leader.y;
+        bot.z = nz;
+        return;
+      }
+
+      // 1. Ibu (Tabib AI) auto-heals whenever any ally within 7.5m drops below 72% HP!
+      if (bot.role === "ibu" && phys.healCooldownTimer <= 0) {
+        let needHeal = false;
+        this.state.players.forEach((ally) => {
+          if (Math.hypot(ally.x - bot.x, ally.z - bot.z) <= 7.5) {
+            if (ally.downed || ally.hp < ally.maxHp * 0.72) needHeal = true;
+          }
+        });
+        if (needHeal) {
+          this.tryTriggerHealSkill(botId);
+          return;
+        }
+      }
+
+      // 2. Auto-revive any downed ally within 10m!
+      let downedTarget = null;
+      this.state.players.forEach((ally) => {
+        if (ally.downed && !downedTarget && Math.hypot(ally.x - bot.x, ally.z - bot.z) <= 10.0) {
+          downedTarget = ally;
+        }
+      });
+      if (downedTarget) {
+        const dx = downedTarget.x - bot.x;
+        const dz = downedTarget.z - bot.z;
+        const d = Math.hypot(dx, dz) || 1;
+        if (d > 1.35) {
+          inp.mx = dx / d;
+          inp.mz = dz / d;
+          inp.run = true;
+        } else {
+          inp.revive = true;
+        }
+        return;
+      }
+
+      // 3. Assist fighting nearby enemies near leader
+      let nearEnemy = null;
+      let bestEd = 9.5;
+      this.state.enemies.forEach((en, eid) => {
+        const act = this.enemyActors.get(eid);
+        if (!act || act.dying) return;
+        const d = Math.hypot(en.x - leader.x, en.z - leader.z);
+        if (d < bestEd && Math.abs(en.y - bot.y) < 2.2) {
+          bestEd = d;
+          nearEnemy = en;
+        }
+      });
+      if (nearEnemy) {
+        const dx = nearEnemy.x - bot.x;
+        const dz = nearEnemy.z - bot.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const desiredRange = bot.role === "ayah" ? 1.9 : 4.8;
+        if (d > desiredRange) {
+          inp.mx = dx / d;
+          inp.mz = dz / d;
+          inp.run = d > 4.2;
+        } else if (phys.botAttackCd <= 0) {
+          bot.yaw = Math.atan2(dx, dz);
+          inp.attackQueued = true;
+          phys.botAttackCd = 0.95;
+        }
+        return;
+      }
+
+      // 4. Follow leader smoothly in formation
+      const off = offsets[bot.role] || [1.4, 1.4];
+      const tx = leader.x + off[0];
+      const tz = leader.z + off[1];
+      const dx = tx - bot.x;
+      const dz = tz - bot.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 1.25) {
+        inp.mx = dx / d;
+        inp.mz = dz / d;
+        inp.run = d > 3.6;
+      }
+    });
   }
 
   onJoin(client, options) {
@@ -1191,6 +1472,10 @@ export class TempleRoom extends Room {
       spawn = { x: baseSpawn.x, y: 0.15, z: 6.5, yaw: Math.PI };
     }
     const hero = getHeroSpec(role);
+    const chosenAppearance = getAppearanceSpec(
+      role,
+      options?.appearanceId || accountProfile?.preferredAppearance || hero.defaultAppearance
+    );
     const chosenWeapon = getWeaponSpec(
       role,
       options?.weaponId || accountProfile?.preferredWeapon || hero.defaultWeapon
@@ -1217,6 +1502,8 @@ export class TempleRoom extends Room {
     player.id = client.sessionId;
     player.name = name;
     player.role = role;
+    player.isBot = false;
+    player.appearanceId = chosenAppearance.id;
     player.weaponId = chosenWeapon.id;
     player.armorId = chosenArmorId;
     player.activeItemId = chosenItemId;
@@ -1298,17 +1585,14 @@ export class TempleRoom extends Room {
       coopQueued: false,
       interactQueued: false,
     });
+
+    // Replace matching AI bot & auto-fill any remaining empty roles!
+    this.syncCompanions();
   }
 
   onLeave(client) {
-    const phys = this.bodies.get(client.sessionId);
-    if (phys) {
-      this.world.removeCharacterController(phys.controller);
-      this.world.removeRigidBody(phys.body);
-      this.bodies.delete(client.sessionId);
-    }
-    this.inputs.delete(client.sessionId);
-    this.state.players.delete(client.sessionId);
+    this.removeActorById(client.sessionId);
+    this.syncCompanions();
   }
 
   spawnProjectile(kind, x, y, z, dirX, dirY, dirZ, speed, damage, fromPlayerId = null) {
@@ -2552,6 +2836,7 @@ export class TempleRoom extends Room {
 
   stepSimulation(dt) {
     const clampedDt = Math.min(Math.max(dt, 0.001), 0.05);
+    this.stepCompanions(clampedDt);
     this.stepPlayers(clampedDt);
     this.stepPuzzles(clampedDt);
     this.stepEnemies(clampedDt);

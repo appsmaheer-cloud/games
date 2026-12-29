@@ -223,8 +223,9 @@ html, body {
   border-radius: 50%;
 }
 .rc-ayah { background: #f59e0b; }
+.rc-ibu { background: #34d399; }
 .rc-anak { background: #38bdf8; }
-.rc-pemanah { background: #34d399; }
+.rc-pemanah { background: #a78bfa; }
 
 .lobby-panel {
   pointer-events: auto;
@@ -490,9 +491,51 @@ html, body {
 
 .cs-hero-pills {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.cs-appearance-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.cs-app-label {
+  font-size: 11px;
+  color: var(--gold-soft);
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.cs-app-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cs-app-btn.selected {
+  border-color: var(--gold);
+  background: rgba(240, 190, 103, 0.22);
+  color: var(--gold-soft);
+}
+
+.cs-app-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 .cs-hero-btn {
@@ -600,8 +643,9 @@ html, body {
   text-transform: uppercase;
 }
 .role-ayah { background: rgba(226, 139, 59, 0.25); color: #ffc585; }
+.role-ibu { background: rgba(52, 211, 153, 0.24); color: #a7f3d0; }
 .role-anak { background: rgba(107, 213, 225, 0.22); color: #9bf0fb; }
-.role-pemanah { background: rgba(107, 211, 156, 0.22); color: #9df2c4; }
+.role-kakak, .role-pemanah { background: rgba(167, 139, 250, 0.24); color: #ddd6fe; }
 
 /* In-Game HUD */
 .hud {
@@ -719,6 +763,8 @@ html, body {
 .hud-btn.active { background: rgba(240, 190, 103, 0.28); border-color: var(--gold); }
 .btn-shadow { border-color: #38bdf8; color: #7dd3fc; }
 .btn-shadow.active { background: rgba(14, 165, 233, 0.32); color: #e0f2fe; }
+.btn-heal { border-color: #34d399; color: #a7f3d0; }
+.btn-heal:hover { background: rgba(16, 185, 129, 0.28); }
 
 /* Live Minimap Radar */
 .minimap-card {
@@ -1108,6 +1154,7 @@ body.touch-active .chat-widget {
 .m-coop { right: 82px; bottom: 78px; width: 54px; height: 54px; font-size: 9px; border-color: #fde047; opacity: 0.45; }
 .m-coop.ready { opacity: 1; background: rgba(234, 179, 8, 0.36); box-shadow: 0 0 16px rgba(250, 204, 21, 0.45); }
 .m-shadow { right: 138px; bottom: 116px; width: 52px; height: 52px; font-size: 9px; border-color: #38bdf8; color: #bae6fd; }
+.m-heal { right: 138px; bottom: 116px; width: 54px; height: 54px; font-size: 9px; border-color: #34d399; color: #a7f3d0; background: rgba(6, 78, 59, 0.84); }
 
 /* Portrait Landscape Prompt Overlay */
 .rotate-overlay {

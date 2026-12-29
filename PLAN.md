@@ -12,7 +12,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
 - [x] **Langkah 2 — LAYAR DAN KONTROL**
   - Layar penuh, PWA *landscape*, *safe area*, tanpa zoom atau scroll.
   - Kamera per pemain (putar 360°, zoom), joystick, tombol Pukul / Lompat / Aksi, teks minimal.
-- [ ] **Langkah 3 — KARAKTER**
+- [x] **Langkah 3 — KARAKTER**
   - 4 peran (Ayah, Ibu Tabib, Anak Bayang, Kakak/Adik Pemanah) + pendamping otomatis untuk peran kosong, minimal 8 tampilan.
 - [ ] **Langkah 4 — TARUNG**
   - Gelombang 4–6–8 musuh (maks 6 sekaligus di arena) lalu Bos.

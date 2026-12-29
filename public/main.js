@@ -9,6 +9,15 @@ import { preloadCharacterModels, CharacterRig } from "/scene/CharacterRig.js";
 import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
 import { CombatVfxManager } from "/scene/CombatVfx.js";
 import { SoundEngine } from "/audio/SoundEngine.js";
+import {
+  CORE_ROLES,
+  HERO_ROSTER,
+  APPEARANCES,
+  normalizeRole,
+  getHeroSpec,
+  getAppearancesForRole,
+  getAppearanceSpec,
+} from "/shared/EquipmentCatalog.js";
 
 const sfx = new SoundEngine();
 window.addEventListener("pointerdown", () => sfx.unlock(), { once: false });
@@ -38,6 +47,7 @@ const csUserName = document.getElementById("cs-user-name");
 const csUserMeta = document.getElementById("cs-user-meta");
 const csRoleDesc = document.getElementById("cs-role-desc");
 const csHeroBtns = Array.from(document.querySelectorAll(".cs-hero-btn"));
+const csAppearanceRow = document.getElementById("cs-appearance-row");
 const csLiveRooms = document.getElementById("cs-live-rooms");
 const btnLogoutUser = document.getElementById("btn-logout-user");
 const lobbyStatus = document.getElementById("lobby-status");
@@ -69,6 +79,7 @@ const bossTag = document.getElementById("boss-tag");
 const victoryModal = document.getElementById("victory-modal");
 const btnVictoryClose = document.getElementById("btn-victory-close");
 const btnShadow = document.getElementById("btn-shadow");
+const btnHeal = document.getElementById("btn-heal");
 const btnTouchToggle = document.getElementById("btn-touch-toggle");
 const btnHint = document.getElementById("btn-hint");
 const btnResetPuzzle = document.getElementById("btn-reset-puzzle");
@@ -112,9 +123,21 @@ const btnTouchAttack = document.getElementById("btn-touch-attack");
 const btnTouchCoop = document.getElementById("btn-touch-coop");
 const btnTouchAction = document.getElementById("btn-touch-action");
 const btnTouchShadow = document.getElementById("btn-touch-shadow");
+const btnTouchHeal = document.getElementById("btn-touch-heal");
 
 const params = new URLSearchParams(window.location.search);
-let selectedRole = params.get("role") || "ayah";
+let selectedRole = normalizeRole(params.get("role") || "ayah");
+let selectedAppearanceByRole = {
+  ayah: "ayah_ksatria",
+  ibu: "ibu_tabib",
+  anak: "anak_penyihir",
+  kakak: "kakak_pemanah",
+};
+if (params.get("appearance") && APPEARANCES[params.get("appearance")]) {
+  const a = APPEARANCES[params.get("appearance")];
+  selectedRole = a.role;
+  selectedAppearanceByRole[a.role] = a.id;
+}
 
 // Langkah 1 (PERFORMA): Automatic Low Quality Detection for Mobile / Low-End Devices!
 function detectDefaultQuality() {
@@ -138,13 +161,11 @@ let authToken = localStorage.getItem("aaa_player_token") || "";
 let currentUser = null;
 let inCharSelectStage = false;
 
-const ROLE_COLORS = { ayah: "#f59e0b", anak: "#38bdf8", pemanah: "#34d399" };
-const ROLE_LABELS = { ayah: "Ayah", anak: "Anak", pemanah: "Pemanah" };
-const ROLE_DESCRIPTIONS = {
-  ayah: "Ayah (Ksatria): Pedang 3-kombo cepat · satu-satunya yang kuat mendorong & menarik Balok Batu Raksasa",
-  anak: "Anak (Penyihir): Tongkat sihir cahaya · mampu menembus Dunia Bayang (Q) & melihat Jembatan Bayang",
-  pemanah: "Pemanah (Opsional): Busur silang jarak jauh yang lincah · membantu tarung, drum & tuas",
-};
+const ROLE_COLORS = { ayah: "#f59e0b", ibu: "#34d399", anak: "#38bdf8", kakak: "#a78bfa", pemanah: "#a78bfa" };
+const ROLE_LABELS = { ayah: "Ayah", ibu: "Ibu", anak: "Anak", kakak: "Kakak/Adik", pemanah: "Kakak/Adik" };
+const ROLE_DESCRIPTIONS = Object.fromEntries(
+  Object.entries(HERO_ROSTER).map(([k, v]) => [k, `${v.label} (${v.badge}): ${v.desc}`])
+);
 
 const CAMPAIGN_CHAPTERS = [
   {
@@ -508,14 +529,15 @@ const pointerNdc = new THREE.Vector2();
 function build3DCharacterSelectStage() {
   if (stagePreviewRigs.size > 0) return;
   const slots = [
-    { role: "ayah", label: "Ayah", x: -2.25, z: 22.2, color: 0xf59e0b },
-    { role: "anak", label: "Anak", x: 0.0, z: 22.4, color: 0x38bdf8 },
-    { role: "pemanah", label: "Pemanah", x: 2.25, z: 22.2, color: 0x34d399 },
+    { role: "ayah", label: "Ayah", x: -3.05, z: 22.1, color: 0xf59e0b },
+    { role: "ibu", label: "Ibu", x: -1.02, z: 22.45, color: 0x34d399 },
+    { role: "anak", label: "Anak", x: 1.02, z: 22.45, color: 0x38bdf8 },
+    { role: "kakak", label: "Kakak/Adik", x: 3.05, z: 22.1, color: 0xa78bfa },
   ];
 
   for (const s of slots) {
     const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.85, 0.98, 0.22, 24),
+      new THREE.CylinderGeometry(0.8, 0.94, 0.22, 24),
       new THREE.MeshStandardMaterial({ color: 0x3b354d, roughness: 0.6, metalness: 0.2 })
     );
     pedestal.position.set(s.x, 0.11, s.z);
@@ -523,13 +545,14 @@ function build3DCharacterSelectStage() {
     stageGroup.add(pedestal);
 
     const auraRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.86, 1.04, 32).rotateX(-Math.PI / 2),
+      new THREE.RingGeometry(0.82, 0.98, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: s.color, side: THREE.DoubleSide })
     );
     auraRing.position.set(s.x, 0.23, s.z);
     stageGroup.add(auraRing);
 
-    const rig = new CharacterRig(s.role, s.label, false);
+    const appId = selectedAppearanceByRole[s.role] || getHeroSpec(s.role).defaultAppearance;
+    const rig = new CharacterRig(s.role, s.label, false, "", "", appId);
     rig.root.position.set(s.x, 0.22, s.z);
     rig.model.rotation.y = 0; // Face camera at +Z!
     rig.serverPos.set(s.x, 0.22, s.z);
@@ -538,9 +561,8 @@ function build3DCharacterSelectStage() {
     rig.plate.sprite.visible = false;
     stageGroup.add(rig.root);
 
-    // Invisible click hitbox cylinder for easy mouse/touch raycasting!
     const hitBox = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.85, 0.85, 2.5, 12),
+      new THREE.CylinderGeometry(0.82, 0.82, 2.5, 12),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     hitBox.position.set(s.x, 1.35, s.z);
@@ -552,18 +574,73 @@ function build3DCharacterSelectStage() {
   syncRoleSelection(selectedRole, false);
 }
 
-function syncRoleSelection(role, playCheer = true) {
-  selectedRole = role;
-  csHeroBtns.forEach((b) => b.classList.toggle("selected", b.dataset.role === role));
-  csRoleDesc.textContent = ROLE_DESCRIPTIONS[role] || "";
-  if (!inputName.dataset.edited) {
-    inputName.value = currentUser?.name || ROLE_LABELS[role] || "Petualang";
+function renderAppearanceButtons(role) {
+  if (!csAppearanceRow) return;
+  const list = getAppearancesForRole(role);
+  const activeId = selectedAppearanceByRole[role] || list[0]?.id;
+  csAppearanceRow.innerHTML = "";
+  const lbl = document.createElement("span");
+  lbl.className = "cs-app-label";
+  lbl.textContent = `Tampilan ${ROLE_LABELS[role]} (8 total):`;
+  csAppearanceRow.appendChild(lbl);
+
+  list.forEach((app) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cs-app-btn" + (app.id === activeId ? " selected" : "");
+    btn.dataset.appearance = app.id;
+    btn.innerHTML = `<span class="cs-app-swatch" style="background:${app.swatch}"></span><span>${app.name}</span>`;
+    btn.addEventListener("click", () => selectAppearanceForRole(role, app.id, true));
+    csAppearanceRow.appendChild(btn);
+  });
+}
+
+function selectAppearanceForRole(role, appId, playCheer = true) {
+  const norm = normalizeRole(role);
+  const spec = getAppearanceSpec(norm, appId);
+  selectedAppearanceByRole[norm] = spec.id;
+
+  const entry = stagePreviewRigs.get(norm);
+  if (entry && entry.rig.appearanceId !== spec.id) {
+    stageGroup.remove(entry.rig.root);
+    entry.rig.dispose();
+    const newRig = new CharacterRig(norm, ROLE_LABELS[norm], false, "", "", spec.id);
+    const tz = norm === selectedRole ? entry.baseZ + 0.5 : entry.baseZ;
+    newRig.root.position.set(entry.baseX, 0.22, tz);
+    newRig.serverPos.set(entry.baseX, 0.22, tz);
+    newRig.model.rotation.y = 0;
+    newRig.serverYaw = 0;
+    newRig.initialized = true;
+    newRig.plate.sprite.visible = false;
+    stageGroup.add(newRig.root);
+    entry.rig = newRig;
   }
 
+  renderAppearanceButtons(norm);
+  if (playCheer && entry) {
+    entry.rig.transitionAnim("coop_cast");
+    setTimeout(() => {
+      if (inCharSelectStage && entry.rig.currentAnim === "coop_cast") {
+        entry.rig.transitionAnim("idle");
+      }
+    }, 900);
+  }
+}
+
+function syncRoleSelection(role, playCheer = true) {
+  selectedRole = normalizeRole(role);
+  csHeroBtns.forEach((b) => b.classList.toggle("selected", b.dataset.role === selectedRole));
+  csRoleDesc.textContent = ROLE_DESCRIPTIONS[selectedRole] || "";
+  if (!inputName.dataset.edited) {
+    inputName.value = currentUser?.name || ROLE_LABELS[selectedRole] || "Petualang";
+  }
+
+  renderAppearanceButtons(selectedRole);
+
   stagePreviewRigs.forEach((entry, rKey) => {
-    const isSel = rKey === role;
+    const isSel = rKey === selectedRole;
     entry.auraRing.visible = isSel;
-    const tz = isSel ? entry.baseZ + 0.55 : entry.baseZ;
+    const tz = isSel ? entry.baseZ + 0.5 : entry.baseZ;
     entry.rig.serverPos.set(entry.baseX, 0.22, tz);
     if (isSel && playCheer) {
       entry.rig.transitionAnim("coop_cast");
@@ -652,7 +729,7 @@ async function refreshLiveRoomsList() {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "live-room-chip";
-        chip.textContent = `${r.roomCode} · Bab ${r.chapter} (${r.playerCount}/3)`;
+        chip.textContent = `${r.roomCode} · Bab ${r.chapter} (${r.playerCount}/${r.maxClients || 4})`;
         chip.addEventListener("click", () => {
           inputRoom.value = r.roomCode;
         });
@@ -1086,6 +1163,8 @@ btnTouchAttack.addEventListener("pointerdown", (e) => { e.preventDefault(); fire
 btnTouchJump.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.jumpQueued = true; });
 btnTouchCoop.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.coopQueued = true; });
 btnTouchShadow.addEventListener("pointerdown", (e) => { e.preventDefault(); room?.send("toggle_shadow"); });
+btnTouchHeal?.addEventListener("pointerdown", (e) => { e.preventDefault(); room?.send("cast_heal"); });
+btnHeal?.addEventListener("click", () => room?.send("cast_heal"));
 btnTouchAction.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   touchState.actionHeld = true;
@@ -1235,6 +1314,7 @@ window.addEventListener("pointercancel", clearCamPointer);
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && room) resetPlayerCamera();
+  if (e.code === "KeyH" && room) room.send("cast_heal");
 });
 
 function readRawMovement() {
@@ -1347,10 +1427,16 @@ function renderHudState() {
 
   const me = room.state.players.get(room.sessionId);
   const inShadow = Boolean(me?.inShadow);
-  const isAnak = me?.role === "anak";
+  const isShadowRole = Boolean(me && getHeroSpec(me.role).canShadow);
+  const isHealerRole = Boolean(me && getHeroSpec(me.role).canHealSkill);
 
-  btnShadow.classList.toggle("hidden", !isAnak);
-  btnTouchShadow.classList.toggle("hidden", !isAnak);
+  btnShadow.classList.toggle("hidden", !isShadowRole);
+  btnTouchShadow.classList.toggle("hidden", !isShadowRole);
+  btnHeal?.classList.toggle("hidden", !isHealerRole);
+  btnTouchHeal?.classList.toggle("hidden", !isHealerRole);
+  if (btnHeal && isHealerRole) {
+    btnHeal.textContent = me.healCooldown > 0 ? `💚 ${me.healCooldown}d` : "💚 Sembuh";
+  }
   btnShadow.classList.toggle("active", inShadow);
   btnTouchShadow.classList.toggle("active", inShadow);
   btnShadow.textContent = inShadow ? "Cahaya (Q)" : "Bayang (Q)";
@@ -1403,9 +1489,12 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
   try {
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const client = new window.Colyseus.Client(`${proto}://${window.location.host}`);
+    const appearanceId =
+      selectedAppearanceByRole[normalizeRole(role)] || getHeroSpec(role).defaultAppearance;
     room = await client.joinOrCreate("temple", {
-      name: name.trim() || ROLE_LABELS[role] || "Petualang",
-      role,
+      name: name.trim() || ROLE_LABELS[normalizeRole(role)] || "Petualang",
+      role: normalizeRole(role),
+      appearanceId,
       roomCode: roomCode.trim().toUpperCase() || "KUIL01",
       authToken,
       freshStart,
@@ -1422,7 +1511,14 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
 
     room.state.players.onAdd((player, sessionId) => {
       if (!rigs.has(sessionId)) {
-        const rig = new CharacterRig(player.role, player.name, sessionId === room.sessionId);
+        const rig = new CharacterRig(
+          player.role,
+          player.name,
+          sessionId === room.sessionId,
+          player.weaponId,
+          player.armorId,
+          player.appearanceId
+        );
         rig.syncServerState(player);
         scene.add(rig.root);
         rigs.set(sessionId, rig);
@@ -1547,6 +1643,10 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
         sfx.playPuzzleSolved();
         vfx.spawnReviveBurst(ev.x, ev.y, ev.z);
         showBanner(`${ev.name} bangkit kembali!`, 2.0);
+      } else if (ev.type === "heal_wave") {
+        sfx.playPuzzleSolved();
+        vfx.spawnHealWave(ev.x, ev.y, ev.z, 7.2);
+        showBanner(`💚 ${ev.healerName} menyembuhkan tim (+${ev.amount} HP)!`, 2.2);
       } else if (ev.type === "puzzle_solved") {
         sfx.playPuzzleSolved();
         showBanner(`✦ ${ev.text} ✦`, 3.0);
@@ -1605,10 +1705,15 @@ const camDesiredPos = new THREE.Vector3(0, 3.0, 27.2);
 
 function updateSharedCamera(dt, elapsed) {
   if (inCharSelectStage && !room) {
-    // Showcase 3D Heroes standing on Courtyard Pedestals!
-    const sway = Math.sin(elapsed * 0.45) * 0.35;
-    camera.position.set(sway, 2.55, 27.1);
-    camera.lookAt(0, 1.15, 22.2);
+    // Showcase all 4 Family Heroes on Courtyard Pedestals (adapts cleanly on portrait phones!)
+    const sway = Math.sin(elapsed * 0.45) * 0.28;
+    const isPortrait = camera.aspect < 1.0;
+    const focusEntry = stagePreviewRigs.get(selectedRole);
+    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 0;
+    const camZ = isPortrait ? 26.8 : 28.4;
+    camera.position.lerp(new THREE.Vector3(focusX + sway, 2.65, camZ), 1 - Math.exp(-6 * dt));
+    camTarget.lerp(new THREE.Vector3(focusX, 1.15, 22.3), 1 - Math.exp(-6 * dt));
+    camera.lookAt(camTarget);
     hallApi?.trackFocusZ(22.0);
     return;
   }

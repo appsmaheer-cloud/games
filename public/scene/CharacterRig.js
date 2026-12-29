@@ -3,7 +3,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import {
   HERO_ROSTER,
+  APPEARANCES,
   getHeroSpec,
+  getAppearanceSpec,
   getWeaponSpec,
   getArmorSpec,
 } from "/shared/EquipmentCatalog.js";
@@ -46,7 +48,12 @@ const urlCache = new Map();
 const loader = new GLTFLoader();
 
 export async function preloadCharacterModels() {
-  const uniqueUrls = Array.from(new Set(Object.values(HERO_ROSTER).map((h) => h.modelUrl)));
+  const uniqueUrls = Array.from(
+    new Set([
+      ...Object.values(HERO_ROSTER).map((h) => h.modelUrl),
+      ...Object.values(APPEARANCES).map((a) => a.modelUrl),
+    ])
+  );
   await Promise.all(
     uniqueUrls.map(async (url) => {
       if (urlCache.has(url)) return;
@@ -71,7 +78,7 @@ function createMinimalTag() {
 }
 
 export class CharacterRig {
-  constructor(role, name, isLocal = false, initialWeaponId = "", initialArmorId = "") {
+  constructor(role, name, isLocal = false, initialWeaponId = "", initialArmorId = "", initialAppearanceId = "") {
     this.role = role;
     this.name = name;
     this.isLocal = isLocal;
@@ -79,7 +86,10 @@ export class CharacterRig {
 
     const meta = getHeroSpec(role);
     this.meta = meta;
-    const gltf = urlCache.get(meta.modelUrl) || Array.from(urlCache.values())[0];
+    const appSpec = getAppearanceSpec(role, initialAppearanceId);
+    this.appearanceId = appSpec.id;
+    this.appearanceSpec = appSpec;
+    const gltf = urlCache.get(appSpec.modelUrl) || urlCache.get(meta.modelUrl) || Array.from(urlCache.values())[0];
     this.gltf = gltf;
 
     this.model = SkeletonUtils.clone(gltf.scene);
@@ -254,28 +264,36 @@ export class CharacterRig {
 
     if (aSpec.id !== this.armorId) {
       this.armorId = aSpec.id;
-      if (this.meta.helmNode) {
-        const helm = this.nodeMap.get(this.meta.helmNode);
-        if (helm) helm.visible = Boolean(aSpec.showHelm);
-      }
-      if (this.meta.capeNode) {
-        const cape = this.nodeMap.get(this.meta.capeNode);
-        if (cape) cape.visible = Boolean(aSpec.showCape);
-      }
+      this.applyAppearanceNodes();
       this.refreshArmorAndShadowMaterials();
+    }
+  }
+
+  applyAppearanceNodes() {
+    const app = this.appearanceSpec || getAppearanceSpec(this.role, this.appearanceId);
+    const helmKey = app.helmNode ?? this.meta.helmNode;
+    const capeKey = app.capeNode ?? this.meta.capeNode;
+    if (helmKey) {
+      const helm = this.nodeMap.get(helmKey);
+      if (helm) helm.visible = Boolean(app.showHelm);
+    }
+    if (capeKey) {
+      const cape = this.nodeMap.get(capeKey);
+      if (cape) cape.visible = Boolean(app.showCape);
     }
   }
 
   refreshArmorAndShadowMaterials() {
     const aSpec = getArmorSpec(this.armorId);
-    const roleTint = this.role === "tabib" && aSpec.id === "zirah_kuil" ? 0xa7f3d0 : aSpec.tintHex;
+    const app = this.appearanceSpec || getAppearanceSpec(this.role, this.appearanceId);
+    const cosTint = app?.tintHex || null;
 
     for (const m of this.armorMaterials) {
       const base = m.userData?.baseColor;
       if (base && m.color) {
         m.color.copy(base);
-        if (roleTint) {
-          m.color.lerp(new THREE.Color(roleTint), 0.36);
+        if (cosTint) {
+          m.color.lerp(new THREE.Color(cosTint), 0.34);
         }
       }
       m.metalness = aSpec.metalness;

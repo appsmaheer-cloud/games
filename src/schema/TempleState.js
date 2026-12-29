@@ -29,6 +29,8 @@ export class PlayerState extends Schema {
     this.inShadow = false;
     this.weaponId = "";
     this.armorId = "zirah_kuil";
+    this.appearanceId = "";
+    this.isBot = false;
     this.activeItemId = "ramuan_cahaya";
     this.itemCharges = 3;
     this.healCooldown = 0;
@@ -61,6 +63,8 @@ defineTypes(PlayerState, {
   inShadow: "boolean",
   weaponId: "string",
   armorId: "string",
+  appearanceId: "string",
+  isBot: "boolean",
   activeItemId: "string",
   itemCharges: "uint8",
   healCooldown: "uint8",

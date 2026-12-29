@@ -193,9 +193,10 @@ class GameStore {
       email: cleanEmail,
       name: cleanName,
       passwordHash: hashPassword(password),
-      preferredRole: ["ayah", "tabib", "anak", "barbarian", "pemanah", "pendekar"].includes(preferredRole)
+      preferredRole: ["ayah", "ibu", "anak", "kakak"].includes(preferredRole)
         ? preferredRole
         : "ayah",
+      preferredAppearance: "",
       preferredWeapon: "",
       preferredArmor: "zirah_kuil",
       preferredItem: "ramuan_cahaya",
@@ -233,10 +234,11 @@ class GameStore {
     if (!u) return null;
     if (
       patch.preferredRole &&
-      ["ayah", "tabib", "anak", "barbarian", "pemanah", "pendekar"].includes(patch.preferredRole)
+      ["ayah", "ibu", "anak", "kakak"].includes(patch.preferredRole)
     ) {
       u.preferredRole = patch.preferredRole;
     }
+    if (patch.preferredAppearance) u.preferredAppearance = String(patch.preferredAppearance).slice(0, 28);
     if (patch.preferredWeapon) u.preferredWeapon = String(patch.preferredWeapon).slice(0, 28);
     if (patch.preferredArmor) u.preferredArmor = String(patch.preferredArmor).slice(0, 28);
     if (patch.preferredItem) u.preferredItem = String(patch.preferredItem).slice(0, 28);
@@ -262,6 +264,7 @@ class GameStore {
       email: u.email,
       name: u.name,
       preferredRole: u.preferredRole,
+      preferredAppearance: u.preferredAppearance || "",
       preferredWeapon: u.preferredWeapon || "",
       preferredArmor: u.preferredArmor || "zirah_kuil",
       preferredItem: u.preferredItem || "ramuan_cahaya",
