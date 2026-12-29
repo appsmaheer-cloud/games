@@ -9,7 +9,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
   - `InstancedMesh` untuk modul lantai, dinding, pilar, obor, dan dekorasi berulang.
   - Kompresi aset HTTP (`br`/`gzip` + `ETag`/`Cache-Control` tanpa dependensi tambahan).
   - Mode Rendah otomatis (deteksi HP/perangkat ringan + *dynamic FPS auto-scaler*) untuk target 30 fps di HP.
-- [ ] **Langkah 2 — LAYAR DAN KONTROL**
+- [x] **Langkah 2 — LAYAR DAN KONTROL**
   - Layar penuh, PWA *landscape*, *safe area*, tanpa zoom atau scroll.
   - Kamera per pemain (putar 360°, zoom), joystick, tombol Pukul / Lompat / Aksi, teks minimal.
 - [ ] **Langkah 3 — KARAKTER**

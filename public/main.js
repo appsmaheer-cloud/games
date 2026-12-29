@@ -59,6 +59,10 @@ const hudFps = document.getElementById("hud-fps");
 const contextPrompt = document.getElementById("context-prompt");
 const btnMap = document.getElementById("btn-map");
 const btnSound = document.getElementById("btn-sound");
+const btnFullscreen = document.getElementById("btn-fullscreen");
+const btnCamReset = document.getElementById("btn-cam-reset");
+const rotateOverlay = document.getElementById("rotate-overlay");
+const btnRotateDismiss = document.getElementById("btn-rotate-dismiss");
 const bossBar = document.getElementById("boss-bar");
 const bossFill = document.getElementById("boss-fill");
 const bossTag = document.getElementById("boss-tag");
@@ -83,8 +87,6 @@ const btnWmClose = document.getElementById("btn-wm-close");
 const btnChatToggle = document.getElementById("btn-chat-toggle");
 const chatDrawer = document.getElementById("chat-drawer");
 const chatLog = document.getElementById("chat-log");
-const chatForm = document.getElementById("chat-form");
-const chatInput = document.getElementById("chat-input");
 const quickChatBtns = Array.from(document.querySelectorAll(".qchat-btn"));
 
 const keypadModal = document.getElementById("keypad-modal");
@@ -947,17 +949,13 @@ function renderQuizModal(qState) {
   }
 }
 
-// Chat & Keypad handlers
-chatForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const txt = chatInput.value.trim();
-  if (txt && room) {
-    room.send("chat", { text: txt });
-    chatInput.value = "";
-  }
-  chatInput.blur();
-});
-quickChatBtns.forEach((b) => b.addEventListener("click", () => room?.send("chat", { text: b.dataset.msg })));
+// Child-Safe Quick Family Signals & Keypad handlers (no free-text chat!)
+quickChatBtns.forEach((b) =>
+  b.addEventListener("click", () => {
+    room?.send("chat", { text: b.dataset.msg });
+    chatDrawer.classList.add("hidden");
+  })
+);
 
 function updateKeypadDisplay() {
   keypadDisplay.textContent = (keypadBuffer + "___").slice(0, 3).split("").join(" ");
@@ -1097,17 +1095,166 @@ btnTouchAction.addEventListener("pointerdown", (e) => {
 btnTouchAction.addEventListener("pointerup", () => { touchState.actionHeld = false; btnTouchAction.classList.remove("active"); });
 btnTouchAction.addEventListener("pointercancel", () => { touchState.actionHeld = false; btnTouchAction.classList.remove("active"); });
 
-function readRawMovement() {
-  let mx = 0;
-  let mz = 0;
-  if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
-  if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
-  if (keys.has("KeyW") || keys.has("ArrowUp")) mz -= 1;
-  if (keys.has("KeyS") || keys.has("ArrowDown")) mz += 1;
-  if (Math.hypot(touchState.mx, touchState.mz) > 0.08) {
-    mx = touchState.mx;
-    mz = touchState.mz;
+// --- PWA SERVICE WORKER, FULLSCREEN, LANDSCAPE PROMPT & NO-ZOOM/NO-SCROLL GUARDS ---
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
+let rotateDismissed = false;
+function updateRotatePrompt() {
+  if (!rotateOverlay) return;
+  const isPortraitPhone =
+    Boolean(room) &&
+    !rotateDismissed &&
+    window.innerHeight > window.innerWidth * 1.05 &&
+    window.innerWidth <= 640;
+  rotateOverlay.classList.toggle("hidden", !isPortraitPhone);
+}
+btnRotateDismiss?.addEventListener("click", () => {
+  rotateDismissed = true;
+  rotateOverlay?.classList.add("hidden");
+});
+window.addEventListener("resize", updateRotatePrompt);
+window.addEventListener("orientationchange", updateRotatePrompt);
+
+async function toggleFullscreenAndLandscape() {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen?.();
+      await screen.orientation?.lock?.("landscape").catch(() => {});
+    } else {
+      await document.exitFullscreen?.();
+    }
+  } catch {}
+}
+btnFullscreen?.addEventListener("click", toggleFullscreenAndLandscape);
+
+// Block browser pinch-zoom & ctrl+wheel zoom so 3D camera zoom owns gestures
+window.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  },
+  { passive: false }
+);
+renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// --- PER-PLAYER 360° ORBIT & ZOOM CAMERA CONTROLS ---
+const camOrbit = {
+  yaw: 0, // 0 = looking North (-Z), full 360° continuous rotation!
+  pitch: 0.48, // elevation angle (rad)
+  zoom: 9.8, // distance from local hero (5.5m .. 16.5m)
+};
+const activeCamPointers = new Map();
+let camPinchStartDist = 0;
+let camPinchStartZoom = 9.8;
+let mouseDragPointer = null;
+let mouseDragMoved = 0;
+
+function resetPlayerCamera() {
+  camOrbit.yaw = 0;
+  camOrbit.pitch = 0.48;
+  camOrbit.zoom = 9.8;
+}
+btnCamReset?.addEventListener("click", resetPlayerCamera);
+
+window.__SET_CAMERA__ = (yaw, pitch, zoom) => {
+  if (typeof yaw === "number") camOrbit.yaw = yaw;
+  if (typeof pitch === "number") camOrbit.pitch = THREE.MathUtils.clamp(pitch, 0.16, 1.08);
+  if (typeof zoom === "number") camOrbit.zoom = THREE.MathUtils.clamp(zoom, 5.5, 16.5);
+  window.__CAMERA_STATE__ = { ...camOrbit, followLocal: Boolean(room) };
+};
+
+renderer.domElement.addEventListener(
+  "wheel",
+  (e) => {
+    if (!room) return;
+    e.preventDefault();
+    camOrbit.zoom = THREE.MathUtils.clamp(camOrbit.zoom + e.deltaY * 0.008, 5.5, 16.5);
+  },
+  { passive: false }
+);
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (!room) return;
+  if (
+    !keypadModal.classList.contains("hidden") ||
+    !quizModal.classList.contains("hidden") ||
+    !worldmapModal.classList.contains("hidden")
+  ) {
+    return;
   }
+  activeCamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, btn: e.button });
+  if (e.pointerType === "mouse" && (e.button === 2 || e.button === 0)) {
+    mouseDragPointer = e.pointerId;
+    mouseDragMoved = 0;
+  }
+  if (activeCamPointers.size === 2) {
+    const pts = Array.from(activeCamPointers.values());
+    camPinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    camPinchStartZoom = camOrbit.zoom;
+  }
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (!room || !activeCamPointers.has(e.pointerId)) return;
+  const prev = activeCamPointers.get(e.pointerId);
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  prev.x = e.clientX;
+  prev.y = e.clientY;
+
+  if (activeCamPointers.size === 2) {
+    const pts = Array.from(activeCamPointers.values());
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (camPinchStartDist > 12) {
+      const ratio = camPinchStartDist / Math.max(12, dist);
+      camOrbit.zoom = THREE.MathUtils.clamp(camPinchStartZoom * ratio, 5.5, 16.5);
+    }
+    return;
+  }
+
+  // Rotate 360° via touch drag OR mouse drag (right-button or left-drag)
+  if (e.pointerType === "touch" || e.pointerId === mouseDragPointer) {
+    mouseDragMoved += Math.hypot(dx, dy);
+    if (e.pointerType === "touch" || prev.btn === 2 || mouseDragMoved > 5) {
+      camOrbit.yaw -= dx * 0.0068;
+      camOrbit.pitch = THREE.MathUtils.clamp(camOrbit.pitch + dy * 0.0052, 0.16, 1.08);
+    }
+  }
+});
+
+function clearCamPointer(e) {
+  activeCamPointers.delete(e.pointerId);
+  if (e.pointerId === mouseDragPointer) mouseDragPointer = null;
+  if (activeCamPointers.size < 2) camPinchStartDist = 0;
+}
+window.addEventListener("pointerup", clearCamPointer);
+window.addEventListener("pointercancel", clearCamPointer);
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyC" && room) resetPlayerCamera();
+});
+
+function readRawMovement() {
+  let rawX = 0;
+  let rawZ = 0;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) rawX -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) rawX += 1;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) rawZ -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) rawZ += 1;
+  if (Math.hypot(touchState.mx, touchState.mz) > 0.08) {
+    rawX = touchState.mx;
+    rawZ = touchState.mz;
+  }
+
+  // Rotate input vector by player's 360° camera yaw so Up/W always moves forward!
+  const cosY = Math.cos(camOrbit.yaw);
+  const sinY = Math.sin(camOrbit.yaw);
+  const mx = rawX * cosY + rawZ * sinY;
+  const mz = -rawX * sinY + rawZ * cosY;
+
   const run = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchState.run;
   const grab = keys.has("KeyG") || touchState.actionHeld;
   const revive = keys.has("KeyF") || touchState.actionHeld;
@@ -1160,7 +1307,7 @@ function updateContextAndZoneHud() {
   }
 
   let prompt = "";
-  let mobileLabel = "TARIK / G";
+  let mobileLabel = "AKSI";
 
   let downedNear = false;
   room.state.players.forEach((p, id) => {
@@ -1271,6 +1418,7 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     charSelectScreen.classList.add("hidden");
     hud.classList.remove("hidden");
     setTouchControlsVisible(touchVisible);
+    updateRotatePrompt();
 
     room.state.players.onAdd((player, sessionId) => {
       if (!rigs.has(sessionId)) {
@@ -1515,45 +1663,26 @@ function updateSharedCamera(dt, elapsed) {
     return;
   }
 
-  let sumX = 0, sumY = 0, sumZ = 0;
-  let minX = Infinity, maxX = -Infinity;
-  let minZ = Infinity, maxZ = -Infinity;
+  // Langkah 2: Per-Player 360° Orbit + Zoom Camera centered on Local Player!
+  const myRig = (room && rigs.get(room.sessionId)) || rigs.values().next().value;
+  if (!myRig) return;
 
-  rigs.forEach((rig) => {
-    const p = rig.root.position;
-    sumX += p.x;
-    sumY += p.y;
-    sumZ += p.z;
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-    if (p.z < minZ) minZ = p.z;
-    if (p.z > maxZ) maxZ = p.z;
-  });
+  const p = myRig.root.position;
+  hallApi?.trackFocusZ(p.z);
+  puzzleApi?.trackFocusZ(p.z);
 
-  const count = rigs.size;
-  const cx = sumX / count;
-  const cy = sumY / count;
-  const cz = sumZ / count;
-  const spread = Math.hypot(maxX - minX, Math.min(14, maxZ - minZ));
-  const zoomOut = THREE.MathUtils.clamp(spread * 0.42, 0, 7.5);
+  const horizDist = Math.cos(camOrbit.pitch) * camOrbit.zoom;
+  const vertOffset = Math.sin(camOrbit.pitch) * camOrbit.zoom;
 
-  hallApi?.trackFocusZ(cz);
-  puzzleApi?.trackFocusZ(cz);
-
-  const inBossSanctum = cz < -40.0;
-  const desiredLook = new THREE.Vector3(
-    cx * 0.8,
-    cy + (inBossSanctum ? 1.8 : 1.25),
-    cz - (inBossSanctum ? 3.8 : 1.5)
-  );
+  const desiredLook = new THREE.Vector3(p.x, p.y + 1.35, p.z);
   camDesiredPos.set(
-    cx * 0.68,
-    cy + (inBossSanctum ? 4.8 : 7.8) + zoomOut * 0.4,
-    inBossSanctum ? Math.min(-40.6, cz + 6.6 + zoomOut * 0.35) : cz + 10.6 + zoomOut * 0.65
+    p.x + Math.sin(camOrbit.yaw) * horizDist,
+    p.y + 1.35 + vertOffset,
+    p.z + Math.cos(camOrbit.yaw) * horizDist
   );
 
-  const smooth = 1 - Math.exp(-6.5 * dt);
-  if (camera.position.distanceTo(camDesiredPos) > 22) {
+  const smooth = 1 - Math.exp(-9.5 * dt);
+  if (camera.position.distanceTo(camDesiredPos) > 20) {
     camTarget.copy(desiredLook);
     camera.position.copy(camDesiredPos);
   } else {
@@ -1568,6 +1697,14 @@ function updateSharedCamera(dt, elapsed) {
   }
 
   camera.lookAt(camTarget);
+  window.__CAMERA_STATE__ = {
+    yaw: Number(camOrbit.yaw.toFixed(3)),
+    pitch: Number(camOrbit.pitch.toFixed(3)),
+    zoom: Number(camOrbit.zoom.toFixed(2)),
+    followLocal: true,
+    targetX: Number(p.x.toFixed(2)),
+    targetZ: Number(p.z.toFixed(2)),
+  };
 }
 
 // --- MAIN LOOP ---

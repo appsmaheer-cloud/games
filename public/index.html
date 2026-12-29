@@ -2,8 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Adventure Ayah &amp; Anak — Ekspedisi Kuil Cahaya</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#12101a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <title>Laskar Birrul Walidain — Main Sama Keluarga</title>
   <link rel="stylesheet" href="/styles.css" />
   <script type="importmap">
     {
@@ -181,37 +187,38 @@
     <div class="hud-top-right">
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
+        <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
+        <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
         <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
-        <button id="btn-map" class="hud-btn" type="button" title="Buka Peta Keseluruhan &amp; Daftar Misi (M)">🗺️ Peta &amp; Misi</button>
-        <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang (Q)</button>
-        <button id="btn-touch-toggle" class="hud-btn" type="button">📱 HP</button>
-        <button id="btn-hint" class="hud-btn" type="button">?</button>
-        <button id="btn-reset-puzzle" class="hud-btn" type="button">↺</button>
-        <button id="btn-quality" class="hud-btn" type="button">Tinggi</button>
+        <button id="btn-map" class="hud-btn" type="button" title="Peta &amp; Misi (M)">🗺️</button>
+        <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
+        <button id="btn-touch-toggle" class="hud-btn" type="button" title="Kontrol Sentuh">📱</button>
+        <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk">?</button>
+        <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang Teka-Teki">↺</button>
+        <button id="btn-quality" class="hud-btn" type="button">Rendah</button>
       </div>
       <!-- Live Always-Visible Minimap Radar -->
       <div id="minimap-card" class="minimap-card" title="Klik untuk membuka Peta Keseluruhan (M)">
         <canvas id="minimap-canvas" width="124" height="156"></canvas>
-        <span class="minimap-caption">PETA KUIL [M]</span>
+        <span class="minimap-caption">PETA [M]</span>
       </div>
     </div>
 
     <div id="context-prompt" class="context-prompt hidden"></div>
 
+    <!-- Child-Safe Quick Family Signal Widget (No free-text chat!) -->
     <div class="chat-widget" id="chat-widget">
-      <button id="btn-chat-toggle" class="chat-toggle-btn" type="button">💬 Obrolan</button>
+      <button id="btn-chat-toggle" class="chat-toggle-btn" type="button">📣 Panduan</button>
       <div id="chat-drawer" class="chat-drawer hidden">
         <div class="chat-log" id="chat-log"></div>
         <div class="chat-quick">
-          <button type="button" class="qchat-btn" data-msg="Maju lurus!">Maju</button>
-          <button type="button" class="qchat-btn" data-msg="Belok KIRI!">Kiri</button>
-          <button type="button" class="qchat-btn" data-msg="Geser KANAN!">Kanan</button>
-          <button type="button" class="qchat-btn" data-msg="Stop dulu!">Stop</button>
+          <button type="button" class="qchat-btn" data-msg="Maju lurus!">⬆️ Maju</button>
+          <button type="button" class="qchat-btn" data-msg="Belok KIRI!">⬅️ Kiri</button>
+          <button type="button" class="qchat-btn" data-msg="Geser KANAN!">➡️ Kanan</button>
+          <button type="button" class="qchat-btn" data-msg="Stop dulu!">✋ Stop</button>
+          <button type="button" class="qchat-btn" data-msg="Tolong bantu!">💚 Bantu</button>
+          <button type="button" class="qchat-btn" data-msg="Ayo kumpul!">⭐ Kumpul</button>
         </div>
-        <form id="chat-form" class="chat-form">
-          <input id="chat-input" type="text" maxlength="80" placeholder="Pesan singkat..." />
-          <button type="submit">Kirim</button>
-        </form>
       </div>
     </div>
 
@@ -313,9 +320,19 @@
     <div class="mobile-arc">
       <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">BAYANG</button>
       <button id="btn-touch-coop" class="m-btn m-coop" type="button">GABUNG</button>
-      <button id="btn-touch-action" class="m-btn m-action" type="button">TARIK / G</button>
+      <button id="btn-touch-action" class="m-btn m-action" type="button">AKSI</button>
       <button id="btn-touch-jump" class="m-btn m-jump" type="button">LOMPAT</button>
       <button id="btn-touch-attack" class="m-btn m-attack" type="button">PUKUL</button>
+    </div>
+  </div>
+
+  <!-- Gentle Landscape Orientation Prompt on Portrait Phones -->
+  <div id="rotate-overlay" class="rotate-overlay hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h3>Putar HP ke Posisi Mendatar</h3>
+      <p>Layar penuh mendatar (landscape) membuat kontrol dan kamera 360° lebih leluasa.</p>
+      <button id="btn-rotate-dismiss" class="btn-guest" type="button">Tetap Main</button>
     </div>
   </div>
 

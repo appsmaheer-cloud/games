@@ -17,20 +17,25 @@
 }
 
 html, body {
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   background: var(--bg-deep);
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #viewport {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
 }
 
 .hidden { display: none !important; }
@@ -608,11 +613,11 @@ html, body {
 
 .hud-top-left {
   position: absolute;
-  top: 12px;
-  left: 14px;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .hall-pill {
@@ -676,12 +681,12 @@ html, body {
 
 .hud-top-right {
   position: absolute;
-  top: 12px;
-  right: 14px;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
 }
 
@@ -828,8 +833,8 @@ html, body {
 /* Chat Widget */
 .chat-widget {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
   pointer-events: auto;
   display: flex;
   flex-direction: column-reverse;
@@ -839,7 +844,7 @@ html, body {
 
 body.touch-active .chat-widget {
   bottom: auto;
-  top: 96px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 78px);
   flex-direction: column;
 }
 
@@ -855,7 +860,7 @@ body.touch-active .chat-widget {
 }
 
 .chat-drawer {
-  width: 245px;
+  width: 224px;
   padding: 8px;
   border-radius: 12px;
   background: rgba(16, 14, 24, 0.88);
@@ -865,8 +870,8 @@ body.touch-active .chat-widget {
   gap: 5px;
 }
 
-.chat-log { max-height: 68px; overflow-y: auto; font-size: 11px; display: flex; flex-direction: column; gap: 2px; }
-.chat-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.chat-log { max-height: 62px; overflow-y: auto; font-size: 11px; display: flex; flex-direction: column; gap: 2px; }
+.chat-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .qchat-btn {
   padding: 3px; border-radius: 6px; border: 1px solid rgba(107, 213, 225, 0.35);
   background: rgba(56, 189, 248, 0.14); color: #bae6fd; font-size: 10px; font-weight: 600; cursor: pointer;
@@ -1052,10 +1057,10 @@ body.touch-active .chat-widget {
 
 .joy-zone {
   position: absolute;
-  left: 22px;
-  bottom: 22px;
-  width: 136px;
-  height: 136px;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 128px;
+  height: 128px;
   pointer-events: auto;
   touch-action: none;
 }
@@ -1067,15 +1072,15 @@ body.touch-active .chat-widget {
 }
 
 .joy-knob {
-  width: 52px; height: 52px; border-radius: 50%;
+  width: 50px; height: 50px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #f8dda4, #d48932);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .mobile-arc {
   position: absolute;
-  right: 20px;
-  bottom: 20px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   width: 196px;
   height: 186px;
   pointer-events: none;
@@ -1095,16 +1100,53 @@ body.touch-active .chat-widget {
 }
 .m-btn:active, .m-btn.active { transform: scale(0.93); filter: brightness(1.2); }
 .m-attack {
-  right: 0; bottom: 0; width: 82px; height: 82px; font-size: 13px; border-color: #fbbf24;
+  right: 0; bottom: 0; width: 78px; height: 78px; font-size: 13px; border-color: #fbbf24;
   background: radial-gradient(circle at 35% 35%, rgba(245, 158, 11, 0.75), rgba(180, 83, 9, 0.85)); color: #fffbeb;
 }
-.m-jump { right: 96px; bottom: 6px; width: 64px; height: 64px; font-size: 10px; }
-.m-action { right: 8px; bottom: 96px; width: 66px; height: 66px; font-size: 10px; border-color: #4ade80; color: #bbf7d0; }
-.m-coop { right: 86px; bottom: 82px; width: 56px; height: 56px; font-size: 9px; border-color: #fde047; opacity: 0.45; }
+.m-jump { right: 92px; bottom: 4px; width: 62px; height: 62px; font-size: 10px; }
+.m-action { right: 6px; bottom: 92px; width: 62px; height: 62px; font-size: 11px; border-color: #4ade80; color: #bbf7d0; }
+.m-coop { right: 82px; bottom: 78px; width: 54px; height: 54px; font-size: 9px; border-color: #fde047; opacity: 0.45; }
 .m-coop.ready { opacity: 1; background: rgba(234, 179, 8, 0.36); box-shadow: 0 0 16px rgba(250, 204, 21, 0.45); }
-.m-shadow { right: 142px; bottom: 122px; width: 54px; height: 54px; font-size: 9px; border-color: #38bdf8; color: #bae6fd; }
+.m-shadow { right: 138px; bottom: 116px; width: 52px; height: 52px; font-size: 9px; border-color: #38bdf8; color: #bae6fd; }
+
+/* Portrait Landscape Prompt Overlay */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 8, 16, 0.88);
+  backdrop-filter: blur(8px);
+  z-index: 60;
+}
+.rotate-card {
+  max-width: 320px;
+  padding: 22px;
+  border-radius: 18px;
+  background: rgba(22, 18, 34, 0.96);
+  border: 1px solid var(--gold);
+  text-align: center;
+}
+.rotate-icon { font-size: 36px; margin-bottom: 8px; }
+.rotate-card h3 { color: var(--gold-soft); font-size: 17px; margin-bottom: 6px; }
+.rotate-card p { color: var(--text-muted); font-size: 12px; line-height: 1.45; margin-bottom: 14px; }
+
+/* Compact Non-Overlapping Mobile Landscape HUD */
+@media (max-width: 920px), (max-height: 460px) {
+  .mission-line { display: none; }
+  .fps-pill { display: none; }
+  .boss-bar {
+    top: calc(max(10px, env(safe-area-inset-top)) + 34px);
+    width: 220px;
+    padding: 5px 10px;
+  }
+  .boss-bar-top { font-size: 10px; }
+  .hud-banner { top: calc(max(10px, env(safe-area-inset-top)) + 74px); font-size: 11px; padding: 5px 12px; }
+  .minimap-card { display: none; }
+}
 
 @media (max-width: 760px) {
   .wm-body { grid-template-columns: 1fr; }
-  .minimap-card { display: none; }
 }
