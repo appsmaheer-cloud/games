@@ -246,17 +246,17 @@ const CAMPAIGN_CHAPTERS = [
   },
 ];
 
-// --- RENDERER & SCENE ---
+// --- RENDERER & SCENE (Always MSAA antialias + crisp Retina DPR for sharp colorful 3D!) ---
 const renderer = new THREE.WebGLRenderer({
-  antialias: qualityMode === "high",
+  antialias: true,
   powerPreference: "high-performance",
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, qualityMode === "high" ? 1.5 : 1.0));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityMode === "high" ? 1.65 : 1.3));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = qualityMode === "high";
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.16;
 viewport.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1047,7 +1047,8 @@ function appendChatLine(name, role, text) {
 function applyQuality(mode) {
   qualityMode = mode;
   const isHigh = mode === "high";
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isHigh ? 1.5 : 1.0));
+  renderer.shadowMap.enabled = isHigh;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isHigh ? 1.65 : 1.3));
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   hallApi?.setQuality(mode);
@@ -1068,9 +1069,13 @@ btnVictoryClose.addEventListener("click", () => victoryModal.classList.add("hidd
 selectQuality.addEventListener("change", () => applyQuality(selectQuality.value));
 btnHint.addEventListener("click", () => {
   mapGuideCard?.classList.remove("hidden");
+  mapGuideCard?.classList.add("manual-open");
   room?.send("request_hint");
 });
-btnGuideClose?.addEventListener("click", () => mapGuideCard?.classList.add("hidden"));
+btnGuideClose?.addEventListener("click", () => {
+  mapGuideCard?.classList.add("hidden");
+  mapGuideCard?.classList.remove("manual-open");
+});
 btnResetPuzzle.addEventListener("click", () => room?.send("reset_puzzle"));
 btnShadow.addEventListener("click", () => room?.send("toggle_shadow"));
 
@@ -1980,7 +1985,10 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     });
 
     room.onMessage("hint_response", (data) => {
-      if (mapGuideCard) mapGuideCard.classList.remove("hidden");
+      if (mapGuideCard) {
+        mapGuideCard.classList.remove("hidden");
+        mapGuideCard.classList.add("manual-open");
+      }
       if (mapGuideText && data?.text) mapGuideText.textContent = data.text;
       showBanner(data?.text || "Petunjuk teka-teki tersedia di Panduan Peta.");
     });
@@ -2589,6 +2597,21 @@ document.querySelectorAll(".cf-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     room?.send("campfire_gratitude", { message: btn.dataset.thanks || btn.textContent });
   });
+});
+
+const btnHudMenu = document.getElementById("btn-hud-menu");
+const hudMoreDrawer = document.getElementById("hud-more-drawer");
+if (window.innerWidth <= 960 && mapGuideCard) {
+  mapGuideCard.classList.add("hidden");
+}
+btnHudMenu?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  hudMoreDrawer?.classList.toggle("open");
+});
+window.addEventListener("pointerdown", (e) => {
+  if (hudMoreDrawer?.classList.contains("open") && !hudMoreDrawer.contains(e.target) && e.target !== btnHudMenu) {
+    hudMoreDrawer.classList.remove("open");
+  }
 });
 
 // Override '?' Hint button to cycle 3-Tier Server Hints (Tingkat 1 -> 2 -> 3)

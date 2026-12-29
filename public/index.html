@@ -246,23 +246,27 @@
       </div>
     </div>
 
-    <!-- KANAN ATAS: Compact Utility Icons + Dismissible "Panduan Peta" Card -->
+    <!-- KANAN ATAS: Clean Primary Actions + Collapsible Menu Drawer on Mobile -->
     <div class="hud-top-right">
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
-        <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
-        <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
-        <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
-        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">Koleksi [I]</button>
-        <button id="btn-save-shrine" class="hud-btn" type="button" title="Simpan di Prasasti Cahaya (P)">Prasasti [P]</button>
-        <button id="btn-campfire" class="hud-btn" type="button" title="Api Unggun Keluarga — Ajakan Berterima Kasih (C)">Api Unggun [C]</button>
-        <button id="btn-arena" class="hud-btn" type="button" title="Mulai Gelombang 4-6-8 &amp; Duel Bos">⚔️</button>
-        <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">✚ Sembuh</button>
-        <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
-        <button id="btn-touch-toggle" class="hud-btn" type="button" title="Kontrol Sentuh">📱</button>
-        <button id="btn-hint" class="hud-btn" type="button" title="Tampilkan Panduan Peta">?</button>
-        <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang Teka-Teki">↺</button>
-        <button id="btn-quality" class="hud-btn" type="button">Rendah</button>
+        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">Tas</button>
+        <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk Teka-Teki">?</button>
+        <button id="btn-hud-menu" class="hud-btn hud-menu-toggle" type="button" title="Menu Cepat">☰</button>
+
+        <div id="hud-more-drawer" class="hud-more-drawer">
+          <button id="btn-save-shrine" class="hud-btn" type="button" title="Simpan di Prasasti Cahaya (P)">Simpan</button>
+          <button id="btn-campfire" class="hud-btn" type="button" title="Api Unggun Keluarga (C)">Api Unggun</button>
+          <button id="btn-arena" class="hud-btn" type="button" title="Mulai Gelombang Tarung">⚔️ Tarung</button>
+          <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
+          <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
+          <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
+          <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">✚ Sembuh</button>
+          <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
+          <button id="btn-touch-toggle" class="hud-btn" type="button" title="Kontrol Sentuh">📱</button>
+          <button id="btn-reset-puzzle" class="hud-btn" type="button" title="Ulang Teka-Teki">↺</button>
+          <button id="btn-quality" class="hud-btn" type="button">Rendah</button>
+        </div>
       </div>
 
       <div id="map-guide-card" class="map-guide-card">
@@ -490,31 +494,31 @@
       <!-- Jump Button directly above Main Attack -->
       <button id="btn-touch-jump" class="m-btn m-jump" type="button">
         <span class="m-ico">🏃</span>
-        <span class="m-sub">[Spasi]</span>
+        <span class="m-sub">Lompat</span>
       </button>
 
       <!-- Large Main Attack Button (Sword Icon) in bottom-right -->
       <button id="btn-touch-attack" class="m-btn m-attack" type="button" aria-label="Serang">
         <span class="m-ico-lg">⚔️</span>
-        <span class="m-sub">PUKUL</span>
+        <span class="m-sub">Pukul</span>
       </button>
 
       <!-- Role Skill / Block / Co-op directly to left of Attack -->
       <button id="btn-touch-heal" class="m-btn m-heal hidden" type="button">
         <span class="m-ico">✚</span>
-        <span class="m-sub">Sembuh [H]</span>
+        <span class="m-sub">Sembuh</span>
       </button>
       <button id="btn-touch-shadow" class="m-btn m-shadow hidden" type="button">
         <span class="m-ico">🌙</span>
-        <span class="m-sub">Bayang [Q]</span>
+        <span class="m-sub">Bayang</span>
       </button>
       <button id="btn-touch-block" class="m-btn m-block" type="button">
         <span class="m-ico">🛡️</span>
-        <span class="m-sub">Tangkis [K]</span>
+        <span class="m-sub">Tangkis</span>
       </button>
       <button id="btn-touch-coop" class="m-btn m-coop" type="button">
         <span class="m-ico">⭐</span>
-        <span class="m-sub">Gabung [E]</span>
+        <span class="m-sub">Jurus</span>
       </button>
     </div>
   </div>

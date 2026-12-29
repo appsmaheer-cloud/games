@@ -25,9 +25,9 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   hallGroup.name = "KuilPerArea";
   scene.add(hallGroup);
 
-  // 1. Poly Haven HDRI environment (non-blocking background sky load in low mode)
-  scene.background = new THREE.Color(0x1f1c2d);
-  scene.fog = new THREE.FogExp2(0x211d2e, 0.0125);
+  // 1. Poly Haven HDRI environment + Bright Golden-Hour Sky (Prince of Persia / JRPG bright vibe!)
+  scene.background = new THREE.Color(0xcce0f5);
+  scene.fog = new THREE.FogExp2(0xd4e4f4, 0.0055);
 
   const rgbeLoader = new RGBELoader();
   const loadHdriPromise = rgbeLoader
@@ -38,19 +38,19 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
       const envRT = pmrem.fromEquirectangular(hdrTex);
       scene.environment = envRT.texture;
       scene.background = hdrTex;
-      scene.backgroundIntensity = 0.58;
+      scene.backgroundIntensity = 0.96;
       pmrem.dispose();
     })
     .catch(() => {});
 
-  // 2. Warm Sunlit Sandstone Temple Lighting Rig + Soft Rim Light
-  const hemi = new THREE.HemisphereLight(0xffefd1, 0x4a3e54, 1.14);
+  // 2. Crisp Sunlit Sandstone Temple Lighting Rig + Soft Rim Light
+  const hemi = new THREE.HemisphereLight(0xfff7e6, 0x8a7968, 1.38);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffdf9e, 2.75);
+  const sun = new THREE.DirectionalLight(0xffe4ad, 2.85);
   sun.position.set(-14, 24, 14);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(quality === "high" ? 1024 : 512, quality === "high" ? 1024 : 512);
+  sun.castShadow = quality === "high";
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = 64;
   sun.shadow.camera.left = -18;
@@ -380,7 +380,11 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   function setQuality(mode) {
     currentQuality = mode;
     const isHigh = mode === "high";
-    sun.shadow.mapSize.set(isHigh ? 1024 : 512, isHigh ? 1024 : 512);
+    renderer.shadowMap.enabled = isHigh;
+    sun.castShadow = isHigh;
+    if (isHigh) {
+      sun.shadow.mapSize.set(2048, 2048);
+    }
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
       sun.shadow.map = null;
@@ -391,23 +395,23 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
 
   function setShadowMode(active) {
     if (active) {
-      scene.fog.color.setHex(0x0b162c);
-      scene.fog.density = 0.015;
+      scene.fog.color.setHex(0x132347);
+      scene.fog.density = 0.012;
       sun.color.setHex(0x60a5fa);
-      sun.intensity = 1.4;
-      hemi.color.setHex(0x7dd3fc);
+      sun.intensity = 1.55;
+      hemi.color.setHex(0x93c5fd);
       hemi.groundColor.setHex(0x1e1b4b);
       pMat.color.setHex(0x67e8f9);
-      scene.backgroundIntensity = 0.26;
+      scene.backgroundIntensity = 0.34;
     } else {
-      scene.fog.color.setHex(0x282132);
-      scene.fog.density = 0.0115;
-      sun.color.setHex(0xffd494);
-      sun.intensity = 2.65;
-      hemi.color.setHex(0xffe8c2);
-      hemi.groundColor.setHex(0x3b3248);
+      scene.fog.color.setHex(0xd4e4f4);
+      scene.fog.density = 0.0055;
+      sun.color.setHex(0xffe4ad);
+      sun.intensity = 2.85;
+      hemi.color.setHex(0xfff7e6);
+      hemi.groundColor.setHex(0x8a7968);
       pMat.color.setHex(0xffd27d);
-      scene.backgroundIntensity = 0.64;
+      scene.backgroundIntensity = 0.96;
     }
   }
 
@@ -435,6 +439,7 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     northDivideGroup.visible = focusZ > -14.2;
   }
 
+  let flameTick = 0;
   function update(dt, elapsed) {
     if (northDoorLeaf) {
       northDoorLeaf.rotation.y += (doorOpenTarget - northDoorLeaf.rotation.y) * Math.min(1, dt * 5);
@@ -443,16 +448,19 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
       courtyardGate.position.y +=
         (courtyardGateYTarget - courtyardGate.position.y) * Math.min(1, dt * 5.5);
     }
-    for (const batch of flameInstances) {
-      if (!batch.group.visible) continue;
-      for (const e of batch.entries) {
-        dummyFlame.position.set(e.x, e.y, e.z);
-        dummyFlame.rotation.set(0, 0, 0);
-        dummyFlame.scale.set(1, 0.88 + Math.sin(elapsed * 11 + e.phase) * 0.16, 1);
-        dummyFlame.updateMatrix();
-        batch.inst.setMatrixAt(e.idx, dummyFlame.matrix);
+    flameTick++;
+    if (currentQuality === "high" || flameTick % 3 === 0) {
+      for (const batch of flameInstances) {
+        if (!batch.group.visible) continue;
+        for (const e of batch.entries) {
+          dummyFlame.position.set(e.x, e.y, e.z);
+          dummyFlame.rotation.set(0, 0, 0);
+          dummyFlame.scale.set(1, 0.88 + Math.sin(elapsed * 11 + e.phase) * 0.16, 1);
+          dummyFlame.updateMatrix();
+          batch.inst.setMatrixAt(e.idx, dummyFlame.matrix);
+        }
+        batch.inst.instanceMatrix.needsUpdate = true;
       }
-      batch.inst.instanceMatrix.needsUpdate = true;
     }
   }
 

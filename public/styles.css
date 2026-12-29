@@ -2078,12 +2078,25 @@ html, body {
 }
 .cs-mini-btn:hover { border-color: #fbbf24; color: #fef08a; }
 
-/* === LANGKAH 7 (KASTIL TUA) + LUXURY FROSTED WHITE GLASS THEME === */
-/* Seluruh shape menu, kartu, dan HUD memakai kaca putih transparan mewah */
+/* === LANGKAH 7 (KASTIL TUA) + ZERO-LAG LUXURY WHITE GLASS THEME === */
+/* Modals (rarely open) get subtle blur; live in-game HUD uses ZERO backdrop-filter for 60 FPS on HP! */
 .auth-panel,
 .cs-account-pill,
 .cs-header,
 .cs-bottom-bar,
+.worldmap-panel,
+.keypad-panel,
+.quiz-panel,
+.campfire-panel,
+.collection-panel {
+  background: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+}
+
 .hall-pill,
 .party-row-card,
 .mission-banner,
@@ -2095,16 +2108,12 @@ html, body {
 .boss-bar,
 .chat-icon-btn,
 .chat-drawer,
-.worldmap-panel,
-.keypad-panel,
-.quiz-panel,
-.campfire-panel,
-.collection-panel {
-  background: rgba(255, 255, 255, 0.84) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+.hud-more-drawer {
+  background: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important;
   color: #0f172a !important;
 }
 
@@ -2122,6 +2131,10 @@ html, body {
   color: #0f172a !important;
 }
 
+.party-row-card,
+.party-row-card span,
+.party-row-card strong,
+.party-row-card small,
 .cs-hero-btn strong,
 .cs-header h2,
 .portal-title,
@@ -2129,10 +2142,6 @@ html, body {
 .keypad-panel h3,
 .quiz-panel h3,
 .mission-banner-title,
-.party-row-name,
-.party-row-head,
-.party-row-head span,
-.party-row-head strong,
 .guide-head,
 .boss-bar-top strong {
   color: #0f172a !important;
@@ -2191,23 +2200,23 @@ html, body {
 }
 
 .joy-base {
-  background: rgba(255, 255, 255, 0.45) !important;
-  backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.55) !important;
+  backdrop-filter: none !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
 }
 
 .joy-hint-label {
-  background: rgba(255, 255, 255, 0.82) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
   color: #0f172a !important;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.95);
 }
 
 .m-btn {
-  background: rgba(255, 255, 255, 0.86) !important;
-  backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: none !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.96) !important;
   color: #0f172a !important;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18) !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.15) !important;
 }
 .m-btn .m-sub { color: #334155 !important; }
 .m-attack {
@@ -2279,6 +2288,63 @@ html, body {
   border: 1px solid #bbf7d0;
   border-radius: 8px;
   padding: 8px 10px;
+}
+
+/* Both PC & Mobile: clean 3-button top-right (Tas, ?, ☰) + neat 2-col popover drawer! */
+.hud-menu-toggle { display: inline-flex !important; }
+.hud-more-drawer {
+  display: none !important;
+  position: absolute;
+  top: 40px;
+  right: 0;
+  width: 214px;
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18) !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  z-index: 45;
+}
+.hud-more-drawer.open {
+  display: grid !important;
+}
+.hud-more-drawer .hud-btn {
+  justify-content: center;
+  width: 100%;
+}
+
+@media (max-width: 960px), (max-height: 480px) {
+  /* Ultra-clean Mobile HUD — 80% fewer boxes on screen! */
+  .hall-pill,
+  .btn-map-pill,
+  .compass-strip,
+  .joy-hint-label,
+  .fps-pill,
+  #btn-heal,
+  #btn-shadow,
+  #btn-touch-toggle,
+  .map-guide-card:not(.manual-open) {
+    display: none !important;
+  }
+
+  .minimap-radar { width: 54px !important; height: 54px !important; }
+  .party-list-vertical { gap: 3px !important; }
+  .party-row-card { min-width: 92px !important; max-width: 108px; padding: 2px 6px 2px 3px !important; border-radius: 8px !important; }
+  .party-avatar { width: 14px !important; height: 14px !important; font-size: 8px !important; }
+  .party-row-head { font-size: 9px !important; }
+  .party-hp-track { height: 3px !important; }
+  .party-row-hp { display: none !important; }
+
+  .hud-top-center { gap: 2px !important; }
+  .mission-banner { padding: 3px 10px !important; border-radius: 999px !important; }
+  .mission-banner-title { font-size: 11px !important; }
+  .mission-banner-sub { display: none !important; }
+  .compass-dist { font-size: 9px !important; padding: 1px 6px !important; }
+
+  .m-coop:not(.ready) { display: none !important; }
+  .auth-panel, .cs-bottom-bar, .collection-panel { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
 
 @media (max-width: 760px) {
