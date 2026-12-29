@@ -803,6 +803,11 @@ const selectChapter = document.getElementById("select-chapter");
 const btnSlotNew = document.getElementById("btn-slot-new");
 const btnBackupExport = document.getElementById("btn-backup-export");
 const btnSaveShrine = document.getElementById("btn-save-shrine");
+const btnCampfire = document.getElementById("btn-campfire");
+const campfireModal = document.getElementById("campfire-modal");
+const btnCfClose = document.getElementById("btn-cf-close");
+const cfStatus = document.getElementById("cf-status");
+const wmSideList = document.getElementById("wm-side-list");
 
 function setAuthTab(mode) {
   authMode = mode;
@@ -1271,6 +1276,33 @@ function renderWorldMapModal() {
     }
     wmChapterList.appendChild(row);
   });
+
+  if (wmSideList) {
+    wmSideList.innerHTML = "";
+    const sideMissions = [
+      {
+        title: "Sampingan 1 — Peti Relik Rahasia",
+        desc: "Temukan & buka Peti Relik tersembunyi di Aula Pilar (+25 Max HP tim).",
+        done: Boolean(pz?.secretRelicFound),
+      },
+      {
+        title: "Sampingan 2 — Penjaga Pelataran",
+        desc: "Kalahkan minimal 4 musuh gelombang Kastil Tua bersama keluarga (+35 XP).",
+        done: Boolean(pz?.sideWavesCleared),
+      },
+      {
+        title: "Sampingan 3 — Momen Syukur Api Unggun",
+        desc: "Berkumpul di Api Unggun [C] & saling mengucapkan terima kasih (+40 XP & +20 Serpihan).",
+        done: Boolean(pz?.sideCampfireDone),
+      },
+    ];
+    sideMissions.forEach((sm) => {
+      const row = document.createElement("div");
+      row.className = "wm-chap-item" + (sm.done ? " done" : " active");
+      row.innerHTML = `<div class="wm-chap-info"><strong>${sm.done ? "✓ " : "○ "}${sm.title}</strong><small>${sm.desc}</small></div>`;
+      wmSideList.appendChild(row);
+    });
+  }
 }
 
 // --- CO-OP EDUCATIONAL QUIZ SEAL UI ---
@@ -1415,6 +1447,8 @@ window.addEventListener("keydown", (e) => {
     toggleCollectionModal();
   } else if (e.code === "KeyP" && !isRepeat) {
     room?.send("save_shrine");
+  } else if (e.code === "KeyC" && !isRepeat) {
+    toggleCampfireModal();
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1943,6 +1977,18 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     room.onMessage("shrine_saved", (data) => {
       sfx.playSaveChime();
       showBanner(data?.text || "Prasasti Cahaya: Progres & koleksi tersimpan!");
+    });
+
+    room.onMessage("hint_response", (data) => {
+      if (mapGuideCard) mapGuideCard.classList.remove("hidden");
+      if (mapGuideText && data?.text) mapGuideText.textContent = data.text;
+      showBanner(data?.text || "Petunjuk teka-teki tersedia di Panduan Peta.");
+    });
+
+    room.onMessage("campfire_event", (data) => {
+      sfx.playSaveChime();
+      if (cfStatus && data?.text) cfStatus.textContent = data.text;
+      showBanner(data?.text || "Api Unggun: HP & Energi Keluarga 100%!");
     });
 
     room.onMessage("shadow_secret", (data) => {
@@ -2531,6 +2577,26 @@ function toggleCollectionModal(forceState) {
 
 btnCollection?.addEventListener("click", () => toggleCollectionModal());
 btnSaveShrine?.addEventListener("click", () => room?.send("save_shrine"));
+
+function toggleCampfireModal(forceState) {
+  if (!campfireModal || !room) return;
+  const open = typeof forceState === "boolean" ? forceState : campfireModal.classList.contains("hidden");
+  campfireModal.classList.toggle("hidden", !open);
+}
+btnCampfire?.addEventListener("click", () => toggleCampfireModal());
+btnCfClose?.addEventListener("click", () => toggleCampfireModal(false));
+document.querySelectorAll(".cf-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    room?.send("campfire_gratitude", { message: btn.dataset.thanks || btn.textContent });
+  });
+});
+
+// Override '?' Hint button to cycle 3-Tier Server Hints (Tingkat 1 -> 2 -> 3)
+btnHint?.addEventListener("click", () => {
+  if (room) room.send("request_hint");
+});
+
+window.__OPEN_CAMPFIRE__ = () => toggleCampfireModal(true);
 btnColClose?.addEventListener("click", () => toggleCollectionModal(false));
 colTabBtns.forEach((btn) => {
   btn.addEventListener("click", () => {

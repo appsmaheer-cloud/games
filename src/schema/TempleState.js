@@ -166,6 +166,10 @@ export class PuzzleState extends Schema {
     // Tahap 4 & 5: Boss Door Educational Quiz Seal (2 questions) + Long Campaign Chapter (1..6)
     this.chapter = 1;
     this.secretRelicFound = false;
+    this.sideWavesCleared = false;
+    this.sideCampfireDone = false;
+    this.campfireThanksCount = 0;
+    this.hintTier = 0;
     this.sealSolvedCount = 0;
     this.sealRequired = 2;
     this.bossDoorOpen = false;
@@ -202,6 +206,10 @@ defineTypes(PuzzleState, {
   lastAttempt: "string",
   chapter: "uint8",
   secretRelicFound: "boolean",
+  sideWavesCleared: "boolean",
+  sideCampfireDone: "boolean",
+  campfireThanksCount: "uint8",
+  hintTier: "uint8",
   sealSolvedCount: "uint8",
   sealRequired: "uint8",
   bossDoorOpen: "boolean",

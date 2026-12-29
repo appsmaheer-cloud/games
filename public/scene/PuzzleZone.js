@@ -247,6 +247,46 @@ export async function buildPuzzleZone(scene) {
     area1Group.add(shrineGroup);
     area1Group.userData.saveShrine = shrineGroup;
 
+    // Langkah 7 (KASTIL TUA): Api Unggun Keluarga 3D (Campfire) at (7.4, 0.02, 21.8)
+    const campGroup = new THREE.Group();
+    campGroup.position.set(7.4, 0.02, 21.8);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 });
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), stoneMat);
+      rock.position.set(Math.cos(ang) * 0.78, 0.14, Math.sin(ang) * 0.78);
+      rock.scale.set(1.1, 0.72, 1.0);
+      campGroup.add(rock);
+    }
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.9 });
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.05, 8), logMat);
+      log.rotation.z = Math.PI / 2 - 0.18;
+      log.rotation.y = (i / 3) * Math.PI;
+      log.position.y = 0.16;
+      campGroup.add(log);
+    }
+    const flameOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.38, 0.92, 7),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.88 })
+    );
+    flameOuter.position.y = 0.56;
+    const flameInner = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 0.62, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+    );
+    flameInner.position.y = 0.48;
+    const campRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.12, 1.32, 28).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    campRing.position.y = 0.05;
+    campGroup.add(flameOuter, flameInner, campRing);
+    campGroup.userData.flameOuter = flameOuter;
+    campGroup.userData.flameInner = flameInner;
+    area1Group.add(campGroup);
+    area1Group.userData.campfire = campGroup;
+
     loadedAreas.add(1);
     if (lastSyncedPz) syncPuzzleState(lastSyncedPz);
   }
@@ -687,6 +727,13 @@ export async function buildPuzzleZone(scene) {
     if (shrine?.userData?.crystal && area1Group.visible) {
       shrine.userData.crystal.rotation.y = elapsed * 1.3;
       shrine.userData.crystal.position.y = 2.22 + Math.sin(elapsed * 2.4) * 0.1;
+    }
+    const camp = area1Group.userData.campfire;
+    if (camp?.userData?.flameOuter && area1Group.visible) {
+      const f = 1 + Math.sin(elapsed * 9.5) * 0.12;
+      camp.userData.flameOuter.scale.set(1, f, 1);
+      camp.userData.flameOuter.rotation.y = elapsed * 1.8;
+      camp.userData.flameInner.scale.set(1, 1 + Math.cos(elapsed * 12.2) * 0.15, 1);
     }
     if (drumGroup && drumModel && area1Group.visible) {
       const prevDrumZ = drumGroup.position.z;

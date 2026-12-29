@@ -328,6 +328,15 @@ export class TempleRoom extends Room {
       this.handleSaveShrine(client.sessionId);
     });
 
+    // Langkah 7 (KASTIL TUA): Petunjuk 3 Tingkat & Api Unggun Ajakan Berterima Kasih
+    this.onMessage("request_hint", (client, data) => {
+      this.handleRequestHint(client.sessionId, data?.tier);
+    });
+
+    this.onMessage("campfire_gratitude", (client, data) => {
+      this.handleCampfireGratitude(client.sessionId, data?.message);
+    });
+
     this.onMessage("cycle_item", (client) => {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
@@ -391,10 +400,6 @@ export class TempleRoom extends Room {
           text: `Kode ${code || "---"} belum tepat. Gabungkan Angka Cahaya, Bayang, dan Kristal.`,
         });
       }
-    });
-
-    this.onMessage("request_hint", (client) => {
-      client.send("puzzle_notice", { text: this.getCurrentHint() });
     });
 
     this.onMessage("reset_puzzle", () => {
@@ -672,6 +677,101 @@ export class TempleRoom extends Room {
       },
       savedVia
     );
+  }
+
+  handleRequestHint(sessionId, requestedTier = null) {
+    const pz = this.state.puzzle;
+    const nextTier = requestedTier
+      ? Math.max(1, Math.min(3, Number(requestedTier)))
+      : (pz.hintTier % 3) + 1;
+    pz.hintTier = nextTier;
+
+    let puzzleName = "Teka-Teki 1 — Gerbang Pelataran";
+    let tiers = [
+      "Perhatikan dua pelat bercahaya di depan gerbang kastil — ada dua benda berat di pelataran yang cocok diletakkan di sana.",
+      "Ayah (Ksatria) dapat mendorong/menarik Balok Batu ke pelat kiri, sedangkan anggota lain menggulirkan Drum Kayu ke pelat kanan.",
+      "Tahan [G] di dekat Balok/Drum untuk menarik atau dorong langsung sampai cincin pelat kiri & kanan menyala hijau — Gerbang Pelataran langsung terbuka!",
+    ];
+
+    if (pz.courtyardGateOpen && !pz.mirrorSolved) {
+      puzzleName = "Teka-Teki 2 — Tuas & Sinar Cermin";
+      tiers = [
+        "Sinar cahaya di Aula Pilar terhalang jeruji besi di sisi timur. Cari cara menurunkan jeruji agar sinar bisa dipantulkan.",
+        "Satu pemain berdiri menahan Tuas Gerbang Timur agar jeruji turun; pemain lain memutar Cermin 1 & Cermin 2 dengan tombol [G].",
+        "Putar Cermin 1 hingga mengarah lurus ke timur menembus jeruji ke Cermin 2, lalu putar Cermin 2 mengarah ke Kristal Fokus di atas tangga!",
+      ];
+    } else if (pz.mirrorSolved && !pz.bridgeSolved) {
+      puzzleName = "Teka-Teki 3 — Jurang Jembatan Bayang";
+      tiers = [
+        "Di balik gerbang utara ada jurang dalam, tetapi jalur batu sejatinya terlihat dari alam yang berbeda.",
+        "Anak menekan [Q] untuk masuk Dunia Bayang agar pijakan jembatan terlihat jelas, lalu memandu Ayah lewat sinyal cepat.",
+        "Anak melihat ubin bercahaya biru di Dunia Bayang -> pandu keluarga melangkah lurus ke dua pelat kembar di sisi utara jurang!",
+      ];
+    } else if (pz.bridgeSolved && !pz.keypadSolved) {
+      puzzleName = "Teka-Teki 4 — Kunci 3 Angka Dua Dunia";
+      tiers = [
+        "Segel pelataran meminta kombinasi 3 angka yang terpencar di Dunia Cahaya, Dunia Bayang, dan Kristal Fokus.",
+        "Angka I ada di prasasti Dunia Cahaya, Angka II hanya tampak saat Anak masuk Dunia Bayang [Q], dan Angka III ada pada Kristal.",
+        `Masukkan 3 angka berurutan di papan tombol: ${pz.lightDigit} - ${this.shadowDigitSecret} - ${pz.crystalDigit}!`,
+      ];
+    } else if (pz.keypadSolved && !pz.bossDoorOpen) {
+      puzzleName = "Teka-Teki 5 — Segel Ilmu Pintu Bos";
+      tiers = [
+        "Pintu Singgasana Bos disegel oleh 2 pertanyaan ilmu yang harus dipecahkan bersama keluarga.",
+        "Dekati pintu bos dan tekan [G] — satu pemain membacakan soalnya, pemain lain memilih jawaban yang tepat tanpa hukuman jika salah.",
+        "Selesaikan 2 soal bersama untuk membuka Pintu Singgasana Panglima Kabut Kuno!",
+      ];
+    } else if (pz.bossDoorOpen) {
+      puzzleName = "Singgasana Bos — Panglima Kabut Kuno";
+      tiers = [
+        "Bekerja samalah saat Bos mengangkat perisai bayangan — jangan lupa saling menyembuhkan!",
+        "Tahan [K] untuk menangkis serangan besar Bos, Ibu gunakan [H] untuk menyembuhkan keluarga, dan kumpulkan Energi Jurus Keluarga [E].",
+        "Saat energi tim 100%, tekan [E] (Jurus Keluarga) untuk memecahkan Perisai Bos dan pulihkan Kristal Cahaya!",
+      ];
+    }
+
+    const text = `Petunjuk Tingkat ${nextTier}/3 (${puzzleName}): ${tiers[nextTier - 1]}`;
+    this.broadcast("hint_response", {
+      tier: nextTier,
+      puzzleName,
+      text,
+    });
+  }
+
+  handleCampfireGratitude(sessionId, rawMessage = "") {
+    const player = this.state.players.get(sessionId);
+    if (!player) return;
+    const pz = this.state.puzzle;
+    const safeMsg =
+      String(rawMessage || "").trim().slice(0, 110) ||
+      `Terima kasih keluargaku sudah berjuang bersama di Kastil Tua!`;
+
+    // Full warm rest at Campfire
+    this.state.teamEnergy = 100;
+    this.state.players.forEach((p) => {
+      p.downed = false;
+      p.reviveProgress = 0;
+      p.hp = p.maxHp;
+    });
+
+    const firstTime = !pz.sideCampfireDone;
+    pz.sideCampfireDone = true;
+    pz.campfireThanksCount = Math.min(99, (pz.campfireThanksCount || 0) + 1);
+
+    if (firstTime) {
+      this.awardFamilyXpAndShards(40, 20, "Misi Sampingan: Api Unggun Syukur!", "ach_revive");
+    } else {
+      this.awardFamilyXpAndShards(10, 5, "Momen Syukur Api Unggun");
+    }
+
+    this.broadcast("campfire_event", {
+      by: player.name,
+      role: player.role,
+      message: safeMsg,
+      thanksCount: pz.campfireThanksCount,
+      firstTime,
+      text: `Api Unggun · ${player.name}: "${safeMsg}" (HP & Energi Keluarga 100%)`,
+    });
   }
 
   handleSaveShrine(sessionId) {
@@ -2213,6 +2313,10 @@ export class TempleRoom extends Room {
         this.awardFamilyXpAndShards(160, 50, "Bos Dikalahkan!", "ach_boss");
       } else {
         this.awardFamilyXpAndShards(18, 10, "Musuh Kalah", "ach_combat");
+      }
+      if (!pz.sideWavesCleared && this.state.enemiesDefeated >= 4) {
+        pz.sideWavesCleared = true;
+        this.awardFamilyXpAndShards(35, 15, "Misi Sampingan: Penjaga Pelataran Selesai!");
       }
 
       // Spawn next queued enemy immediately while staying <= MAX_ACTIVE_ENEMIES (6)!

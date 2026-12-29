@@ -2078,6 +2078,209 @@ html, body {
 }
 .cs-mini-btn:hover { border-color: #fbbf24; color: #fef08a; }
 
+/* === LANGKAH 7 (KASTIL TUA) + LUXURY FROSTED WHITE GLASS THEME === */
+/* Seluruh shape menu, kartu, dan HUD memakai kaca putih transparan mewah */
+.auth-panel,
+.cs-account-pill,
+.cs-header,
+.cs-bottom-bar,
+.hall-pill,
+.party-row-card,
+.mission-banner,
+.compass-strip,
+.map-guide-card,
+.hud-btn,
+.btn-map-pill,
+.hud-banner,
+.boss-bar,
+.chat-icon-btn,
+.chat-drawer,
+.worldmap-panel,
+.keypad-panel,
+.quiz-panel,
+.campfire-panel,
+.collection-panel {
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(18px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+}
+
+.cs-select,
+.cs-mini-select,
+.cs-mini-btn,
+.cs-slot-btn,
+.cs-hero-btn,
+.cs-app-btn,
+.cs-join-row input[type="text"],
+.text-input,
+.qchat-btn {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border: 1px solid rgba(148, 163, 184, 0.42) !important;
+  color: #0f172a !important;
+}
+
+.cs-hero-btn strong,
+.cs-header h2,
+.portal-title,
+.wm-header h3,
+.keypad-panel h3,
+.quiz-panel h3,
+.mission-banner-title,
+.party-row-name,
+.party-row-head,
+.party-row-head span,
+.party-row-head strong,
+.guide-head,
+.boss-bar-top strong {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+.cs-header p,
+.portal-sub,
+.field-label,
+.wm-header p,
+.mission-banner-sub,
+.map-guide-card p,
+.cs-join-row label,
+.cs-fresh-chk,
+.cs-app-label,
+.cs-live-rooms,
+.party-row-hp,
+.compass-strip {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+.cs-hero-btn.selected,
+.cs-slot-btn.selected,
+.cs-app-btn.selected,
+.hud-btn.active,
+.btn-collection {
+  background: rgba(239, 246, 255, 0.95) !important;
+  border-color: #2563eb !important;
+  color: #1d4ed8 !important;
+}
+
+.room-tag {
+  background: rgba(37, 99, 235, 0.1) !important;
+  color: #1d4ed8 !important;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+
+.compass-strip span.active {
+  color: #1d4ed8 !important;
+  font-weight: 800;
+}
+
+.compass-dist {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.82);
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  text-shadow: none !important;
+}
+
+.minimap-radar {
+  border: 2px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2) !important;
+}
+
+.joy-base {
+  background: rgba(255, 255, 255, 0.45) !important;
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+}
+
+.joy-hint-label {
+  background: rgba(255, 255, 255, 0.82) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+.m-btn {
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18) !important;
+}
+.m-btn .m-sub { color: #334155 !important; }
+.m-attack {
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.96), rgba(245, 158, 11, 0.92)) !important;
+  border-color: #ffffff !important;
+}
+.m-heal {
+  background: rgba(236, 253, 245, 0.92) !important;
+  border-color: #10b981 !important;
+  color: #047857 !important;
+}
+.m-block {
+  background: rgba(239, 246, 255, 0.92) !important;
+  border-color: #2563eb !important;
+  color: #1d4ed8 !important;
+}
+
+.wm-chapter-item {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.wm-chapter-item p { color: #475569 !important; }
+
+/* Campfire Gratitude Modal */
+.campfire-panel {
+  width: min(520px, 94vw);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cf-sub {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cf-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.cf-btn:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.cf-status {
+  font-size: 11px;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
 @media (max-width: 760px) {
   .wm-body { grid-template-columns: 1fr; }
 }

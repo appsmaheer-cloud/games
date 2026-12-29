@@ -253,8 +253,9 @@
         <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
         <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
         <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
-        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">🎒 Koleksi [I]</button>
+        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">Koleksi [I]</button>
         <button id="btn-save-shrine" class="hud-btn" type="button" title="Simpan di Prasasti Cahaya (P)">Prasasti [P]</button>
+        <button id="btn-campfire" class="hud-btn" type="button" title="Api Unggun Keluarga — Ajakan Berterima Kasih (C)">Api Unggun [C]</button>
         <button id="btn-arena" class="hud-btn" type="button" title="Mulai Gelombang 4-6-8 &amp; Duel Bos">⚔️</button>
         <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">✚ Sembuh</button>
         <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>
@@ -394,10 +395,35 @@
       <div class="wm-body">
         <canvas id="worldmap-canvas" width="320" height="440"></canvas>
         <div class="wm-missions">
-          <h4>📜 Daftar Misi Panjang (6 Bab)</h4>
+          <h4>Misi Utama Kastil Tua (5 Misi)</h4>
           <div id="wm-chapter-list" class="wm-chapter-list"></div>
+          <h4 style="margin-top:10px">Misi Sampingan Keluarga (3 Misi)</h4>
+          <div id="wm-side-list" class="wm-chapter-list"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- LANGKAH 7 (KASTIL TUA): Modal Api Unggun Keluarga — Ajakan Berterima Kasih [C] -->
+  <div id="campfire-modal" class="keypad-modal hidden">
+    <div class="campfire-panel">
+      <div class="col-header">
+        <div class="col-title-block">
+          <div class="col-title-row">
+            <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 2c1 4-2 6-2 10a4 4 0 0 0 8 0c0-4-3-7-6-10z"/></svg>
+            <h3>Api Unggun Keluarga · Momen Syukur</h3>
+          </div>
+          <p class="cf-sub">Beristirahat sejenak, pulihkan HP &amp; Energi 100%, lalu ucapkan terima kasih kepada keluargamu.</p>
+        </div>
+        <button id="btn-cf-close" class="col-close-btn" type="button">Tutup [C]</button>
+      </div>
+      <div class="cf-prompts" id="cf-prompts">
+        <button type="button" class="cf-btn" data-thanks="Terima kasih Ayah sudah menjaga kami di garis depan!">Terima kasih Ayah sudah menjaga kami di garis depan</button>
+        <button type="button" class="cf-btn" data-thanks="Terima kasih Ibu sudah menyembuhkan &amp; membimbing kami!">Terima kasih Ibu sudah menyembuhkan &amp; membimbing kami</button>
+        <button type="button" class="cf-btn" data-thanks="Terima kasih Anak sudah berani memandu di Dunia Bayang!">Terima kasih Anak sudah berani memandu di Dunia Bayang</button>
+        <button type="button" class="cf-btn" data-thanks="Terima kasih Kakak/Adik sudah kompak membantu tim!">Terima kasih Kakak/Adik sudah kompak membantu tim</button>
+      </div>
+      <div id="cf-status" class="cf-status">Pilih salah satu ucapan terima kasih di atas untuk menyelesaikan Misi Sampingan Api Unggun (+40 XP &amp; +20 Serpihan).</div>
     </div>
   </div>
 
