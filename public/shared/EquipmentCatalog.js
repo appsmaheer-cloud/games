@@ -60,7 +60,10 @@ export const HERO_ROSTER = {
       {
         id: "pedang_perisai",
         name: "Pedang & Perisai Lambang",
+        icon: "⚔️",
+        rarity: "biasa",
         desc: "Seimbang · +12% Pertahanan",
+        source: "Perlengkapan Awal",
         showNodes: ["1H_Sword", "Badge_Shield", "1H_Axe", "Barbarian_Round_Shield"],
         attacks: ["1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Chop"],
         damage: [16, 18, 24],
@@ -70,21 +73,12 @@ export const HERO_ROSTER = {
         defBonus: 0.12,
       },
       {
-        id: "pedang_agung",
-        name: "Senjata Agung 2-Tangan",
-        desc: "Tebasan luas · +25% Serangan",
-        showNodes: ["2H_Sword", "2H_Axe"],
-        attacks: ["2H_Melee_Attack_Slice", "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin"],
-        damage: [19, 22, 28],
-        knockback: [3.2, 3.6, 5.8],
-        range: 2.75,
-        arcCos: -0.05,
-        defBonus: 0.0,
-      },
-      {
         id: "pedang_kembar",
         name: "Senjata Kembar Ksatria",
+        icon: "🗡️",
+        rarity: "langka",
         desc: "Kombo ganda · +18% Serangan",
+        source: "Peti Aula & Teka-Teki",
         showNodes: ["1H_Sword", "1H_Sword_Offhand", "1H_Axe", "1H_Axe_Offhand"],
         attacks: ["Dualwield_Melee_Attack_Slice", "Dualwield_Melee_Attack_Chop", "Dualwield_Melee_Attack_Stab"],
         damage: [17, 20, 26],
@@ -92,6 +86,21 @@ export const HERO_ROSTER = {
         range: 2.3,
         arcCos: 0.1,
         defBonus: 0.04,
+      },
+      {
+        id: "pedang_agung",
+        name: "Senjata Agung 2-Tangan",
+        icon: "🪓",
+        rarity: "legendaris",
+        desc: "Tebasan luas · +25% Serangan",
+        source: "Hadiah Bos & Misi Rahasia",
+        showNodes: ["2H_Sword", "2H_Axe"],
+        attacks: ["2H_Melee_Attack_Slice", "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin"],
+        damage: [19, 22, 28],
+        knockback: [3.2, 3.6, 5.8],
+        range: 2.75,
+        arcCos: -0.05,
+        defBonus: 0.0,
       },
     ],
   },
@@ -122,7 +131,10 @@ export const HERO_ROSTER = {
       {
         id: "tongkat_kitab",
         name: "Tongkat Suci & Kitab Doa",
+        icon: "📖",
+        rarity: "biasa",
         desc: "+30% Kekuatan Sembuh",
+        source: "Perlengkapan Awal",
         showNodes: ["1H_Wand", "Spellbook_open"],
         attacks: ["Spellcast_Shoot", "Spellcast_Raise", "Spellcast_Shoot"],
         damage: [13, 15, 20],
@@ -133,31 +145,37 @@ export const HERO_ROSTER = {
         healPowerMult: 1.3,
       },
       {
-        id: "staf_surya",
-        name: "Staf Surya Agung",
-        desc: "Sinar jarak jauh · +20% Serangan",
-        showNodes: ["2H_Staff"],
-        attacks: ["Spellcast_Shoot", "1H_Melee_Attack_Slice_Horizontal", "Spellcast_Raise"],
-        damage: [22, 25, 34],
-        knockback: [2.4, 2.6, 4.4],
-        range: 2.7,
-        arcCos: 0.18,
-        projectile: "heal_bolt",
-        healPowerMult: 1.05,
-      },
-      {
         id: "kitab_segel",
         name: "Tongkat & Kitab Segel",
+        icon: "📜",
+        rarity: "langka",
         desc: "Cooldown Sembuh lebih cepat",
+        source: "Peti Aula & Teka-Teki",
         showNodes: ["1H_Wand", "Spellbook"],
         attacks: ["Spellcast_Shoot", "Spellcast_Shoot", "Spellcast_Raise"],
-        damage: [19, 22, 30],
+        damage: [16, 19, 24],
         knockback: [2.0, 2.4, 4.0],
         range: 2.5,
         arcCos: 0.2,
         projectile: "heal_bolt",
         healPowerMult: 1.15,
         healCooldown: 5.0,
+      },
+      {
+        id: "staf_surya",
+        name: "Staf Surya Agung",
+        icon: "☀️",
+        rarity: "legendaris",
+        desc: "Sinar jarak jauh · +20% Serangan",
+        source: "Hadiah Bos & Misi Rahasia",
+        showNodes: ["2H_Staff"],
+        attacks: ["Spellcast_Shoot", "1H_Melee_Attack_Slice_Horizontal", "Spellcast_Raise"],
+        damage: [18, 21, 27],
+        knockback: [2.4, 2.6, 4.4],
+        range: 2.7,
+        arcCos: 0.18,
+        projectile: "heal_bolt",
+        healPowerMult: 1.25,
       },
     ],
   },
@@ -198,7 +216,10 @@ export const HERO_ROSTER = {
       {
         id: "staf_kristal",
         name: "Staf Kristal Cahaya",
+        icon: "🪄",
+        rarity: "biasa",
         desc: "Bola cahaya jarak jauh",
+        source: "Perlengkapan Awal",
         showNodes: ["2H_Staff", "1H_Crossbow", "Throwable"],
         attacks: ["Spellcast_Shoot", "1H_Melee_Attack_Slice_Horizontal", "Spellcast_Raise"],
         damage: [15, 17, 22],
@@ -210,13 +231,31 @@ export const HERO_ROSTER = {
       {
         id: "wand_grimoire",
         name: "Tongkat & Kitab Bintang",
+        icon: "✨",
+        rarity: "langka",
         desc: "Sihir kilat · +20% Serangan",
+        source: "Peti Aula & Teka-Teki",
         showNodes: ["1H_Wand", "Spellbook_open", "Knife", "Knife_Offhand"],
         attacks: ["Spellcast_Shoot", "Spellcast_Shoot", "Spellcast_Long"],
-        damage: [24, 28, 39],
+        damage: [18, 21, 27],
         knockback: [2.4, 2.8, 4.8],
         range: 2.65,
         arcCos: 0.2,
+        projectile: "light_bolt",
+      },
+      {
+        id: "staf_gerhana",
+        name: "Staf Gerhana Kembar",
+        icon: "🌙",
+        rarity: "legendaris",
+        desc: "Cahaya & Bayang · +28% Serangan",
+        source: "Hadiah Bos & Misi Rahasia",
+        showNodes: ["2H_Staff", "Spellbook_open"],
+        attacks: ["Spellcast_Shoot", "Spellcast_Raise", "Spellcast_Long"],
+        damage: [20, 23, 30],
+        knockback: [2.6, 3.0, 5.0],
+        range: 2.8,
+        arcCos: 0.22,
         projectile: "light_bolt",
       },
     ],
@@ -248,7 +287,10 @@ export const HERO_ROSTER = {
       {
         id: "busur_berat",
         name: "Busur Silang Penjaga",
+        icon: "🏹",
+        rarity: "biasa",
         desc: "Panah jarak jauh tajam",
+        source: "Perlengkapan Awal",
         showNodes: ["2H_Crossbow"],
         attacks: ["2H_Ranged_Shoot", "1H_Melee_Attack_Slice_Horizontal", "2H_Ranged_Shoot"],
         damage: [15, 18, 23],
@@ -260,10 +302,13 @@ export const HERO_ROSTER = {
       {
         id: "busur_belati",
         name: "Busur Tangan & Belati",
+        icon: "🎯",
+        rarity: "langka",
         desc: "Tembak sambil bergerak lincah",
+        source: "Peti Aula & Teka-Teki",
         showNodes: ["1H_Crossbow", "Knife_Offhand"],
         attacks: ["1H_Ranged_Shoot", "Dualwield_Melee_Attack_Slice", "1H_Ranged_Shoot"],
-        damage: [21, 25, 34],
+        damage: [18, 21, 27],
         knockback: [2.0, 2.4, 4.0],
         range: 2.4,
         arcCos: 0.18,
@@ -272,12 +317,15 @@ export const HERO_ROSTER = {
       {
         id: "belati_kembar",
         name: "Belati Kembar Pengintai",
+        icon: "⚔️",
+        rarity: "legendaris",
         desc: "Kombo jarak dekat kilat",
+        source: "Hadiah Bos & Misi Rahasia",
         showNodes: ["Knife", "Knife_Offhand"],
         attacks: ["Dualwield_Melee_Attack_Slice", "Dualwield_Melee_Attack_Chop", "Dualwield_Melee_Attack_Stab"],
-        damage: [25, 29, 41],
+        damage: [20, 23, 30],
         knockback: [2.3, 2.8, 4.6],
-        range: 2.25,
+        range: 2.35,
         arcCos: 0.12,
       },
     ],
@@ -384,10 +432,19 @@ export const APPEARANCES = {
   },
 };
 
+export const RARITY_META = {
+  biasa: { id: "biasa", label: "Biasa", color: "#cbd5e1", bg: "rgba(148,163,184,0.18)" },
+  langka: { id: "langka", label: "Langka", color: "#38bdf8", bg: "rgba(56,189,248,0.20)" },
+  legendaris: { id: "legendaris", label: "Legendaris", color: "#fbbf24", bg: "rgba(251,191,36,0.22)" },
+};
+
 export const ARMOR_SETS = {
   zirah_kuil: {
     id: "zirah_kuil",
     name: "Zirah Penjelajah Kuil",
+    icon: "🛡️",
+    rarity: "biasa",
+    source: "Perlengkapan Awal",
     desc: "Setelan standar seimbang",
     hpBonus: 0,
     defBonus: 0.05,
@@ -398,22 +455,12 @@ export const ARMOR_SETS = {
     metalness: 0.15,
     roughness: 0.72,
   },
-  zirah_emas: {
-    id: "zirah_emas",
-    name: "Zirah Emas Surya",
-    desc: "+35 Max HP & Tahan Pukul +18%",
-    hpBonus: 35,
-    defBonus: 0.18,
-    speedMult: 0.96,
-    dmgMult: 1.05,
-    emissiveHex: 0xd97706,
-    emissiveIntensity: 0.16,
-    metalness: 0.45,
-    roughness: 0.38,
-  },
   jubah_zamrud: {
     id: "jubah_zamrud",
     name: "Jubah Zamrud Tabib",
+    icon: "🧥",
+    rarity: "langka",
+    source: "Peti Aula & Teka-Teki",
     desc: "+22 Max HP & +30% Efek Sembuh",
     hpBonus: 22,
     defBonus: 0.1,
@@ -428,6 +475,9 @@ export const ARMOR_SETS = {
   zirah_bayang: {
     id: "zirah_bayang",
     name: "Zirah Bayang Ringan",
+    icon: "🌙",
+    rarity: "langka",
+    source: "Peti Dunia Bayang",
     desc: "+14% Kecepatan & +15% Serangan",
     hpBonus: 5,
     defBonus: 0.04,
@@ -438,7 +488,155 @@ export const ARMOR_SETS = {
     metalness: 0.3,
     roughness: 0.48,
   },
+  zirah_emas: {
+    id: "zirah_emas",
+    name: "Zirah Emas Surya",
+    icon: "👑",
+    rarity: "legendaris",
+    source: "Hadiah Bos & Pencapaian",
+    desc: "+35 Max HP & Tahan Pukul +18%",
+    hpBonus: 35,
+    defBonus: 0.18,
+    speedMult: 0.96,
+    dmgMult: 1.05,
+    emissiveHex: 0xd97706,
+    emissiveIntensity: 0.16,
+    metalness: 0.45,
+    roughness: 0.38,
+  },
 };
+
+// === EXPERIENCE & LEVEL 1-30 (Dibagi Rata Seluruh Keluarga) ===
+export const MAX_LEVEL = 30;
+export const MAX_UPGRADE_LEVEL = 5;
+
+export function xpRequiredForLevel(level) {
+  const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(level || 1)));
+  if (lv <= 1) return 0;
+  // Cumulative smooth curve: Lv2=100, Lv3=220, ..., Lv30=10250
+  let total = 0;
+  for (let i = 1; i < lv; i++) {
+    total += 80 + i * 20;
+  }
+  return total;
+}
+
+export function getLevelInfoFromXp(totalXp = 0) {
+  const xp = Math.max(0, Math.floor(Number(totalXp) || 0));
+  let level = 1;
+  while (level < MAX_LEVEL && xp >= xpRequiredForLevel(level + 1)) {
+    level++;
+  }
+  const curFloor = xpRequiredForLevel(level);
+  const nextFloor = level < MAX_LEVEL ? xpRequiredForLevel(level + 1) : curFloor;
+  const intoLevel = xp - curFloor;
+  const span = Math.max(1, nextFloor - curFloor);
+  return {
+    level,
+    xp,
+    maxLevel: MAX_LEVEL,
+    intoLevel,
+    neededForNext: level < MAX_LEVEL ? span : 0,
+    progressPct: level >= MAX_LEVEL ? 100 : Math.min(100, Math.round((intoLevel / span) * 100)),
+  };
+}
+
+export function getUpgradeCost(currentUpgradeLevel = 0) {
+  const lv = Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(currentUpgradeLevel || 0)));
+  if (lv >= MAX_UPGRADE_LEVEL) return 0;
+  return 20 + lv * 15; // 20, 35, 50, 65, 80 Serpihan Cahaya
+}
+
+export function getWeaponUpgradeMult(upgradeLevel = 0) {
+  return 1 + Math.max(0, Math.min(MAX_UPGRADE_LEVEL, upgradeLevel || 0)) * 0.08;
+}
+
+export function getArmorUpgradeHpBonus(upgradeLevel = 0) {
+  return Math.max(0, Math.min(MAX_UPGRADE_LEVEL, upgradeLevel || 0)) * 10;
+}
+
+// === POHON JURUS (6 Jurus per Peran = 24 Jurus Total) ===
+export const SKILL_TREES = {
+  ayah: [
+    { id: "ayah_kokoh", tier: 1, icon: "🛡️", name: "Langkah Kokoh", desc: "+15 Max HP & tangkis lebih mantap", hpBonus: 15, defBonus: 0.04 },
+    { id: "ayah_dorong", tier: 1, icon: "💪", name: "Bahu Pelindung", desc: "+10% kerusakan kombo pedang & kapak", dmgMult: 0.10 },
+    { id: "ayah_tebas", tier: 2, icon: "⚔️", name: "Tebasan Fajar", desc: "+12% kerusakan serangan & dorongan musuh", req: "ayah_dorong", dmgMult: 0.12 },
+    { id: "ayah_benteng", tier: 2, icon: "🏰", name: "Benteng Keluarga", desc: "+25 Max HP & +8% tahan pukul", req: "ayah_kokoh", hpBonus: 25, defBonus: 0.08 },
+    { id: "ayah_serbu", tier: 3, icon: "🔥", name: "Semangat Kepala Keluarga", desc: "+10% kecepatan gerak & +10% serangan", req: "ayah_tebas", speedMult: 0.10, dmgMult: 0.10 },
+    { id: "ayah_surya", tier: 3, icon: "☀️", name: "Perisai Cahaya Agung", desc: "+30 Max HP & +10% energi jurus keluarga", req: "ayah_benteng", hpBonus: 30, energyGainMult: 0.10 },
+  ],
+  ibu: [
+    { id: "ibu_doa", tier: 1, icon: "💚", name: "Doa Penenang", desc: "+20% kekuatan Lingkaran Sembuh [H]", healMult: 0.20 },
+    { id: "ibu_hikmah", tier: 1, icon: "📖", name: "Hikmah Prasasti", desc: "+12 Max HP & +10% serangan sinar", hpBonus: 12, dmgMult: 0.10 },
+    { id: "ibu_cepat", tier: 2, icon: "⏱️", name: "Tangan Cekatan", desc: "Cooldown Sembuh [H] lebih cepat 1,5 detik", req: "ibu_doa", healCdReduce: 1.5 },
+    { id: "ibu_lindungi", tier: 2, icon: "🌿", name: "Kasih Pelindung", desc: "+20 Max HP & +8% tahan pukul", req: "ibu_hikmah", hpBonus: 20, defBonus: 0.08 },
+    { id: "ibu_sinar", tier: 3, icon: "✨", name: "Cahaya Zamrud", desc: "+25% kekuatan Sembuh & +10% kecepatan", req: "ibu_cepat", healMult: 0.25, speedMult: 0.10 },
+    { id: "ibu_rahmat", tier: 3, icon: "🌟", name: "Berkah Keluarga", desc: "+15% serangan & +20% energi jurus keluarga", req: "ibu_lindungi", dmgMult: 0.15, energyGainMult: 0.20 },
+  ],
+  anak: [
+    { id: "anak_lincah", tier: 1, icon: "👟", name: "Langkah Cilik Gesit", desc: "+8% kecepatan gerak & lompat ringan", speedMult: 0.08 },
+    { id: "anak_bintang", tier: 1, icon: "🪄", name: "Percikan Bintang", desc: "+12% kerusakan bola cahaya", dmgMult: 0.12 },
+    { id: "anak_bayang", tier: 2, icon: "🌙", name: "Penjelajah Bayang", desc: "+15 Max HP & +8% tahan pukul di Dunia Bayang", req: "anak_lincah", hpBonus: 15, defBonus: 0.08 },
+    { id: "anak_kristal", tier: 2, icon: "💎", name: "Fokus Kristal", desc: "+14% kerusakan sihir & energi cepat", req: "anak_bintang", dmgMult: 0.14, energyGainMult: 0.12 },
+    { id: "anak_gerhana", tier: 3, icon: "🌌", name: "Cahaya Dua Dunia", desc: "+20 Max HP & +10% kecepatan gerak", req: "anak_bayang", hpBonus: 20, speedMult: 0.10 },
+    { id: "anak_harapan", tier: 3, icon: "⭐", name: "Bintang Harapan", desc: "+18% serangan sihir & +15% energi tim", req: "anak_kristal", dmgMult: 0.18, energyGainMult: 0.15 },
+  ],
+  kakak: [
+    { id: "kakak_bidik", tier: 1, icon: "🎯", name: "Bidikan Jitu", desc: "+12% kerusakan panah & belati", dmgMult: 0.12 },
+    { id: "kakak_angin", tier: 1, icon: "🍃", name: "Langkah Angin", desc: "+9% kecepatan gerak", speedMult: 0.09 },
+    { id: "kakak_kilat", tier: 2, icon: "⚡", name: "Tembakan Beruntun", desc: "+14% kerusakan kombo jarak jauh", req: "kakak_bidik", dmgMult: 0.14 },
+    { id: "kakak_siaga", tier: 2, icon: "🛡️", name: "Pengawal Saudara", desc: "+20 Max HP & +8% tahan pukul", req: "kakak_angin", hpBonus: 20, defBonus: 0.08 },
+    { id: "kakak_elang", tier: 3, icon: "🦅", name: "Mata Elang", desc: "+16% serangan & +12% energi tim", req: "kakak_kilat", dmgMult: 0.16, energyGainMult: 0.12 },
+    { id: "kakak_pelopor", tier: 3, icon: "🏅", name: "Pelopor Keluarga", desc: "+25 Max HP & +10% kecepatan gerak", req: "kakak_siaga", hpBonus: 25, speedMult: 0.10 },
+  ],
+};
+
+export function getSkillTreeForRole(role) {
+  return SKILL_TREES[normalizeRole(role)] || SKILL_TREES.ayah;
+}
+
+export function computeSkillBonuses(role, unlockedSkillIds = []) {
+  const tree = getSkillTreeForRole(role);
+  const set = new Set(Array.isArray(unlockedSkillIds) ? unlockedSkillIds : []);
+  const out = {
+    hpBonus: 0,
+    dmgMult: 1.0,
+    defBonus: 0,
+    speedMult: 1.0,
+    healMult: 1.0,
+    healCdReduce: 0,
+    energyGainMult: 1.0,
+  };
+  for (const sk of tree) {
+    if (!set.has(sk.id)) continue;
+    if (sk.hpBonus) out.hpBonus += sk.hpBonus;
+    if (sk.dmgMult) out.dmgMult += sk.dmgMult;
+    if (sk.defBonus) out.defBonus += sk.defBonus;
+    if (sk.speedMult) out.speedMult += sk.speedMult;
+    if (sk.healMult) out.healMult += sk.healMult;
+    if (sk.healCdReduce) out.healCdReduce += sk.healCdReduce;
+    if (sk.energyGainMult) out.energyGainMult += sk.energyGainMult;
+  }
+  return out;
+}
+
+// === KOSMETIK NON-STAT (Dari Peti, Bos, Misi Rahasia, Pencapaian — 0% Ubah Kekuatan) ===
+export const COSMETIC_CLOAKS = [
+  { id: "aura_default", icon: "✨", name: "Aura Cahaya Standar", rarity: "biasa", source: "Tersedia Sejak Awal", colorHex: 0xfde68a, unlockedByDefault: true },
+  { id: "aura_zamrud", icon: "🌿", name: "Jubah Aura Zamrud", rarity: "langka", source: "Selesaikan Teka-Teki Kuil", colorHex: 0x34d399, achievementId: "ach_puzzle" },
+  { id: "aura_bintang", icon: "🌌", name: "Aura Bintang Bayang", rarity: "langka", source: "Temukan Relik Rahasia / Peti", colorHex: 0x38bdf8, achievementId: "ach_relic" },
+  { id: "aura_surya", icon: "👑", name: "Mahkota Cahaya Raja", rarity: "legendaris", source: "Kalahkan Panglima Kabut Kuno", colorHex: 0xfbbf24, achievementId: "ach_boss" },
+  { id: "aura_kasih", icon: "💛", name: "Lencana Birrul Walidain", rarity: "legendaris", source: "Tolong Teman / Main Keluarga", colorHex: 0xf472b6, achievementId: "ach_revive" },
+];
+
+export const ACHIEVEMENTS = [
+  { id: "ach_first_step", icon: "🏰", name: "Langkah Pertama Keluarga", desc: "Memasuki Kuil Kristal Cahaya bersama keluarga", rewardText: "8 Tampilan Dasar Terbuka" },
+  { id: "ach_combat", icon: "⚔️", name: "Penjaga Pelataran", desc: "Kalahkan musuh bersama dalam gelombang tarung", rewardText: "+25 Serpihan Cahaya" },
+  { id: "ach_puzzle", icon: "🧩", name: "Cendekia Dua Dunia", desc: "Selesaikan teka-teki kerja sama kuil", rewardText: "Buka Jubah Aura Zamrud (Kosmetik)" },
+  { id: "ach_revive", icon: "💚", name: "Saling Menolong", desc: "Tolong anggota keluarga atau sembuhkan tim", rewardText: "Buka Lencana Birrul Walidain (Kosmetik)" },
+  { id: "ach_relic", icon: "🗝️", name: "Penemu Rahasia", desc: "Temukan peti/relik rahasia di kuil", rewardText: "Buka Aura Bintang Bayang (Kosmetik)" },
+  { id: "ach_boss", icon: "👑", name: "Pahlawan Kristal Cahaya", desc: "Kalahkan Panglima Kabut Kuno bersama keluarga", rewardText: "Buka Mahkota Cahaya Raja (Kosmetik)" },
+];
 
 export const CONSUMABLE_ITEMS = {
   ramuan_cahaya: {

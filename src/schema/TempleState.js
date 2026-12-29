@@ -30,6 +30,11 @@ export class PlayerState extends Schema {
     this.weaponId = "";
     this.armorId = "zirah_kuil";
     this.appearanceId = "";
+    this.cosmeticAuraId = "aura_default";
+    this.weaponUpgrade = 0;
+    this.armorUpgrade = 0;
+    this.skillPoints = 0;
+    this.unlockedSkillsJson = "[]";
     this.isBot = false;
     this.activeItemId = "ramuan_cahaya";
     this.itemCharges = 3;
@@ -65,6 +70,11 @@ defineTypes(PlayerState, {
   weaponId: "string",
   armorId: "string",
   appearanceId: "string",
+  cosmeticAuraId: "string",
+  weaponUpgrade: "uint8",
+  armorUpgrade: "uint8",
+  skillPoints: "uint8",
+  unlockedSkillsJson: "string",
   isBot: "boolean",
   activeItemId: "string",
   itemCharges: "uint8",
@@ -209,6 +219,11 @@ export class TempleState extends Schema {
     this.roomCode = "KUIL01";
     this.hallName = "Kuil Kristal Cahaya";
     this.teamEnergy = 100;
+    this.familyLevel = 1;
+    this.familyXp = 0;
+    this.lightShards = 40;
+    this.achievementsJson = '["ach_first_step"]';
+    this.unlockedCosmeticsJson = '["aura_default"]';
     this.wave = 1;
     this.waveTotal = 4;
     this.waveRemaining = 4;
@@ -225,6 +240,11 @@ defineTypes(TempleState, {
   roomCode: "string",
   hallName: "string",
   teamEnergy: "uint8",
+  familyLevel: "uint8",
+  familyXp: "uint16",
+  lightShards: "uint16",
+  achievementsJson: "string",
+  unlockedCosmeticsJson: "string",
   wave: "uint8",
   waveTotal: "uint8",
   waveRemaining: "uint8",

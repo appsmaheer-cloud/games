@@ -21,12 +21,21 @@ import {
   APPEARANCES,
   ARMOR_SETS,
   CONSUMABLE_ITEMS,
+  COSMETIC_CLOAKS,
+  ACHIEVEMENTS,
+  MAX_UPGRADE_LEVEL,
   normalizeRole,
   getHeroSpec,
   getAppearanceSpec,
   getWeaponSpec,
   getArmorSpec,
   getItemSpec,
+  getLevelInfoFromXp,
+  getUpgradeCost,
+  getWeaponUpgradeMult,
+  getArmorUpgradeHpBonus,
+  getSkillTreeForRole,
+  computeSkillBonuses,
 } from "../../public/shared/EquipmentCatalog.js";
 
 const { Room } = colyseus;
@@ -176,6 +185,10 @@ export class TempleRoom extends Room {
     this.setState(new TempleState());
     this.state.roomCode = roomCode;
     this.createdAtIso = new Date().toISOString();
+    this.familyAchievements = new Set(["ach_first_step"]);
+    this.familyCosmetics = new Set(["aura_default"]);
+    this.weaponUpgrades = {};
+    this.armorUpgrades = {};
     liveRooms.set(this.roomId, this);
 
     this.state.puzzle.lightDigit = 4;
@@ -282,6 +295,23 @@ export class TempleRoom extends Room {
 
     this.onMessage("change_appearance", (client, data) => {
       this.applyPlayerLoadout(client.sessionId, { appearanceId: data?.appearanceId });
+    });
+
+    // Langkah 5 (KOLEKSI): Server-authoritative Skill Tree, Weapon/Armor Upgrade & Non-Stat Cosmetics
+    this.onMessage("unlock_skill", (client, data) => {
+      this.handleUnlockSkill(client.sessionId, data?.skillId);
+    });
+
+    this.onMessage("upgrade_weapon", (client, data) => {
+      this.handleUpgradeGear(client.sessionId, "weapon", data?.weaponId);
+    });
+
+    this.onMessage("upgrade_armor", (client, data) => {
+      this.handleUpgradeGear(client.sessionId, "armor", data?.armorId);
+    });
+
+    this.onMessage("equip_cosmetic", (client, data) => {
+      this.handleEquipCosmetic(client.sessionId, data?.cosmeticAuraId);
     });
 
     this.onMessage("cycle_item", (client) => {
@@ -548,6 +578,152 @@ export class TempleRoom extends Room {
     return 1;
   }
 
+  syncFamilyProgressionToAllPlayers() {
+    const info = getLevelInfoFromXp(this.state.familyXp);
+    this.state.familyLevel = info.level;
+    this.state.achievementsJson = JSON.stringify(Array.from(this.familyAchievements));
+    this.state.unlockedCosmeticsJson = JSON.stringify(Array.from(this.familyCosmetics));
+
+    this.state.players.forEach((p, sid) => {
+      const phys = this.bodies.get(sid);
+      const unlocked = Array.isArray(phys?.unlockedSkills) ? phys.unlockedSkills : [];
+      p.level = info.level;
+      p.xp = info.xp;
+      p.skillPoints = Math.max(0, info.level - unlocked.length);
+      p.unlockedSkillsJson = JSON.stringify(unlocked);
+      p.weaponUpgrade = this.weaponUpgrades[p.weaponId] || 0;
+      p.armorUpgrade = this.armorUpgrades[p.armorId] || 0;
+      const newMaxHp = this.computePlayerMaxHp(p.role, p.armorId, p.armorUpgrade, unlocked);
+      if (newMaxHp !== p.maxHp) {
+        const ratio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+        p.maxHp = newMaxHp;
+        if (!p.downed) p.hp = Math.min(p.maxHp, Math.max(1, Math.round(p.maxHp * ratio)));
+      }
+      if (phys?.email) {
+        store.updateUserProgress(phys.email, {
+          setXp: info.xp,
+          lightShards: this.state.lightShards,
+          unlockedSkills: unlocked,
+          weaponUpgrades: this.weaponUpgrades,
+          armorUpgrades: this.armorUpgrades,
+          achievements: Array.from(this.familyAchievements),
+          unlockedCosmetics: Array.from(this.familyCosmetics),
+          cosmeticAuraId: p.cosmeticAuraId,
+        });
+      }
+    });
+  }
+
+  awardFamilyXpAndShards(xpGain = 0, shardGain = 0, reason = "", achievementId = null) {
+    const prevLv = this.state.familyLevel || 1;
+    if (xpGain > 0) this.state.familyXp = Math.min(60000, (this.state.familyXp || 0) + Math.round(xpGain));
+    if (shardGain > 0) this.state.lightShards = Math.min(60000, (this.state.lightShards || 0) + Math.round(shardGain));
+
+    let unlockedCosmeticName = "";
+    if (achievementId && ACHIEVEMENTS.some((a) => a.id === achievementId)) {
+      if (!this.familyAchievements.has(achievementId)) {
+        this.familyAchievements.add(achievementId);
+        for (const c of COSMETIC_CLOAKS) {
+          if (c.achievementId === achievementId && !this.familyCosmetics.has(c.id)) {
+            this.familyCosmetics.add(c.id);
+            unlockedCosmeticName = c.name;
+          }
+        }
+      }
+    }
+
+    this.syncFamilyProgressionToAllPlayers();
+    const newLv = this.state.familyLevel;
+
+    if (newLv > prevLv) {
+      this.broadcast("puzzle_notice", {
+        text: `🎉 Naik Level Keluarga ke Lv.${newLv}! Seluruh anggota mendapat +1 Poin Jurus di Buku Koleksi [I].`,
+      });
+    } else if (unlockedCosmeticName) {
+      this.broadcast("puzzle_notice", {
+        text: `✨ Pencapaian Terbuka! Kosmetik baru: ${unlockedCosmeticName} (buka Koleksi [I]).`,
+      });
+    } else if (reason && (xpGain > 0 || shardGain > 0)) {
+      this.broadcast("collection_event", {
+        xpGain,
+        shardGain,
+        reason,
+        familyLevel: newLv,
+        familyXp: this.state.familyXp,
+        lightShards: this.state.lightShards,
+      });
+    }
+  }
+
+  handleUnlockSkill(sessionId, skillId) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys) return;
+    const tree = getSkillTreeForRole(player.role);
+    const spec = tree.find((s) => s.id === skillId);
+    if (!spec) return;
+    if (!Array.isArray(phys.unlockedSkills)) phys.unlockedSkills = [];
+    if (phys.unlockedSkills.includes(spec.id)) return;
+    if (spec.req && !phys.unlockedSkills.includes(spec.req)) {
+      phys.client?.send("puzzle_notice", { text: "Buka jurus sebelumnya di pohon jurus terlebih dahulu." });
+      return;
+    }
+    if (player.skillPoints <= 0) {
+      phys.client?.send("puzzle_notice", { text: "Poin Jurus belum cukup — kumpulkan XP Keluarga dari tarung & teka-teki!" });
+      return;
+    }
+    phys.unlockedSkills.push(spec.id);
+    this.syncFamilyProgressionToAllPlayers();
+    phys.client?.send("puzzle_notice", { text: `🌟 Jurus dibuka: ${spec.icon} ${spec.name} (${spec.desc})` });
+  }
+
+  handleUpgradeGear(sessionId, kind, targetId) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys) return;
+    const id = String(targetId || (kind === "weapon" ? player.weaponId : player.armorId));
+    const map = kind === "weapon" ? this.weaponUpgrades : this.armorUpgrades;
+    const curLv = map[id] || 0;
+    if (curLv >= MAX_UPGRADE_LEVEL) {
+      phys.client?.send("puzzle_notice", { text: "Perlengkapan ini sudah mencapai tingkat maksimal (+5)!" });
+      return;
+    }
+    const cost = getUpgradeCost(curLv);
+    if ((this.state.lightShards || 0) < cost) {
+      phys.client?.send("puzzle_notice", { text: `Serpihan Cahaya kurang (${this.state.lightShards}/${cost}). Kalahkan musuh atau selesaikan teka-teki!` });
+      return;
+    }
+    this.state.lightShards -= cost;
+    map[id] = curLv + 1;
+    this.syncFamilyProgressionToAllPlayers();
+    phys.client?.send("puzzle_notice", {
+      text: `⚒️ Berhasil tingkatkan ${kind === "weapon" ? "Senjata" : "Zirah"} ke +${curLv + 1}!`,
+    });
+  }
+
+  handleEquipCosmetic(sessionId, cosmeticAuraId) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys) return;
+    const id = String(cosmeticAuraId || "aura_default");
+    if (!this.familyCosmetics.has(id)) {
+      phys.client?.send("puzzle_notice", { text: "Kosmetik ini belum terbuka. Selesaikan pencapaian untuk membukanya!" });
+      return;
+    }
+    // Kosmetik HANYA mengubah tampilan visual, TIDAK mengubah stat kekuatan sedikit pun!
+    player.cosmeticAuraId = id;
+    if (phys.email) {
+      store.updateUserProgress(phys.email, { cosmeticAuraId: id });
+    }
+    this.broadcast("combat_event", {
+      type: "equip_changed",
+      playerId: sessionId,
+      x: player.x,
+      y: player.y + 1.0,
+      z: player.z,
+    });
+  }
+
   persistProgressAndReward(xpGain = 30) {
     const pz = this.state.puzzle;
     pz.chapter = this.computeChapter();
@@ -564,19 +740,16 @@ export class TempleRoom extends Room {
         bossDefeated: pz.bossDefeated,
       });
     }
+    const ach = pz.bossDefeated ? "ach_boss" : pz.courtyardGateOpen || pz.mirrorSolved ? "ach_puzzle" : null;
+    this.awardFamilyXpAndShards(xpGain, Math.max(12, Math.round(xpGain * 0.4)), "Misi & Teka-Teki", ach);
     this.bodies.forEach((phys, sid) => {
       const p = this.state.players.get(sid);
       if (phys.email && p) {
-        const updated = store.updateUserProgress(phys.email, {
-          addXp: xpGain,
+        store.updateUserProgress(phys.email, {
           chapterReached: pz.chapter,
           lastRoomCode: this.state.roomCode,
           preferredRole: p.role,
         });
-        if (updated) {
-          p.level = updated.level;
-          p.xp = updated.xp;
-        }
       }
     });
   }
@@ -1083,11 +1256,18 @@ export class TempleRoom extends Room {
     else this.spawnZoneEnemies("courtyard");
   }
 
-  computePlayerMaxHp(role, armorId) {
+  computePlayerMaxHp(role, armorId, armorUpgrade = 0, unlockedSkills = []) {
     const hero = getHeroSpec(role);
     const armor = getArmorSpec(armorId);
     const relicBonus = this.state.puzzle.secretRelicFound ? 25 : 0;
-    return hero.baseHp + armor.hpBonus + relicBonus;
+    const skillBonuses = computeSkillBonuses(role, unlockedSkills);
+    return (
+      hero.baseHp +
+      armor.hpBonus +
+      getArmorUpgradeHpBonus(armorUpgrade) +
+      skillBonuses.hpBonus +
+      relicBonus
+    );
   }
 
   applyPlayerLoadout(sessionId, patch = {}) {
@@ -1101,6 +1281,7 @@ export class TempleRoom extends Room {
     if (patch.weaponId && hero.weapons.some((w) => w.id === patch.weaponId)) {
       if (player.weaponId !== patch.weaponId) {
         player.weaponId = patch.weaponId;
+        player.weaponUpgrade = this.weaponUpgrades[player.weaponId] || 0;
         equipChanged = true;
       }
     }
@@ -1109,7 +1290,13 @@ export class TempleRoom extends Room {
       if (player.armorId !== patch.armorId) {
         const oldRatio = player.maxHp > 0 ? player.hp / player.maxHp : 1;
         player.armorId = patch.armorId;
-        player.maxHp = this.computePlayerMaxHp(player.role, player.armorId);
+        player.armorUpgrade = this.armorUpgrades[player.armorId] || 0;
+        player.maxHp = this.computePlayerMaxHp(
+          player.role,
+          player.armorId,
+          player.armorUpgrade,
+          phys.unlockedSkills || []
+        );
         player.hp = player.downed ? 0 : Math.max(1, Math.round(player.maxHp * oldRatio));
         equipChanged = true;
       }
@@ -1169,9 +1356,12 @@ export class TempleRoom extends Room {
 
     const weapon = getWeaponSpec(player.role, player.weaponId);
     const armor = getArmorSpec(player.armorId);
-    const healAmount = Math.round(48 * (weapon.healPowerMult || 1.0) * (armor.healMult || 1.0));
+    const skillBonuses = computeSkillBonuses(player.role, phys.unlockedSkills || []);
+    const healAmount = Math.round(
+      48 * (weapon.healPowerMult || 1.0) * (armor.healMult || 1.0) * (skillBonuses.healMult || 1.0)
+    );
 
-    phys.healCooldownTimer = weapon.healCooldown || 6.5;
+    phys.healCooldownTimer = Math.max(2.5, (weapon.healCooldown || 6.5) - (skillBonuses.healCdReduce || 0));
     player.healCooldown = Math.ceil(phys.healCooldownTimer);
     phys.coopTimer = 0.52;
     phys.actionAnim = "heal_cast";
@@ -1206,6 +1396,10 @@ export class TempleRoom extends Room {
         healedCount++;
       }
     });
+
+    if (healedCount > 0) {
+      this.awardFamilyXpAndShards(20, 8, "Menolong Keluarga", "ach_revive");
+    }
 
     this.broadcast("combat_event", {
       type: "heal_wave",
@@ -1627,7 +1821,45 @@ export class TempleRoom extends Room {
       inventory[k] = spec.initialCharges;
     }
 
-    const maxHp = this.computePlayerMaxHp(role, chosenArmorId);
+    // Hydrate room shared family progression from joining account if higher
+    if (accountProfile) {
+      if ((accountProfile.xp || 0) > this.state.familyXp) {
+        this.state.familyXp = accountProfile.xp;
+      }
+      if ((accountProfile.lightShards || 0) > this.state.lightShards) {
+        this.state.lightShards = accountProfile.lightShards;
+      }
+      if (Array.isArray(accountProfile.achievements)) {
+        accountProfile.achievements.forEach((a) => this.familyAchievements.add(a));
+      }
+      if (Array.isArray(accountProfile.unlockedCosmetics)) {
+        accountProfile.unlockedCosmetics.forEach((c) => this.familyCosmetics.add(c));
+      }
+      if (accountProfile.weaponUpgrades && typeof accountProfile.weaponUpgrades === "object") {
+        for (const [k, v] of Object.entries(accountProfile.weaponUpgrades)) {
+          this.weaponUpgrades[k] = Math.max(this.weaponUpgrades[k] || 0, Number(v) || 0);
+        }
+      }
+      if (accountProfile.armorUpgrades && typeof accountProfile.armorUpgrades === "object") {
+        for (const [k, v] of Object.entries(accountProfile.armorUpgrades)) {
+          this.armorUpgrades[k] = Math.max(this.armorUpgrades[k] || 0, Number(v) || 0);
+        }
+      }
+    }
+
+    const unlockedSkills = Array.isArray(accountProfile?.unlockedSkills)
+      ? accountProfile.unlockedSkills.filter((id) =>
+          getSkillTreeForRole(role).some((s) => s.id === id)
+        )
+      : [];
+    const armorUp = this.armorUpgrades[chosenArmorId] || 0;
+    const weaponUp = this.weaponUpgrades[chosenWeapon.id] || 0;
+    const famInfo = getLevelInfoFromXp(this.state.familyXp);
+    this.state.familyLevel = famInfo.level;
+    this.state.achievementsJson = JSON.stringify(Array.from(this.familyAchievements));
+    this.state.unlockedCosmeticsJson = JSON.stringify(Array.from(this.familyCosmetics));
+
+    const maxHp = this.computePlayerMaxHp(role, chosenArmorId, armorUp, unlockedSkills);
 
     const player = new PlayerState();
     player.id = client.sessionId;
@@ -1637,6 +1869,13 @@ export class TempleRoom extends Room {
     player.appearanceId = chosenAppearance.id;
     player.weaponId = chosenWeapon.id;
     player.armorId = chosenArmorId;
+    player.cosmeticAuraId = this.familyCosmetics.has(accountProfile?.cosmeticAuraId)
+      ? accountProfile.cosmeticAuraId
+      : "aura_default";
+    player.weaponUpgrade = weaponUp;
+    player.armorUpgrade = armorUp;
+    player.unlockedSkillsJson = JSON.stringify(unlockedSkills);
+    player.skillPoints = Math.max(0, famInfo.level - unlockedSkills.length);
     player.activeItemId = chosenItemId;
     player.itemCharges = inventory[chosenItemId];
     player.x = spawn.x;
@@ -1647,8 +1886,8 @@ export class TempleRoom extends Room {
     player.anim = "idle";
     player.hp = maxHp;
     player.maxHp = maxHp;
-    player.level = accountProfile?.level || 1;
-    player.xp = accountProfile?.xp || 0;
+    player.level = famInfo.level;
+    player.xp = famInfo.xp;
     this.state.players.set(client.sessionId, player);
 
     const centerY = spawn.y + MOVE_CONFIG.capsuleHalfHeight + MOVE_CONFIG.capsuleRadius;
@@ -1674,6 +1913,7 @@ export class TempleRoom extends Room {
     this.bodies.set(client.sessionId, {
       client,
       email: accountProfile?.email || null,
+      unlockedSkills,
       body,
       collider,
       controller,
@@ -1820,6 +2060,13 @@ export class TempleRoom extends Room {
       this.state.enemiesDefeated += 1;
       if (this.state.waveRemaining > 0) this.state.waveRemaining -= 1;
 
+      // Award Shared Family XP & Light Shards on every defeated enemy (all family members level up together!)
+      if (actor.kind === "boss") {
+        this.awardFamilyXpAndShards(160, 50, "Bos Dikalahkan!", "ach_boss");
+      } else {
+        this.awardFamilyXpAndShards(18, 10, "Musuh Kalah", "ach_combat");
+      }
+
       // Spawn next queued enemy immediately while staying <= MAX_ACTIVE_ENEMIES (6)!
       this.drainWaveQueue();
 
@@ -1950,8 +2197,12 @@ export class TempleRoom extends Room {
   performPlayerStrike(sessionId, player, phys) {
     const weapon = getWeaponSpec(player.role, player.weaponId);
     const armor = getArmorSpec(player.armorId);
+    const skillBonuses = computeSkillBonuses(player.role, phys.unlockedSkills || []);
+    const upMult = getWeaponUpgradeMult(player.weaponUpgrade || 0);
     const idx = Math.min(Math.max(phys.comboStep - 1, 0), 2);
-    const dmg = Math.round((weapon.damage[idx] || 24) * (armor.dmgMult || 1.0));
+    const dmg = Math.round(
+      (weapon.damage[idx] || 24) * (armor.dmgMult || 1.0) * upMult * skillBonuses.dmgMult
+    );
     const knock = weapon.knockback[idx] || 3.0;
 
     let aimYaw = player.yaw;

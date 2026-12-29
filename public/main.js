@@ -13,10 +13,23 @@ import {
   CORE_ROLES,
   HERO_ROSTER,
   APPEARANCES,
+  ARMOR_SETS,
+  RARITY_META,
+  COSMETIC_CLOAKS,
+  ACHIEVEMENTS,
+  MAX_UPGRADE_LEVEL,
   normalizeRole,
   getHeroSpec,
   getAppearancesForRole,
   getAppearanceSpec,
+  getWeaponSpec,
+  getArmorSpec,
+  getLevelInfoFromXp,
+  getUpgradeCost,
+  getWeaponUpgradeMult,
+  getArmorUpgradeHpBonus,
+  getSkillTreeForRole,
+  computeSkillBonuses,
 } from "/shared/EquipmentCatalog.js";
 
 const sfx = new SoundEngine();
@@ -100,6 +113,19 @@ const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas.getContext("2d");
 
 const worldmapModal = document.getElementById("worldmap-modal");
+const hudFamilyLv = document.getElementById("hud-family-lv");
+const btnCollection = document.getElementById("btn-collection");
+const collectionModal = document.getElementById("collection-modal");
+const btnColClose = document.getElementById("btn-col-close");
+const colLvBadge = document.getElementById("col-lv-badge");
+const colXpFill = document.getElementById("col-xp-fill");
+const colXpText = document.getElementById("col-xp-text");
+const colShardsBadge = document.getElementById("col-shards-badge");
+const colSpBadge = document.getElementById("col-sp-badge");
+const colPreviewCanvas = document.getElementById("col-preview-canvas");
+const colStatSummary = document.getElementById("col-stat-summary");
+const colTabContent = document.getElementById("col-tab-content");
+const colTabBtns = Array.from(document.querySelectorAll(".col-tab"));
 const worldmapCanvas = document.getElementById("worldmap-canvas");
 const worldmapCtx = worldmapCanvas.getContext("2d");
 const wmChapterList = document.getElementById("wm-chapter-list");
@@ -1282,6 +1308,8 @@ window.addEventListener("keydown", (e) => {
     room?.send("toggle_shadow");
   } else if (e.code === "KeyM" && !isRepeat) {
     toggleWorldMap();
+  } else if (e.code === "KeyI" && !isRepeat) {
+    toggleCollectionModal();
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1670,6 +1698,13 @@ function renderHudState() {
       bossTag.classList.toggle("shielded", Boolean(pz.bossShield));
     }
     sfx.setAtmosphere(pz.bossActive ? "boss" : inShadow ? "shadow" : "light");
+  }
+
+  if (hudFamilyLv) {
+    hudFamilyLv.textContent = `Lv.${room.state.familyLevel || 1} · ✨${room.state.lightShards ?? 0}`;
+  }
+  if (collectionModal && !collectionModal.classList.contains("hidden")) {
+    renderCollectionModal();
   }
 
   if (hudWave) {
@@ -2126,6 +2161,7 @@ function animate(now) {
 
   if (qualityMode === "high") composer.render();
   else renderer.render(scene, camera);
+  renderColPreviewFrame(dt);
 
   fpsFrames++;
   const fpsElapsedSec = (now - fpsLastStamp) / 1000;
@@ -2233,6 +2269,408 @@ async function boot() {
     if (btnGuestPlay) btnGuestPlay.disabled = false;
   }
 }
+
+// === LANGKAH 5 (KOLEKSI): Buku Koleksi, Inventaris, Pohon Jurus & Pratinjau 3D ===
+let activeColTab = "inventory";
+let colPreviewRenderer = null;
+let colPreviewScene = null;
+let colPreviewCamera = null;
+let colPreviewRig = null;
+let colPreviewAuraRing = null;
+let colPreviewKey = "";
+let colPreviewYaw = 0.25;
+let colPreviewDragging = false;
+let colPreviewLastX = 0;
+
+function ensureColPreview3D() {
+  if (colPreviewRenderer || !colPreviewCanvas) return;
+  try {
+    colPreviewRenderer = new THREE.WebGLRenderer({
+      canvas: colPreviewCanvas,
+      alpha: true,
+      antialias: true,
+    });
+    colPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    colPreviewRenderer.setSize(colPreviewCanvas.clientWidth || 220, colPreviewCanvas.clientHeight || 220, false);
+
+    colPreviewScene = new THREE.Scene();
+    colPreviewCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
+    colPreviewCamera.position.set(0, 1.45, 3.6);
+    colPreviewCamera.lookAt(0, 0.9, 0);
+
+    colPreviewScene.add(new THREE.HemisphereLight(0xfff1d6, 0x3b334f, 1.4));
+    const keyLight = new THREE.DirectionalLight(0xffdf9e, 2.2);
+    keyLight.position.set(2.5, 4.5, 3.2);
+    colPreviewScene.add(keyLight);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.9);
+    rim.position.set(-2.5, 2.4, -2.5);
+    colPreviewScene.add(rim);
+
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.98, 0.2, 24),
+      new THREE.MeshStandardMaterial({ color: 0x4b4356, roughness: 0.6, metalness: 0.2 })
+    );
+    ped.position.y = -0.1;
+    colPreviewScene.add(ped);
+
+    colPreviewAuraRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: getAdditiveGlowTexture(),
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    colPreviewAuraRing.position.y = 0.02;
+    colPreviewScene.add(colPreviewAuraRing);
+
+    colPreviewCanvas.addEventListener("pointerdown", (e) => {
+      colPreviewDragging = true;
+      colPreviewLastX = e.clientX;
+      colPreviewCanvas.setPointerCapture?.(e.pointerId);
+    });
+    colPreviewCanvas.addEventListener("pointermove", (e) => {
+      if (!colPreviewDragging) return;
+      colPreviewYaw += (e.clientX - colPreviewLastX) * 0.015;
+      colPreviewLastX = e.clientX;
+    });
+    const endDrag = () => { colPreviewDragging = false; };
+    colPreviewCanvas.addEventListener("pointerup", endDrag);
+    colPreviewCanvas.addEventListener("pointercancel", endDrag);
+  } catch (err) {
+    console.warn("3D Preview fallback:", err?.message || err);
+  }
+}
+
+function syncColPreviewRig(me) {
+  if (!me || !colPreviewScene) return;
+  const key = `${me.role}|${me.appearanceId}|${me.weaponId}|${me.armorId}`;
+  const auraSpec = COSMETIC_CLOAKS.find((c) => c.id === me.cosmeticAuraId) || COSMETIC_CLOAKS[0];
+  if (colPreviewAuraRing) {
+    colPreviewAuraRing.material.color.setHex(auraSpec.colorHex || 0xfde68a);
+  }
+  if (colPreviewKey === key && colPreviewRig) return;
+  colPreviewKey = key;
+  if (colPreviewRig) {
+    colPreviewScene.remove(colPreviewRig.root);
+    colPreviewRig.dispose();
+  }
+  colPreviewRig = new CharacterRig(me.role, me.name, false, me.weaponId, me.armorId, me.appearanceId);
+  colPreviewRig.root.position.set(0, 0, 0);
+  colPreviewRig.serverPos.set(0, 0, 0);
+  colPreviewRig.initialized = true;
+  colPreviewRig.plate.sprite.visible = false;
+  colPreviewScene.add(colPreviewRig.root);
+}
+
+function renderColPreviewFrame(dt) {
+  if (!colPreviewRenderer || !collectionModal || collectionModal.classList.contains("hidden")) return;
+  const w = colPreviewCanvas.clientWidth || 220;
+  const h = colPreviewCanvas.clientHeight || 220;
+  if (colPreviewCanvas.width !== w || colPreviewCanvas.height !== h) {
+    colPreviewRenderer.setSize(w, h, false);
+    colPreviewCamera.aspect = w / Math.max(1, h);
+    colPreviewCamera.updateProjectionMatrix();
+  }
+  if (!colPreviewDragging) colPreviewYaw += dt * 0.65;
+  if (colPreviewRig) {
+    colPreviewRig.serverYaw = colPreviewYaw;
+    colPreviewRig.model.rotation.y = colPreviewYaw;
+    colPreviewRig.update(dt, performance.now() * 0.001, false);
+  }
+  if (colPreviewAuraRing) colPreviewAuraRing.rotation.z -= dt * 0.5;
+  colPreviewRenderer.render(colPreviewScene, colPreviewCamera);
+}
+
+function parseJsonArray(str, fallback = []) {
+  try {
+    const arr = JSON.parse(str || "[]");
+    return Array.isArray(arr) ? arr : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function toggleCollectionModal(forceState) {
+  if (!collectionModal || !room) return;
+  const open = typeof forceState === "boolean" ? forceState : collectionModal.classList.contains("hidden");
+  collectionModal.classList.toggle("hidden", !open);
+  if (open) {
+    ensureColPreview3D();
+    renderCollectionModal();
+  }
+}
+
+btnCollection?.addEventListener("click", () => toggleCollectionModal());
+btnColClose?.addEventListener("click", () => toggleCollectionModal(false));
+colTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeColTab = btn.dataset.coltab || "inventory";
+    colTabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+    renderCollectionModal();
+  });
+});
+
+function renderCollectionModal() {
+  if (!room || !colTabContent) return;
+  const me = room.state.players.get(room.sessionId);
+  if (!me) return;
+
+  const lvInfo = getLevelInfoFromXp(room.state.familyXp || 0);
+  const shards = room.state.lightShards ?? 0;
+  const unlockedSkills = parseJsonArray(me.unlockedSkillsJson, []);
+  const achievements = parseJsonArray(room.state.achievementsJson, ["ach_first_step"]);
+  const unlockedCosmetics = parseJsonArray(room.state.unlockedCosmeticsJson, ["aura_default"]);
+  const skillBonuses = computeSkillBonuses(me.role, unlockedSkills);
+
+  if (colLvBadge) colLvBadge.textContent = `Lv.${lvInfo.level} / ${lvInfo.maxLevel}`;
+  if (colXpFill) colXpFill.style.width = `${lvInfo.progressPct}%`;
+  if (colXpText) {
+    colXpText.textContent =
+      lvInfo.level >= lvInfo.maxLevel
+        ? `${lvInfo.xp} XP · MAKSIMAL (Dibagi Rata)`
+        : `${lvInfo.intoLevel} / ${lvInfo.neededForNext} XP · Total ${lvInfo.xp} XP (Dibagi Rata)`;
+  }
+  if (colShardsBadge) colShardsBadge.textContent = `✨ ${shards} Serpihan`;
+  if (colSpBadge) colSpBadge.textContent = `🌟 ${me.skillPoints || 0} Poin Jurus`;
+
+  syncColPreviewRig(me);
+
+  const hero = getHeroSpec(me.role);
+  const wep = getWeaponSpec(me.role, me.weaponId);
+  const arm = getArmorSpec(me.armorId);
+  const upDmg = Math.round(
+    (wep.damage[0] || 16) * (arm.dmgMult || 1) * getWeaponUpgradeMult(me.weaponUpgrade || 0) * skillBonuses.dmgMult
+  );
+  if (colStatSummary) {
+    colStatSummary.innerHTML = `
+      <div><strong>${me.name}</strong> (${hero.label} · ${hero.badge})</div>
+      <div>❤️ Max HP: <strong>${me.maxHp}</strong> · ⚔️ Serangan: <strong>${upDmg}</strong></div>
+      <div>⚒️ Senjata <strong>+${me.weaponUpgrade || 0}</strong> · Zirah <strong>+${me.armorUpgrade || 0}</strong></div>
+      <div style="color:#94a3b8;font-size:10px">🎨 Kosmetik murni visual (0% ubah stat)</div>
+    `;
+  }
+
+  colTabContent.innerHTML = "";
+
+  if (activeColTab === "inventory") {
+    const t1 = document.createElement("div");
+    t1.className = "col-section-title";
+    t1.textContent = `⚔️ Senjata ${hero.label} (Biasa · Langka · Legendaris)`;
+    colTabContent.appendChild(t1);
+
+    const wGrid = document.createElement("div");
+    wGrid.className = "col-grid";
+    hero.weapons.forEach((w) => {
+      const isEq = me.weaponId === w.id;
+      const rMeta = RARITY_META[w.rarity] || RARITY_META.biasa;
+      const upLv = isEq ? me.weaponUpgrade || 0 : 0;
+      const cost = getUpgradeCost(upLv);
+      const card = document.createElement("div");
+      card.className = "col-card" + (isEq ? " equipped" : "");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span>${w.icon || "⚔️"}</span><span>${w.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
+          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+        </div>
+        <div class="col-card-desc">${w.desc}</div>
+        <div class="col-card-src">Sumber: ${w.source || "Kuil Kuno"}</div>
+        <div class="col-card-actions">
+          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-w="${w.id}">${isEq ? "✓ Dipakai" : "Pakai"}</button>
+          ${
+            isEq
+              ? `<button type="button" class="col-act-btn primary" data-up-w="${w.id}" ${
+                  upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
+                }>${upLv >= MAX_UPGRADE_LEVEL ? "MAKS +5" : `⚒️ +${upLv + 1} (✨${cost})`}</button>`
+              : ""
+          }
+        </div>
+      `;
+      wGrid.appendChild(card);
+    });
+    colTabContent.appendChild(wGrid);
+
+    const t2 = document.createElement("div");
+    t2.className = "col-section-title";
+    t2.textContent = "🛡️ Zirah & Jubah Pelindung (Bisa Ditingkatkan)";
+    colTabContent.appendChild(t2);
+
+    const aGrid = document.createElement("div");
+    aGrid.className = "col-grid";
+    Object.values(ARMOR_SETS).forEach((a) => {
+      const isEq = me.armorId === a.id;
+      const rMeta = RARITY_META[a.rarity] || RARITY_META.biasa;
+      const upLv = isEq ? me.armorUpgrade || 0 : 0;
+      const cost = getUpgradeCost(upLv);
+      const card = document.createElement("div");
+      card.className = "col-card" + (isEq ? " equipped" : "");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span>${a.icon || "🛡️"}</span><span>${a.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
+          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+        </div>
+        <div class="col-card-desc">${a.desc}</div>
+        <div class="col-card-src">Sumber: ${a.source || "Kuil Kuno"}</div>
+        <div class="col-card-actions">
+          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-a="${a.id}">${isEq ? "✓ Dipakai" : "Pakai"}</button>
+          ${
+            isEq
+              ? `<button type="button" class="col-act-btn primary" data-up-a="${a.id}" ${
+                  upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
+                }>${upLv >= MAX_UPGRADE_LEVEL ? "MAKS +5" : `⚒️ +${upLv + 1} (✨${cost})`}</button>`
+              : ""
+          }
+        </div>
+      `;
+      aGrid.appendChild(card);
+    });
+    colTabContent.appendChild(aGrid);
+
+    colTabContent.querySelectorAll("[data-equip-w]").forEach((b) =>
+      b.addEventListener("click", () => room.send("change_loadout", { weaponId: b.dataset.equipW }))
+    );
+    colTabContent.querySelectorAll("[data-up-w]").forEach((b) =>
+      b.addEventListener("click", () => room.send("upgrade_weapon", { weaponId: b.dataset.upW }))
+    );
+    colTabContent.querySelectorAll("[data-equip-a]").forEach((b) =>
+      b.addEventListener("click", () => room.send("change_loadout", { armorId: b.dataset.equipA }))
+    );
+    colTabContent.querySelectorAll("[data-up-a]").forEach((b) =>
+      b.addEventListener("click", () => room.send("upgrade_armor", { armorId: b.dataset.upA }))
+    );
+  } else if (activeColTab === "skills") {
+    const t = document.createElement("div");
+    t.className = "col-section-title";
+    t.textContent = `🌟 Pohon Jurus ${hero.label} (6 Jurus · Buka dengan Poin Level)`;
+    colTabContent.appendChild(t);
+
+    const grid = document.createElement("div");
+    grid.className = "col-grid";
+    const tree = getSkillTreeForRole(me.role);
+    tree.forEach((sk) => {
+      const isUnlocked = unlockedSkills.includes(sk.id);
+      const reqMet = !sk.req || unlockedSkills.includes(sk.req);
+      const canBuy = !isUnlocked && reqMet && (me.skillPoints || 0) > 0;
+      const reqName = sk.req ? tree.find((x) => x.id === sk.req)?.name : "";
+      const card = document.createElement("div");
+      card.className = "col-card" + (isUnlocked ? " unlocked" : !reqMet ? " locked" : "");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span>${sk.icon}</span><span>${sk.name}</span></div>
+          <span class="col-rarity" style="color:#bae6fd;background:rgba(56,189,248,0.18)">Tingkat ${sk.tier}</span>
+        </div>
+        <div class="col-card-desc">${sk.desc}</div>
+        ${reqName ? `<div class="col-card-src">Syarat: ${reqName}</div>` : `<div class="col-card-src">Jurus Dasar Peran</div>`}
+        <div class="col-card-actions">
+          <button type="button" class="col-act-btn ${canBuy ? "primary" : ""}" data-unlock-sk="${sk.id}" ${
+        canBuy ? "" : "disabled"
+      }>${isUnlocked ? "✓ Terbuka" : !reqMet ? "🔒 Terkunci" : "Buka (1 Poin)"}</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    colTabContent.appendChild(grid);
+
+    colTabContent.querySelectorAll("[data-unlock-sk]").forEach((b) =>
+      b.addEventListener("click", () => room.send("unlock_skill", { skillId: b.dataset.unlockSk }))
+    );
+  } else if (activeColTab === "cosmetics") {
+    const t1 = document.createElement("div");
+    t1.className = "col-section-title";
+    t1.textContent = "🧥 Tampilan & Kostum Peran (Kosmetik Murni · 0% Ubah Kekuatan)";
+    colTabContent.appendChild(t1);
+
+    const g1 = document.createElement("div");
+    g1.className = "col-grid";
+    getAppearancesForRole(me.role).forEach((app) => {
+      const isEq = me.appearanceId === app.id;
+      const card = document.createElement("div");
+      card.className = "col-card" + (isEq ? " equipped" : "");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span class="cs-app-swatch" style="background:${app.swatch}"></span><span>${app.name}</span></div>
+          <span class="col-rarity" style="color:#a7f3d0;background:rgba(16,185,129,0.18)">Kosmetik</span>
+        </div>
+        <div class="col-card-desc">Skin, helm, dan jubah karakter. Tidak mengubah HP atau serangan.</div>
+        <div class="col-card-actions">
+          <button type="button" class="col-act-btn ${isEq ? "" : "primary"}" data-equip-app="${app.id}">${isEq ? "✓ Dipakai" : "Pakai Tampilan"}</button>
+        </div>
+      `;
+      g1.appendChild(card);
+    });
+    colTabContent.appendChild(g1);
+
+    const t2 = document.createElement("div");
+    t2.className = "col-section-title";
+    t2.textContent = "✨ Aura & Lencana Hadiah Peti / Bos / Pencapaian (Tanpa Pembelian)";
+    colTabContent.appendChild(t2);
+
+    const g2 = document.createElement("div");
+    g2.className = "col-grid";
+    COSMETIC_CLOAKS.forEach((c) => {
+      const isOwned = unlockedCosmetics.includes(c.id);
+      const isEq = me.cosmeticAuraId === c.id;
+      const rMeta = RARITY_META[c.rarity] || RARITY_META.biasa;
+      const card = document.createElement("div");
+      card.className = "col-card" + (isEq ? " equipped" : !isOwned ? " locked" : "");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span>${c.icon}</span><span>${c.name}</span></div>
+          <span class="col-rarity" style="color:${rMeta.color};background:${rMeta.bg}">${rMeta.label}</span>
+        </div>
+        <div class="col-card-desc">Sumber: ${c.source}</div>
+        <div class="col-card-actions">
+          <button type="button" class="col-act-btn ${isOwned && !isEq ? "primary" : ""}" data-equip-aura="${c.id}" ${
+        !isOwned ? "disabled" : ""
+      }>${isEq ? "✓ Dipakai" : isOwned ? "Pakai Aura" : "🔒 Selesaikan Misi"}</button>
+        </div>
+      `;
+      g2.appendChild(card);
+    });
+    colTabContent.appendChild(g2);
+
+    colTabContent.querySelectorAll("[data-equip-app]").forEach((b) =>
+      b.addEventListener("click", () => room.send("change_appearance", { appearanceId: b.dataset.equipApp }))
+    );
+    colTabContent.querySelectorAll("[data-equip-aura]").forEach((b) =>
+      b.addEventListener("click", () => room.send("equip_cosmetic", { cosmeticAuraId: b.dataset.equipAura }))
+    );
+  } else {
+    const t = document.createElement("div");
+    t.className = "col-section-title";
+    t.textContent = `📖 Buku Koleksi & Pencapaian Keluarga (${achievements.length}/${ACHIEVEMENTS.length} Terbuka · Tanpa Gacha Berbayar)`;
+    colTabContent.appendChild(t);
+
+    const grid = document.createElement("div");
+    grid.className = "col-grid";
+    ACHIEVEMENTS.forEach((a) => {
+      const done = achievements.includes(a.id);
+      const card = document.createElement("div");
+      card.className = "col-card" + (done ? " unlocked" : " locked");
+      card.innerHTML = `
+        <div class="col-card-head">
+          <div class="col-card-name"><span>${a.icon}</span><span>${a.name}</span></div>
+          <span class="col-rarity" style="color:${done ? "#86efac" : "#94a3b8"};background:rgba(255,255,255,0.08)">${
+        done ? "✓ Tercapai" : "Belum"
+      }</span>
+        </div>
+        <div class="col-card-desc">${a.desc}</div>
+        <div class="col-card-src">Hadiah: ${a.rewardText}</div>
+      `;
+      grid.appendChild(card);
+    });
+    colTabContent.appendChild(grid);
+  }
+}
+
+window.__OPEN_COLLECTION__ = (tab = "inventory") => {
+  activeColTab = tab;
+  colTabBtns.forEach((b) => b.classList.toggle("active", b.dataset.coltab === tab));
+  toggleCollectionModal(true);
+};
 
 requestAnimationFrame(animate);
 boot();

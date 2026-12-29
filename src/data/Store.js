@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { getLevelInfoFromXp } from "../../public/shared/EquipmentCatalog.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -200,6 +201,13 @@ class GameStore {
       preferredWeapon: "",
       preferredArmor: "zirah_kuil",
       preferredItem: "ramuan_cahaya",
+      cosmeticAuraId: "aura_default",
+      unlockedSkills: [],
+      weaponUpgrades: {},
+      armorUpgrades: {},
+      lightShards: 40,
+      achievements: ["ach_first_step"],
+      unlockedCosmetics: ["aura_default"],
       level: 1,
       xp: 0,
       highestChapter: 1,
@@ -242,11 +250,22 @@ class GameStore {
     if (patch.preferredWeapon) u.preferredWeapon = String(patch.preferredWeapon).slice(0, 28);
     if (patch.preferredArmor) u.preferredArmor = String(patch.preferredArmor).slice(0, 28);
     if (patch.preferredItem) u.preferredItem = String(patch.preferredItem).slice(0, 28);
+    if (patch.cosmeticAuraId) u.cosmeticAuraId = String(patch.cosmeticAuraId).slice(0, 28);
+    if (Array.isArray(patch.unlockedSkills)) u.unlockedSkills = [...new Set(patch.unlockedSkills)];
+    if (patch.weaponUpgrades && typeof patch.weaponUpgrades === "object") u.weaponUpgrades = { ...patch.weaponUpgrades };
+    if (patch.armorUpgrades && typeof patch.armorUpgrades === "object") u.armorUpgrades = { ...patch.armorUpgrades };
+    if (typeof patch.lightShards === "number") u.lightShards = Math.max(0, Math.floor(patch.lightShards));
+    if (Array.isArray(patch.achievements)) u.achievements = [...new Set(patch.achievements)];
+    if (Array.isArray(patch.unlockedCosmetics)) u.unlockedCosmetics = [...new Set(patch.unlockedCosmetics)];
     if (patch.name) u.name = String(patch.name).trim().slice(0, 18) || u.name;
     if (patch.lastRoomCode) u.lastRoomCode = String(patch.lastRoomCode).slice(0, 12);
     if (typeof patch.addXp === "number" && patch.addXp > 0) {
       u.xp = (u.xp || 0) + patch.addXp;
-      u.level = 1 + Math.floor(u.xp / 120);
+      u.level = getLevelInfoFromXp(u.xp).level;
+    }
+    if (typeof patch.setXp === "number" && patch.setXp >= 0) {
+      u.xp = Math.max(u.xp || 0, Math.floor(patch.setXp));
+      u.level = getLevelInfoFromXp(u.xp).level;
     }
     if (typeof patch.chapterReached === "number") {
       u.highestChapter = Math.max(u.highestChapter || 1, patch.chapterReached);
@@ -268,6 +287,13 @@ class GameStore {
       preferredWeapon: u.preferredWeapon || "",
       preferredArmor: u.preferredArmor || "zirah_kuil",
       preferredItem: u.preferredItem || "ramuan_cahaya",
+      cosmeticAuraId: u.cosmeticAuraId || "aura_default",
+      unlockedSkills: Array.isArray(u.unlockedSkills) ? u.unlockedSkills : [],
+      weaponUpgrades: u.weaponUpgrades && typeof u.weaponUpgrades === "object" ? u.weaponUpgrades : {},
+      armorUpgrades: u.armorUpgrades && typeof u.armorUpgrades === "object" ? u.armorUpgrades : {},
+      lightShards: typeof u.lightShards === "number" ? u.lightShards : 40,
+      achievements: Array.isArray(u.achievements) ? u.achievements : ["ach_first_step"],
+      unlockedCosmetics: Array.isArray(u.unlockedCosmetics) ? u.unlockedCosmetics : ["aura_default"],
       level: u.level || 1,
       xp: u.xp || 0,
       highestChapter: u.highestChapter || 1,

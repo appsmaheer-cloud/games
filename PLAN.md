@@ -17,7 +17,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
 - [x] **Langkah 4 — TARUNG**
   - Gelombang 4–6–8 musuh (maks 6 sekaligus di arena) lalu Bos.
   - Damage kecil seimbang (musuh 6–8 pukulan, pemain 12 kena), kombo, tangkis (*block*), jurus keluarga.
-- [ ] **Langkah 5 — KOLEKSI**
+- [x] **Langkah 5 — KOLEKSI**
   - XP & Level 1–30 (XP dibagi rata seluruh keluarga), pohon jurus (6 jurus per peran), senjata & zirah (Biasa / Langka / Legendaris + upgrade), kosmetik non-stat, buku koleksi & inventaris berikon + pratinjau 3D.
 - [ ] **Langkah 6 — SIMPAN**
   - Prasasti Cahaya + simpan otomatis, Lanjutkan / Baru / Pilih Bab, 3 slot, kode keluarga + PIN ter-hash (tanpa email), backup, seluruh koleksi tersimpan.
