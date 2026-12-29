@@ -3,92 +3,104 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel Admin — Adventure Ayah &amp; Anak</title>
+  <title>Panel Admin — Laskar Birrul Walidain</title>
   <style>
     :root {
-      --bg: #100e18;
-      --card: #1b1728;
-      --border: rgba(240, 190, 103, 0.28);
-      --gold: #f0be67;
-      --gold-soft: #f8dda4;
-      --text: #f5f0e6;
-      --muted: #b8af9e;
-      --danger: #ef4444;
-      --ok: #22c55e;
+      --bg: #eef2f7;
+      --surface: rgba(255, 255, 255, 0.88);
+      --border: #d5dce4;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --text: #0f172a;
+      --muted: #475569;
+      --danger: #dc2626;
+      --ok: #15803d;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg);
+      background: radial-gradient(circle at 20% 0%, #ffffff 0%, #eef2f7 55%, #e2e8f0 100%);
       color: var(--text);
       font-family: "Segoe UI", system-ui, sans-serif;
       min-height: 100vh;
-      padding: 24px;
+      padding: 18px;
     }
     .hidden { display: none !important; }
     .login-wrap {
       max-width: 390px;
-      margin: 70px auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 26px;
+      margin: 64px auto;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid #ffffff;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+      border-radius: 10px;
+      padding: 24px;
     }
-    h1, h2, h3 { color: var(--gold-soft); }
-    .sub { font-size: 13px; color: var(--muted); margin: 4px 0 18px; }
-    label { display: block; font-size: 12px; color: var(--gold-soft); margin-bottom: 5px; font-weight: 600; }
+    h1, h2, h3 { color: var(--text); letter-spacing: -0.01em; }
+    .sub { font-size: 12px; color: var(--muted); margin: 4px 0 14px; line-height: 1.45; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
     input, select, textarea {
       width: 100%;
-      padding: 9px 11px;
-      border-radius: 9px;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: #0d0b14;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
       color: var(--text);
-      font-size: 14px;
-      margin-bottom: 12px;
+      font-size: 13px;
+      margin-bottom: 10px;
       font-family: inherit;
     }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
     button {
-      padding: 9px 15px;
-      border: none;
-      border-radius: 9px;
-      background: var(--gold);
-      color: #1a1206;
-      font-weight: 700;
+      padding: 8px 13px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12px;
     }
-    button.btn-danger { background: var(--danger); color: #fff; }
-    button.btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.16); }
-    .err { color: #fca5a5; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
-    .container { max-width: 1120px; margin: 0 auto; }
+    button:hover { filter: brightness(1.06); }
+    button.btn-danger { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+    button.btn-ghost { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; }
+    button.btn-ghost:hover { background: #f4f6f8; }
+    .err { color: var(--danger); font-size: 12px; margin-bottom: 10px; min-height: 16px; }
+    .ok-msg { color: var(--ok); font-size: 12px; font-weight: 600; margin-top: 6px; min-height: 16px; }
+    .container { max-width: 1160px; margin: 0 auto; }
     .topbar {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px; padding: 14px 16px;
+      background: var(--surface); backdrop-filter: blur(16px);
+      border: 1px solid #ffffff; border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 18px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid #ffffff;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
     }
-    .card h3 { margin-bottom: 12px; font-size: 16px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); vertical-align: top; }
-    th { color: var(--gold-soft); font-size: 12px; text-transform: uppercase; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: rgba(240,190,103,0.18); color: var(--gold); }
-    .bar-bg { width: 90px; height: 7px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .bar-fill { height: 100%; background: #f87171; }
+    .card h3 { margin-bottom: 10px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; background: var(--accent-soft); color: var(--accent); border: 1px solid #bfdbfe; }
+    .bar-bg { width: 78px; height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .bar-fill { height: 100%; background: #ef4444; }
     .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    @media (max-width: 820px) { .grid-2, .opt-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .grid-2, .grid-3, .opt-grid { grid-template-columns: 1fr; } body { padding: 10px; } }
   </style>
 </head>
 <body>
   <!-- Admin Login -->
   <div id="login-view" class="login-wrap">
-    <h2>Panel Admin Kuil</h2>
-    <p class="sub">Kelola Soal Segel, Room Aktif, &amp; Statistik Kesalahan</p>
+    <h2>Panel Admin · Laskar Birrul Walidain</h2>
+    <p class="sub">Kelola Soal, Angka Keseimbangan, XP &amp; Barang, Room Aktif, dan Simpanan Keluarga</p>
     <form id="login-form">
       <label for="adm-user">Username Admin</label>
       <input id="adm-user" type="text" value="admin" required />
@@ -98,7 +110,7 @@
       <button type="submit" style="width:100%">Masuk Panel Admin</button>
     </form>
     <p style="margin-top:14px;text-align:center;font-size:12px">
-      <a href="/" style="color:var(--gold)">← Kembali ke Game</a>
+      <a href="/" style="color:var(--accent);text-decoration:none;font-weight:600">← Kembali ke Game</a>
     </p>
   </div>
 
@@ -106,20 +118,97 @@
   <div id="dash-view" class="container hidden">
     <div class="topbar">
       <div>
-        <h1>⚙️ Panel Admin — Adventure Ayah &amp; Anak</h1>
-        <p class="sub" style="margin:2px 0 0">Pantau room mabar, statistik soal sulit, dan kelola bank soal segel pintu bos</p>
+        <h1 style="font-size:18px">Panel Admin — Laskar Birrul Walidain</h1>
+        <p class="sub" style="margin:2px 0 0">Kelola angka keseimbangan, XP &amp; barang, simpanan 3 slot, room aktif, dan bank soal</p>
       </div>
-      <div style="display:flex;gap:8px">
-        <button id="btn-refresh" class="btn-ghost" type="button">↻ Segarkan</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-refresh" class="btn-ghost" type="button">Segarkan</button>
         <a href="/"><button class="btn-ghost" type="button">Buka Game</button></a>
         <button id="btn-logout" class="btn-danger" type="button">Keluar</button>
       </div>
     </div>
 
+    <!-- Row 1: Game Balance + Grant XP & Items -->
     <div class="grid-2">
-      <!-- Active Rooms -->
       <div class="card">
-        <h3>🟢 Room Aktif (Lihat &amp; Tutup Room)</h3>
+        <h3>Angka Keseimbangan Game</h3>
+        <form id="balance-form">
+          <div class="grid-3">
+            <div>
+              <label>Pengali XP (0.25–5)</label>
+              <input id="bal-xp" type="number" step="0.1" min="0.25" max="5" value="1.0" />
+            </div>
+            <div>
+              <label>Pengali Serpihan</label>
+              <input id="bal-shard" type="number" step="0.1" min="0.25" max="5" value="1.0" />
+            </div>
+            <div>
+              <label>Maks Musuh Aktif</label>
+              <input id="bal-max-en" type="number" step="1" min="2" max="8" value="6" />
+            </div>
+          </div>
+          <div class="opt-grid">
+            <div>
+              <label>Pengali HP Musuh</label>
+              <input id="bal-en-hp" type="number" step="0.1" min="0.4" max="3" value="1.0" />
+            </div>
+            <div>
+              <label>Pengali Serangan Musuh</label>
+              <input id="bal-en-dmg" type="number" step="0.1" min="0.4" max="3" value="1.0" />
+            </div>
+          </div>
+          <button type="submit">Simpan Keseimbangan</button>
+          <div id="bal-msg" class="ok-msg"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Berikan XP, Serpihan &amp; Barang Kosmetik</h3>
+        <form id="grant-form">
+          <div class="opt-grid">
+            <div>
+              <label>Kode Keluarga</label>
+              <input id="gr-code" type="text" placeholder="Contoh: KELUARGA01" required />
+            </div>
+            <div>
+              <label>Slot Simpanan</label>
+              <select id="gr-slot">
+                <option value="1">Slot 1</option>
+                <option value="2">Slot 2</option>
+                <option value="3">Slot 3</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label>Tambah XP</label>
+              <input id="gr-xp" type="number" min="0" max="5000" value="100" />
+            </div>
+            <div>
+              <label>Tambah Serpihan</label>
+              <input id="gr-shards" type="number" min="0" max="5000" value="50" />
+            </div>
+            <div>
+              <label>Buka Kosmetik</label>
+              <select id="gr-cosmetic">
+                <option value="">(Tidak Ada)</option>
+                <option value="aura_zamrud">Jubah Aura Zamrud</option>
+                <option value="aura_bintang">Aura Bintang Bayang</option>
+                <option value="aura_surya">Mahkota Cahaya Raja</option>
+                <option value="aura_kasih">Lencana Birrul Walidain</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit">Kirim Hadiah ke Slot</button>
+          <div id="gr-msg" class="ok-msg"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Row 2: Active Rooms + Family Save Slots -->
+    <div class="grid-2">
+      <div class="card">
+        <h3>Room Aktif (Lihat &amp; Tutup Room)</h3>
         <div id="rooms-empty" class="sub">Belum ada room yang sedang bermain.</div>
         <table id="rooms-table" class="hidden">
           <thead>
@@ -129,9 +218,22 @@
         </table>
       </div>
 
-      <!-- Frequently Wrong Questions -->
       <div class="card">
-        <h3>📊 Soal yang Sering Salah</h3>
+        <h3>Simpanan Keluarga (3 Slot &amp; Backup)</h3>
+        <div id="fam-empty" class="sub">Belum ada Kode Keluarga tersimpan.</div>
+        <table id="fam-table" class="hidden">
+          <thead>
+            <tr><th>Kode Keluarga</th><th>Ringkasan 3 Slot</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="fam-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Row 3: Wrong Questions + Add/Edit Question -->
+    <div class="grid-2">
+      <div class="card">
+        <h3>Statistik Soal yang Sering Salah</h3>
         <table>
           <thead>
             <tr><th>Pelajaran &amp; Soal</th><th>Salah</th><th>Rasio</th></tr>
@@ -139,64 +241,52 @@
           <tbody id="wrong-tbody"></tbody>
         </table>
       </div>
-    </div>
 
-    <!-- Add / Edit Question Form -->
-    <div class="card">
-      <h3 id="form-title">➕ Tambah / Ubah Soal Segel Pintu Bos</h3>
-      <form id="q-form">
-        <input id="q-id" type="hidden" />
-        <div class="opt-grid">
-          <div>
-            <label>Mata Pelajaran / Kategori</label>
-            <input id="q-subject" type="text" placeholder="Contoh: Matematika / Sains" required />
+      <div class="card">
+        <h3 id="form-title">Tambah / Ubah Soal Segel</h3>
+        <form id="q-form">
+          <input id="q-id" type="hidden" />
+          <div class="opt-grid">
+            <div>
+              <label>Mata Pelajaran</label>
+              <input id="q-subject" type="text" placeholder="Contoh: Matematika / Sains" required />
+            </div>
+            <div>
+              <label>Jawaban Benar</label>
+              <select id="q-correct">
+                <option value="0">Pilihan A</option>
+                <option value="1">Pilihan B</option>
+                <option value="2">Pilihan C</option>
+                <option value="3">Pilihan D</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label>Pilihan Jawaban Benar</label>
-            <select id="q-correct">
-              <option value="0">Pilihan A</option>
-              <option value="1">Pilihan B</option>
-              <option value="2">Pilihan C</option>
-              <option value="3">Pilihan D</option>
-            </select>
+          <label>Pertanyaan</label>
+          <textarea id="q-text" rows="2" placeholder="Tulis pertanyaan edukatif ramah keluarga..." required></textarea>
+          <div class="opt-grid">
+            <div><label>Pilihan A</label><input id="q-opt0" type="text" required /></div>
+            <div><label>Pilihan B</label><input id="q-opt1" type="text" required /></div>
+            <div><label>Pilihan C</label><input id="q-opt2" type="text" required /></div>
+            <div><label>Pilihan D</label><input id="q-opt3" type="text" required /></div>
           </div>
-        </div>
-        <label>Pertanyaan (Dibaca oleh Pembaca Soal)</label>
-        <textarea id="q-text" rows="2" placeholder="Tulis pertanyaan pelajaran ramah keluarga..." required></textarea>
-        <div class="opt-grid">
-          <div><label>Pilihan A</label><input id="q-opt0" type="text" required /></div>
-          <div><label>Pilihan B</label><input id="q-opt1" type="text" required /></div>
-          <div><label>Pilihan C</label><input id="q-opt2" type="text" required /></div>
-          <div><label>Pilihan D</label><input id="q-opt3" type="text" required /></div>
-        </div>
-        <label>Penjelasan Singkat (Ditampilkan saat menjawab benar)</label>
-        <input id="q-exp" type="text" placeholder="Penjelasan edukatif singkat..." required />
-        <div style="display:flex;gap:8px">
-          <button type="submit">Simpan Soal</button>
-          <button id="btn-cancel-edit" class="btn-ghost hidden" type="button">Batal Ubah</button>
-        </div>
-      </form>
+          <label>Penjelasan Singkat</label>
+          <input id="q-exp" type="text" placeholder="Penjelasan singkat saat benar..." required />
+          <div style="display:flex;gap:8px">
+            <button type="submit">Simpan Soal</button>
+            <button id="btn-cancel-edit" class="btn-ghost hidden" type="button">Batal</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <!-- Full Question Bank -->
     <div class="card">
-      <h3>📚 Daftar Seluruh Soal Segel (<span id="q-count">0</span>)</h3>
+      <h3>Daftar Bank Soal Segel (<span id="q-count">0</span>)</h3>
       <table>
         <thead>
           <tr><th>Kategori</th><th>Pertanyaan &amp; Jawaban Benar</th><th>Penjelasan</th><th>Aksi</th></tr>
         </thead>
         <tbody id="q-tbody"></tbody>
-      </table>
-    </div>
-
-    <!-- Registered Players -->
-    <div class="card">
-      <h3>👨‍👩‍👧 Akun Pemain Terdaftar &amp; Progres</h3>
-      <table>
-        <thead>
-          <tr><th>Nama</th><th>Email</th><th>Peran</th><th>Level / XP</th><th>Bab Tertinggi</th></tr>
-        </thead>
-        <tbody id="players-tbody"></tbody>
       </table>
     </div>
   </div>
@@ -225,6 +315,15 @@
         dashView.classList.remove("hidden");
         cachedQuestions = d.questions || [];
 
+        // Game Balance
+        if (d.balance) {
+          document.getElementById("bal-xp").value = d.balance.xpMultiplier ?? 1.0;
+          document.getElementById("bal-shard").value = d.balance.shardMultiplier ?? 1.0;
+          document.getElementById("bal-max-en").value = d.balance.maxActiveEnemies ?? 6;
+          document.getElementById("bal-en-hp").value = d.balance.enemyHpMult ?? 1.0;
+          document.getElementById("bal-en-dmg").value = d.balance.enemyDamageMult ?? 1.0;
+        }
+
         // Rooms
         const roomsTbody = document.getElementById("rooms-tbody");
         const roomsTable = document.getElementById("rooms-table");
@@ -243,9 +342,38 @@
               <td><strong>${r.roomCode}</strong></td>
               <td><span class="badge">Bab ${r.chapter}</span></td>
               <td>${pNames} (${r.playerCount}/${r.maxClients})</td>
-              <td><button class="btn-danger" data-close="${r.roomId}">Tutup Room</button></td>
+              <td><button class="btn-danger" data-close="${r.roomId}">Tutup</button></td>
             `;
             roomsTbody.appendChild(tr);
+          });
+        }
+
+        // Family Saves (3 Slots)
+        const famTbody = document.getElementById("fam-tbody");
+        const famTable = document.getElementById("fam-table");
+        const famEmpty = document.getElementById("fam-empty");
+        famTbody.innerHTML = "";
+        const fams = d.families || [];
+        if (fams.length === 0) {
+          famTable.classList.add("hidden");
+          famEmpty.classList.remove("hidden");
+        } else {
+          famTable.classList.remove("hidden");
+          famEmpty.classList.add("hidden");
+          fams.slice(0, 12).forEach((f) => {
+            const slotsTxt = ["1", "2", "3"]
+              .map((k) => {
+                const s = f.slots?.[k];
+                return s ? `S${k}: Bab ${s.chapter} · Lv.${s.familyLevel} (${s.familyXp} XP)` : `S${k}: Kosong`;
+              })
+              .join("<br/>");
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td><strong>${f.familyCode}</strong><br/><small style="color:var(--muted)">${f.familyName}</small></td>
+              <td><small>${slotsTxt}</small></td>
+              <td><button class="btn-ghost" data-backup="${f.familyCode}">Backup</button></td>
+            `;
+            famTbody.appendChild(tr);
           });
         }
 
@@ -255,7 +383,7 @@
         (d.wrongLeaderboard || []).forEach((q) => {
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td><span class="badge">${q.subject}</span> ${q.question.slice(0, 75)}...</td>
+            <td><span class="badge">${q.subject}</span> ${q.question.slice(0, 68)}...</td>
             <td><strong>${q.wrongCount}</strong> / ${q.attempts}</td>
             <td><span class="bar-bg"><span class="bar-fill" style="width:${q.errorRate}%"></span></span>${q.errorRate}%</td>
           `;
@@ -270,7 +398,7 @@
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td><span class="badge">${q.subject}</span></td>
-            <td><strong>${q.question}</strong><br/><small style="color:#86efac">✓ ${q.options[q.correctIndex]}</small></td>
+            <td><strong>${q.question}</strong><br/><small style="color:var(--ok)">Benar: ${q.options[q.correctIndex]}</small></td>
             <td><small style="color:var(--muted)">${q.explanation}</small></td>
             <td style="white-space:nowrap">
               <button class="btn-ghost" data-edit="${q.id}" style="margin-right:4px">Ubah</button>
@@ -278,21 +406,6 @@
             </td>
           `;
           qTbody.appendChild(tr);
-        });
-
-        // Players
-        const pTbody = document.getElementById("players-tbody");
-        pTbody.innerHTML = "";
-        (d.players || []).forEach((p) => {
-          const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td><strong>${p.name}</strong></td>
-            <td>${p.email}</td>
-            <td>${p.preferredRole}</td>
-            <td>Lv.${p.level} (${p.xp} XP)</td>
-            <td>Bab ${p.highestChapter}</td>
-          `;
-          pTbody.appendChild(tr);
         });
       } catch {
         adminToken = "";
@@ -321,6 +434,63 @@
       }
     });
 
+    document.getElementById("balance-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("bal-msg");
+      try {
+        const res = await api("/api/admin/balance", {
+          method: "POST",
+          body: JSON.stringify({
+            xpMultiplier: Number(document.getElementById("bal-xp").value),
+            shardMultiplier: Number(document.getElementById("bal-shard").value),
+            maxActiveEnemies: Number(document.getElementById("bal-max-en").value),
+            enemyHpMult: Number(document.getElementById("bal-en-hp").value),
+            enemyDamageMult: Number(document.getElementById("bal-en-dmg").value),
+          }),
+        });
+        msg.textContent = `Tersimpan: XP x${res.balance.xpMultiplier}, Serpihan x${res.balance.shardMultiplier}, Maks Musuh ${res.balance.maxActiveEnemies}`;
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    });
+
+    document.getElementById("grant-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("gr-msg");
+      try {
+        const res = await api("/api/admin/families/grant", {
+          method: "POST",
+          body: JSON.stringify({
+            familyCode: document.getElementById("gr-code").value,
+            slotId: Number(document.getElementById("gr-slot").value),
+            addXp: Number(document.getElementById("gr-xp").value) || 0,
+            addShards: Number(document.getElementById("gr-shards").value) || 0,
+            unlockCosmeticId: document.getElementById("gr-cosmetic").value || "",
+          }),
+        });
+        msg.textContent = `Berhasil! Slot ${res.slot.slotId} sekarang Lv.${res.slot.familyLevel} (${res.slot.familyXp} XP, ${res.slot.lightShards} Serpihan).`;
+        await loadDashboard();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    });
+
+    document.getElementById("fam-tbody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-backup]");
+      if (!btn) return;
+      const res = await api("/api/admin/families/backup", {
+        method: "POST",
+        body: JSON.stringify({ familyCode: btn.dataset.backup }),
+      });
+      const blob = new Blob([JSON.stringify(res.backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `backup_${btn.dataset.backup}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
     document.getElementById("btn-refresh").addEventListener("click", loadDashboard);
     document.getElementById("btn-logout").addEventListener("click", () => {
       adminToken = "";
@@ -342,7 +512,7 @@
       if (editBtn) {
         const q = cachedQuestions.find((x) => x.id === editBtn.dataset.edit);
         if (!q) return;
-        document.getElementById("form-title").textContent = "✏️ Ubah Soal Segel";
+        document.getElementById("form-title").textContent = "Ubah Soal Segel";
         document.getElementById("q-id").value = q.id;
         document.getElementById("q-subject").value = q.subject;
         document.getElementById("q-text").value = q.question;
@@ -367,7 +537,7 @@
     function resetForm() {
       document.getElementById("q-form").reset();
       document.getElementById("q-id").value = "";
-      document.getElementById("form-title").textContent = "➕ Tambah / Ubah Soal Segel Pintu Bos";
+      document.getElementById("form-title").textContent = "Tambah / Ubah Soal Segel";
       document.getElementById("btn-cancel-edit").classList.add("hidden");
     }
 

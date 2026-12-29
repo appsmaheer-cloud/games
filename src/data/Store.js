@@ -149,6 +149,13 @@ class GameStore {
       users: {}, // legacy email users
       families: {}, // Langkah 6 (SIMPAN): familyCodeUpper -> { familyCode, familyName, pinHash, slots: {1,2,3}, createdAt, updatedAt }
       roomSaves: {}, // roomCode -> { chapter, ... }
+      gameBalance: {
+        xpMultiplier: 1.0,
+        shardMultiplier: 1.0,
+        enemyHpMult: 1.0,
+        enemyDamageMult: 1.0,
+        maxActiveEnemies: 6,
+      },
       questions: DEFAULT_QUESTIONS,
     };
     this.load();
@@ -165,6 +172,14 @@ class GameStore {
         this.data.users = parsed.users || {};
         this.data.families = parsed.families || {};
         this.data.roomSaves = parsed.roomSaves || {};
+        this.data.gameBalance = {
+          xpMultiplier: 1.0,
+          shardMultiplier: 1.0,
+          enemyHpMult: 1.0,
+          enemyDamageMult: 1.0,
+          maxActiveEnemies: 6,
+          ...(parsed.gameBalance || {}),
+        };
         this.data.questions =
           Array.isArray(parsed.questions) && parsed.questions.length > 0
             ? parsed.questions
@@ -650,6 +665,61 @@ class GameStore {
 
   listPlayersSummary() {
     return Object.values(this.data.users).map((u) => this.sanitizeUser(u));
+  }
+
+  // --- LANGKAH 8 (ADMIN): GAME BALANCE, XP/BARANG REWARDS & FAMILY SAVES ---
+  getGameBalance() {
+    return {
+      xpMultiplier: 1.0,
+      shardMultiplier: 1.0,
+      enemyHpMult: 1.0,
+      enemyDamageMult: 1.0,
+      maxActiveEnemies: 6,
+      ...(this.data.gameBalance || {}),
+    };
+  }
+
+  updateGameBalance(patch = {}) {
+    const cur = this.getGameBalance();
+    const clampNum = (v, min, max, fallback) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n * 100) / 100)) : fallback;
+    };
+    this.data.gameBalance = {
+      xpMultiplier: clampNum(patch.xpMultiplier, 0.25, 5.0, cur.xpMultiplier),
+      shardMultiplier: clampNum(patch.shardMultiplier, 0.25, 5.0, cur.shardMultiplier),
+      enemyHpMult: clampNum(patch.enemyHpMult, 0.4, 3.0, cur.enemyHpMult),
+      enemyDamageMult: clampNum(patch.enemyDamageMult, 0.4, 3.0, cur.enemyDamageMult),
+      maxActiveEnemies: Math.round(clampNum(patch.maxActiveEnemies, 2, 8, cur.maxActiveEnemies)),
+    };
+    this.save();
+    return this.data.gameBalance;
+  }
+
+  listFamiliesSummary() {
+    return Object.values(this.data.families || {}).map((f) => this.sanitizeFamily(f));
+  }
+
+  adminGrantFamilyReward({ familyCode, slotId = 1, addXp = 0, addShards = 0, unlockCosmeticId = "" }) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    if (!fam) throw new Error(`Kode Keluarga "${code}" tidak ditemukan`);
+    const key = ["1", "2", "3"].includes(String(slotId)) ? String(slotId) : "1";
+    const slot = fam.slots?.[key] || this.createDefaultSlot(Number(key), 1);
+    const nextXp = Math.max(0, (slot.familyXp || 0) + Math.max(0, Math.round(Number(addXp) || 0)));
+    const nextShards = Math.max(0, (slot.lightShards ?? 40) + Math.max(0, Math.round(Number(addShards) || 0)));
+    const nextCos = new Set(slot.unlockedCosmetics || ["aura_default"]);
+    if (unlockCosmeticId) nextCos.add(String(unlockCosmeticId).trim());
+    return this.saveFamilySlot(
+      code,
+      Number(key),
+      {
+        familyXp: nextXp,
+        lightShards: nextShards,
+        unlockedCosmetics: Array.from(nextCos),
+      },
+      "Hadiah Admin"
+    );
   }
 }
 

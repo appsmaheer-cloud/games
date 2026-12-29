@@ -852,9 +852,12 @@ export class TempleRoom extends Room {
   }
 
   awardFamilyXpAndShards(xpGain = 0, shardGain = 0, reason = "", achievementId = null) {
+    const bal = store.getGameBalance();
+    const scaledXp = xpGain > 0 ? Math.max(1, Math.round(xpGain * (bal.xpMultiplier || 1.0))) : 0;
+    const scaledShards = shardGain > 0 ? Math.max(1, Math.round(shardGain * (bal.shardMultiplier || 1.0))) : 0;
     const prevLv = this.state.familyLevel || 1;
-    if (xpGain > 0) this.state.familyXp = Math.min(60000, (this.state.familyXp || 0) + Math.round(xpGain));
-    if (shardGain > 0) this.state.lightShards = Math.min(60000, (this.state.lightShards || 0) + Math.round(shardGain));
+    if (scaledXp > 0) this.state.familyXp = Math.min(60000, (this.state.familyXp || 0) + scaledXp);
+    if (scaledShards > 0) this.state.lightShards = Math.min(60000, (this.state.lightShards || 0) + scaledShards);
 
     let unlockedCosmeticName = "";
     if (achievementId && ACHIEVEMENTS.some((a) => a.id === achievementId)) {

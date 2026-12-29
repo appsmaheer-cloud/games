@@ -23,7 +23,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
   - Prasasti Cahaya + simpan otomatis, Lanjutkan / Baru / Pilih Bab, 3 slot, kode keluarga + PIN ter-hash (tanpa email), backup, seluruh koleksi tersimpan.
 - [x] **Langkah 7 — KASTIL TUA**
   - 5 area dalam & luar (durasi 45–60 menit), 5 misi utama, 3 sampingan, 5 teka-teki makin sulit (petunjuk 3 tingkat), Bos, dan api unggun dengan ajakan berterima kasih.
-- [ ] **Langkah 8 — ADMIN**
+- [x] **Langkah 8 — ADMIN**
   - Kelola soal, angka keseimbangan game, XP, barang, room aktif, dan simpanan.
 - [ ] **Langkah 9 — VPS**
   - Docker, volume data persisten, domain, HTTPS, dan backup otomatis.

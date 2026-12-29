@@ -300,7 +300,27 @@ async function handleApi(req, res, pathname) {
           questions: store.listQuestions(),
           wrongLeaderboard: store.getFrequentlyWrongQuestions(),
           players: store.listPlayersSummary(),
+          families: store.listFamiliesSummary(),
+          balance: store.getGameBalance(),
         });
+      }
+
+      if (pathname === "/api/admin/balance" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const balance = store.updateGameBalance(body);
+        return sendJson(res, 200, { ok: true, balance });
+      }
+
+      if (pathname === "/api/admin/families/grant" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const slot = store.adminGrantFamilyReward(body);
+        return sendJson(res, 200, { ok: true, slot, families: store.listFamiliesSummary() });
+      }
+
+      if (pathname === "/api/admin/families/backup" && req.method === "POST") {
+        const body = await readJsonBody(req);
+        const backup = store.exportFamilyBackup(body?.familyCode);
+        return sendJson(res, 200, { ok: true, backup });
       }
 
       if (pathname === "/api/admin/questions" && req.method === "POST") {
