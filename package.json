@@ -12,7 +12,8 @@
     "test:stage5": "node test/test_stage5.js",
     "test:langkah1": "node test/test_langkah1_performa.mjs",
     "test:langkah2": "node test/test_langkah2_kontrol.mjs",
-    "test:langkah3": "node test/test_langkah3_karakter.mjs"
+    "test:langkah3": "node test/test_langkah3_karakter.mjs",
+    "test:langkah4": "node test/test_langkah4_tarung.mjs"
   },
   "dependencies": {
     "@colyseus/schema": "^2.0.0",

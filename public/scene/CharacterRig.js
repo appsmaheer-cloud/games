@@ -24,6 +24,7 @@ const BASE_ANIM_MAP = {
   use_item: "Use_Item",
   throw_item: "Throw",
   hit: "Hit_A",
+  block: "Blocking",
   downed: "Lie_Down",
   standup: "Lie_StandUp",
 };
@@ -146,7 +147,7 @@ export class CharacterRig {
     this.ring.position.y = 0.04;
     this.root.add(this.ring);
 
-    // Solar Shield Buff Ring (visible when Jimat Perisai Surya is active!)
+    // Solar Shield / Block Guard Ring & Translucent Guard Dome!
     const shGeo = new THREE.RingGeometry(0.62, 0.74, 28);
     shGeo.rotateX(-Math.PI / 2);
     this.shieldRing = new THREE.Mesh(
@@ -154,7 +155,7 @@ export class CharacterRig {
       new THREE.MeshBasicMaterial({
         color: 0xfacc15,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.78,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -162,6 +163,20 @@ export class CharacterRig {
     this.shieldRing.position.y = 0.06;
     this.shieldRing.visible = false;
     this.root.add(this.shieldRing);
+
+    this.blockDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 16, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0x67e8f9,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    this.blockDome.position.y = 1.05;
+    this.blockDome.visible = false;
+    this.root.add(this.blockDome);
 
     // Downed rescue circle
     const revGeo = new THREE.RingGeometry(1.65, 1.82, 32);
@@ -464,8 +479,10 @@ export class CharacterRig {
       this.currentSpeed = p.speed || 0;
     }
     this.downed = Boolean(p.downed);
+    this.blocking = Boolean(p.blocking);
     this.reviveRing.visible = this.downed;
-    this.shieldRing.visible = !this.downed && (p.shieldBuffTimer || 0) > 0;
+    this.shieldRing.visible = !this.downed && ((p.shieldBuffTimer || 0) > 0 || this.blocking);
+    if (this.blockDome) this.blockDome.visible = !this.downed && this.blocking;
 
     if (p.weaponId || p.armorId) {
       this.applyEquipment(p.weaponId || this.weaponId, p.armorId || this.armorId);
@@ -492,6 +509,7 @@ export class CharacterRig {
       nextAnim === "push" ||
       nextAnim === "pull" ||
       nextAnim === "hit" ||
+      nextAnim === "block" ||
       nextAnim === "standup" ||
       nextAnim === "coop_cast" ||
       nextAnim === "heal_cast" ||
@@ -564,6 +582,10 @@ export class CharacterRig {
     this.ring.material.dispose();
     this.shieldRing.geometry.dispose();
     this.shieldRing.material.dispose();
+    if (this.blockDome) {
+      this.blockDome.geometry.dispose();
+      this.blockDome.material.dispose();
+    }
     this.reviveRing.geometry.dispose();
     this.reviveRing.material.dispose();
   }

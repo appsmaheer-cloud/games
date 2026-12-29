@@ -694,6 +694,16 @@ html, body {
   font-size: 10px;
 }
 
+.wave-tag {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(244, 63, 94, 0.24);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  color: #fecdd3;
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .mission-line {
   font-size: 12px;
   font-weight: 600;
@@ -1149,8 +1159,9 @@ body.touch-active .chat-widget {
   right: 0; bottom: 0; width: 78px; height: 78px; font-size: 13px; border-color: #fbbf24;
   background: radial-gradient(circle at 35% 35%, rgba(245, 158, 11, 0.75), rgba(180, 83, 9, 0.85)); color: #fffbeb;
 }
-.m-jump { right: 92px; bottom: 4px; width: 62px; height: 62px; font-size: 10px; }
-.m-action { right: 6px; bottom: 92px; width: 62px; height: 62px; font-size: 11px; border-color: #4ade80; color: #bbf7d0; }
+.m-jump { right: 92px; bottom: 4px; width: 60px; height: 60px; font-size: 10px; }
+.m-block { right: 162px; bottom: 14px; width: 56px; height: 56px; font-size: 9px; border-color: #67e8f9; color: #cffafe; background: rgba(14, 52, 72, 0.84); }
+.m-action { right: 6px; bottom: 92px; width: 60px; height: 60px; font-size: 11px; border-color: #4ade80; color: #bbf7d0; }
 .m-coop { right: 82px; bottom: 78px; width: 54px; height: 54px; font-size: 9px; border-color: #fde047; opacity: 0.45; }
 .m-coop.ready { opacity: 1; background: rgba(234, 179, 8, 0.36); box-shadow: 0 0 16px rgba(250, 204, 21, 0.45); }
 .m-shadow { right: 138px; bottom: 116px; width: 52px; height: 52px; font-size: 9px; border-color: #38bdf8; color: #bae6fd; }

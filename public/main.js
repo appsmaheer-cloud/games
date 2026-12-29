@@ -62,12 +62,14 @@ const hud = document.getElementById("hud");
 const hudZoneName = document.getElementById("hud-zone-name");
 const hudMission = document.getElementById("hud-mission");
 const hudRoom = document.getElementById("hud-room");
+const hudWave = document.getElementById("hud-wave");
 const hudWorldDot = document.getElementById("hud-world-dot");
 const hudParty = document.getElementById("hud-party");
 const hudBanner = document.getElementById("hud-banner");
 const hudFps = document.getElementById("hud-fps");
 const contextPrompt = document.getElementById("context-prompt");
 const btnMap = document.getElementById("btn-map");
+const btnArena = document.getElementById("btn-arena");
 const btnSound = document.getElementById("btn-sound");
 const btnFullscreen = document.getElementById("btn-fullscreen");
 const btnCamReset = document.getElementById("btn-cam-reset");
@@ -122,6 +124,7 @@ const btnTouchJump = document.getElementById("btn-touch-jump");
 const btnTouchAttack = document.getElementById("btn-touch-attack");
 const btnTouchCoop = document.getElementById("btn-touch-coop");
 const btnTouchAction = document.getElementById("btn-touch-action");
+const btnTouchBlock = document.getElementById("btn-touch-block");
 const btnTouchShadow = document.getElementById("btn-touch-shadow");
 const btnTouchHeal = document.getElementById("btn-touch-heal");
 
@@ -1162,6 +1165,22 @@ function updateJoystick(cx, cy) {
 btnTouchAttack.addEventListener("pointerdown", (e) => { e.preventDefault(); fireAttackImmediate(); });
 btnTouchJump.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.jumpQueued = true; });
 btnTouchCoop.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.coopQueued = true; });
+btnArena?.addEventListener("click", () => {
+  room?.send("start_gauntlet", { wave: 1, zone: "courtyard" });
+});
+btnTouchBlock?.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  touchState.blockHeld = true;
+  btnTouchBlock.classList.add("active");
+});
+btnTouchBlock?.addEventListener("pointerup", () => {
+  touchState.blockHeld = false;
+  btnTouchBlock.classList.remove("active");
+});
+btnTouchBlock?.addEventListener("pointercancel", () => {
+  touchState.blockHeld = false;
+  btnTouchBlock.classList.remove("active");
+});
 btnTouchShadow.addEventListener("pointerdown", (e) => { e.preventDefault(); room?.send("toggle_shadow"); });
 btnTouchHeal?.addEventListener("pointerdown", (e) => { e.preventDefault(); room?.send("cast_heal"); });
 btnHeal?.addEventListener("click", () => room?.send("cast_heal"));
@@ -1338,7 +1357,8 @@ function readRawMovement() {
   const run = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchState.run;
   const grab = keys.has("KeyG") || touchState.actionHeld;
   const revive = keys.has("KeyF") || touchState.actionHeld;
-  return { mx, mz, run, grab, revive };
+  const block = keys.has("KeyK") || Boolean(touchState.blockHeld);
+  return { mx, mz, run, grab, revive, block };
 }
 
 function consumeInputPacket() {
@@ -1460,6 +1480,18 @@ function renderHudState() {
       bossTag.classList.toggle("shielded", Boolean(pz.bossShield));
     }
     sfx.setAtmosphere(pz.bossActive ? "boss" : inShadow ? "shadow" : "light");
+  }
+
+  if (hudWave) {
+    const showWave = Boolean(room.state.arenaMode) || Boolean(pz?.bossActive);
+    hudWave.classList.toggle("hidden", !showWave);
+    if (showWave) {
+      const w = room.state.wave || 1;
+      hudWave.textContent =
+        w >= 4 || pz?.bossActive
+          ? `👑 Duel Bos & Anak Buah (${room.state.enemies.size})`
+          : `⚔️ Gel ${w}/3 · Sisa ${room.state.waveRemaining ?? room.state.enemies.size}`;
+    }
   }
 
   btnTouchCoop.classList.toggle("ready", (room.state.teamEnergy ?? 0) >= 100);
@@ -1647,6 +1679,12 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
         sfx.playPuzzleSolved();
         vfx.spawnHealWave(ev.x, ev.y, ev.z, 7.2);
         showBanner(`💚 ${ev.healerName} menyembuhkan tim (+${ev.amount} HP)!`, 2.2);
+      } else if (ev.type === "block_hit") {
+        sfx.playHit(false);
+        vfx.spawnHitSpark(ev.x, ev.y, ev.z, 1);
+      } else if (ev.type === "wave_start") {
+        sfx.playBossTelegraph();
+        showBanner(ev.text || `⚔️ Gelombang ${ev.wave} Dimulai!`, 2.6);
       } else if (ev.type === "puzzle_solved") {
         sfx.playPuzzleSolved();
         showBanner(`✦ ${ev.text} ✦`, 3.0);

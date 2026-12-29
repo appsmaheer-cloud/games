@@ -43,11 +43,11 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     })
     .catch(() => {});
 
-  // 2. High-Performance Lighting Rig (1 shadow-casting directional sun + hemisphere + rim)
-  const hemi = new THREE.HemisphereLight(0xffdfb0, 0x2d2a42, 0.98);
+  // 2. Warm Sunlit Sandstone Temple Lighting Rig (inspired by warm sunlit family RPG reference!)
+  const hemi = new THREE.HemisphereLight(0xffe8c2, 0x3b3248, 1.08);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffcf8b, 2.4);
+  const sun = new THREE.DirectionalLight(0xffd494, 2.65);
   sun.position.set(-14, 24, 14);
   sun.castShadow = true;
   sun.shadow.mapSize.set(quality === "high" ? 1024 : 512, quality === "high" ? 1024 : 512);
@@ -367,14 +367,14 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
       pMat.color.setHex(0x67e8f9);
       scene.backgroundIntensity = 0.26;
     } else {
-      scene.fog.color.setHex(0x211d2e);
-      scene.fog.density = 0.0125;
-      sun.color.setHex(0xffcf8b);
-      sun.intensity = 2.4;
-      hemi.color.setHex(0xffdfb0);
-      hemi.groundColor.setHex(0x2d2a42);
+      scene.fog.color.setHex(0x282132);
+      scene.fog.density = 0.0115;
+      sun.color.setHex(0xffd494);
+      sun.intensity = 2.65;
+      hemi.color.setHex(0xffe8c2);
+      hemi.groundColor.setHex(0x3b3248);
       pMat.color.setHex(0xffd27d);
-      scene.backgroundIntensity = 0.58;
+      scene.backgroundIntensity = 0.64;
     }
   }
 

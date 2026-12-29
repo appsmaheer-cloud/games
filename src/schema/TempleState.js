@@ -35,6 +35,7 @@ export class PlayerState extends Schema {
     this.itemCharges = 3;
     this.healCooldown = 0;
     this.shieldBuffTimer = 0;
+    this.blocking = false;
   }
 }
 
@@ -69,6 +70,7 @@ defineTypes(PlayerState, {
   itemCharges: "uint8",
   healCooldown: "uint8",
   shieldBuffTimer: "uint8",
+  blocking: "boolean",
 });
 
 export class EnemyState extends Schema {
@@ -208,6 +210,9 @@ export class TempleState extends Schema {
     this.hallName = "Kuil Kristal Cahaya";
     this.teamEnergy = 100;
     this.wave = 1;
+    this.waveTotal = 4;
+    this.waveRemaining = 4;
+    this.arenaMode = false;
     this.enemiesDefeated = 0;
     this.puzzle = new PuzzleState();
     this.players = new MapSchema();
@@ -221,6 +226,9 @@ defineTypes(TempleState, {
   hallName: "string",
   teamEnergy: "uint8",
   wave: "uint8",
+  waveTotal: "uint8",
+  waveRemaining: "uint8",
+  arenaMode: "boolean",
   enemiesDefeated: "uint16",
   puzzle: PuzzleState,
   players: { map: PlayerState },

@@ -77,49 +77,55 @@ const DEFAULT_NAMES = Object.fromEntries(
   Object.entries(HERO_ROSTER).map(([k, v]) => [k, v.label])
 );
 
+// Langkah 4 (TARUNG) Balanced Stats:
+// - Regular enemies take ~6-8 hits (112..136 HP vs ~16-22 player combo damage)
+// - Players survive ~12 enemy hits (120..140 HP vs 10-11 enemy damage)
+// - Max 6 simultaneous active enemies on screen for smooth 30 FPS on mobile!
+const MAX_ACTIVE_ENEMIES = 6;
+
 const ENEMY_TYPES = {
   minion: {
     name: "Pengintai",
-    maxHp: 60,
-    speed: 3.4,
+    maxHp: 112,
+    speed: 3.35,
     attackRange: 1.75,
-    windup: 0.35,
-    duration: 0.72,
-    cooldown: 1.3,
+    windup: 0.38,
+    duration: 0.74,
+    cooldown: 1.35,
     damage: 10,
   },
   warrior: {
     name: "Penjaga",
-    maxHp: 120,
+    maxHp: 136,
     speed: 2.45,
     attackRange: 2.05,
-    windup: 0.5,
-    duration: 0.92,
+    windup: 0.52,
+    duration: 0.94,
     cooldown: 1.75,
-    damage: 16,
+    damage: 12,
   },
   mage: {
     name: "Perapal",
-    maxHp: 75,
+    maxHp: 118,
     speed: 2.5,
     preferredMin: 5.2,
     preferredMax: 7.8,
     attackRange: 9.5,
-    windup: 0.5,
+    windup: 0.52,
     duration: 0.9,
-    cooldown: 2.3,
-    damage: 13,
+    cooldown: 2.35,
+    damage: 10,
     ranged: true,
   },
   boss: {
     name: "Panglima Kabut Kuno",
-    maxHp: 420,
+    maxHp: 480,
     speed: 2.75,
     attackRange: 2.85,
-    windup: 0.48,
-    duration: 0.95,
-    cooldown: 1.55,
-    damage: 20,
+    windup: 0.5,
+    duration: 0.96,
+    cooldown: 1.6,
+    damage: 14,
     isBoss: true,
   },
 };
@@ -194,6 +200,8 @@ export class TempleRoom extends Room {
     this.enemySeq = 0;
     this.projSeq = 0;
     this.allDownTimer = 0;
+    this.waveQueue = []; // Queued enemies for Wave 4-6-8 & Boss Brawl (enforces max 6 active!)
+    this.bossMinionReinforceTimer = 0;
 
     this.buildStaticWorld();
     this.buildDynamicPuzzleBodies();
@@ -217,6 +225,7 @@ export class TempleRoom extends Room {
       inp.run = Boolean(data.run);
       inp.revive = Boolean(data.revive);
       inp.grab = Boolean(data.grab); // Hold G / Aksi to PULL block or drum!
+      inp.block = Boolean(data.block); // Hold K / Right-Click / TANGKIS to guard!
       if (data.jump) inp.jumpQueued = true;
       if (data.attack) inp.attackQueued = true;
       if (data.coop) inp.coopQueued = true;
@@ -355,6 +364,13 @@ export class TempleRoom extends Room {
       this.spawnActiveZoneWave();
     });
 
+    // Langkah 4: Start 4-6-8 Wave Gauntlet -> Duel Keroyokan Bos & Anak Buah!
+    this.onMessage("start_gauntlet", (_client, data) => {
+      const startWave = Number(data?.wave) || 1;
+      const zone = data?.zone || "courtyard";
+      this.startCombatWave(startWave, zone);
+    });
+
     // Checkpoint Fast-Travel from Full World Map (only to already unlocked zones!)
     this.onMessage("fast_travel", (client, data) => {
       const p = this.state.players.get(client.sessionId);
@@ -435,6 +451,19 @@ export class TempleRoom extends Room {
         if (this.bossEnemyId) {
           this.applyDamageToEnemy(this.bossEnemyId, Number(data.dmg) || 120, 0, -1, 2.0, client.sessionId, 3);
         }
+      } else if (data.action === "start_wave") {
+        this.startCombatWave(Number(data.wave) || 1, data.zone || "courtyard");
+      } else if (data.action === "clear_wave_enemies") {
+        // Defeat all active enemies cleanly to advance wave during tests
+        Array.from(this.enemyActors.keys()).forEach((eid) => {
+          const st = this.state.enemies.get(eid);
+          if (st) this.applyDamageToEnemy(eid, st.hp + 50, 0, -1, 1.0, client.sessionId, 3);
+        });
+      } else if (data.action === "damage_player_test") {
+        const targetId = data.targetId || client.sessionId;
+        const tPhys = this.bodies.get(targetId);
+        if (tPhys) tPhys.invulnTimer = 0;
+        this.applyDamageToPlayer(targetId, Number(data.dmg) || 10);
       } else if (data.action === "teleport") {
         const phys = this.bodies.get(client.sessionId);
         const p = this.state.players.get(client.sessionId);
@@ -889,20 +918,122 @@ export class TempleRoom extends Room {
     return id;
   }
 
+  getAliveEnemyCount() {
+    let count = 0;
+    this.enemyActors.forEach((act) => {
+      if (!act.dying) count++;
+    });
+    return count;
+  }
+
+  // Langkah 4: Wave 1 (4) -> Wave 2 (6) -> Wave 3 (8, max 6 active!) -> Wave 4 (Duel Keroyokan Bos & Anak Buah!)
+  startCombatWave(waveNum = 1, zone = "courtyard") {
+    this.clearEnemiesAndProjectiles();
+    this.waveQueue = [];
+    this.state.arenaMode = true;
+    this.state.wave = waveNum;
+    this.arenaZone = zone;
+
+    const baseZ = zone === "boss" ? -49.5 : zone === "hall" ? 1.0 : 16.5;
+    const baseY = zone === "boss" ? 4.15 : 0.15;
+    const spots = [
+      [-4.2, baseZ - 1.2],
+      [-1.8, baseZ - 2.0],
+      [1.8, baseZ - 2.0],
+      [4.2, baseZ - 1.2],
+      [-3.2, baseZ + 1.4],
+      [3.2, baseZ + 1.4],
+      [0.0, baseZ - 2.8],
+      [0.0, baseZ + 1.6],
+    ];
+
+    if (waveNum === 1) {
+      // Gelombang 1: 4 Musuh
+      const kinds = ["minion", "warrior", "minion", "mage"];
+      kinds.forEach((k, i) => {
+        this.waveQueue.push({ kind: k, x: spots[i][0], y: baseY, z: spots[i][1], yaw: 0 });
+      });
+      this.state.waveTotal = 4;
+      this.state.waveRemaining = 4;
+      this.broadcast("combat_event", { type: "wave_start", wave: 1, total: 4, text: "⚔️ Gelombang 1/3: 4 Penjaga Kuil Maju!" });
+    } else if (waveNum === 2) {
+      // Gelombang 2: 6 Musuh
+      const kinds = ["minion", "warrior", "mage", "minion", "warrior", "mage"];
+      kinds.forEach((k, i) => {
+        this.waveQueue.push({ kind: k, x: spots[i][0], y: baseY, z: spots[i][1], yaw: 0 });
+      });
+      this.state.waveTotal = 6;
+      this.state.waveRemaining = 6;
+      this.broadcast("combat_event", { type: "wave_start", wave: 2, total: 6, text: "⚔️ Gelombang 2/3: 6 Pasukan Tengkorak Mengepung!" });
+    } else if (waveNum === 3) {
+      // Gelombang 3: 8 Musuh (maks 6 aktif sekaligus di arena!)
+      const kinds = ["minion", "warrior", "mage", "minion", "warrior", "mage", "warrior", "minion"];
+      kinds.forEach((k, i) => {
+        this.waveQueue.push({ kind: k, x: spots[i][0], y: baseY, z: spots[i][1], yaw: 0 });
+      });
+      this.state.waveTotal = 8;
+      this.state.waveRemaining = 8;
+      this.broadcast("combat_event", { type: "wave_start", wave: 3, total: 8, text: "⚔️ Gelombang 3/3: 8 Pasukan Elit (Maks 6 di Arena)!" });
+    } else {
+      // Gelombang 4: DUEL KEROYOKAN BOS & ANAK BUAH!
+      const pz = this.state.puzzle;
+      pz.bossDefeated = false;
+      this.bossSpawned = true;
+      this.bossEnemyId = this.spawnEnemy("boss", 0, baseY, baseZ - 2.2, 0);
+      pz.bossActive = true;
+      pz.bossPhase = 1;
+      pz.bossShield = false;
+      pz.bossHp = ENEMY_TYPES.boss.maxHp;
+      pz.bossMaxHp = ENEMY_TYPES.boss.maxHp;
+
+      // Spawn 4 anak buah alongside the Boss (total 5 active <= 6 max!) + 2 queued reinforcements
+      const adds = ["minion", "warrior", "mage", "minion", "warrior", "mage"];
+      adds.forEach((k, i) => {
+        this.waveQueue.push({ kind: k, x: spots[i][0], y: baseY, z: spots[i][1], yaw: 0 });
+      });
+      this.state.waveTotal = 7; // 1 Boss + 6 Anak Buah
+      this.state.waveRemaining = 7;
+      this.bossMinionReinforceTimer = 9.0;
+      this.broadcast("combat_event", {
+        type: "boss_intro",
+        name: `${ENEMY_TYPES.boss.name} & Pasukan Pengawal`,
+        x: 0,
+        y: baseY,
+        z: baseZ - 2.2,
+      });
+    }
+
+    this.drainWaveQueue();
+  }
+
+  drainWaveQueue() {
+    while (this.waveQueue.length > 0 && this.getAliveEnemyCount() < MAX_ACTIVE_ENEMIES) {
+      const next = this.waveQueue.shift();
+      this.spawnEnemy(next.kind, next.x, next.y, next.z, next.yaw);
+    }
+  }
+
   spawnBossEncounter() {
     if (this.bossSpawned || this.state.puzzle.bossDefeated) return;
     this.bossSpawned = true;
     const bs = PUZZLE_POS.bossSpawn;
     this.bossEnemyId = this.spawnEnemy("boss", bs.x, bs.y, bs.z, 0);
+    // Duel keroyokan Bos + 3 anak buah pengawal awal (total 4 aktif <= 6 maks!)
+    this.spawnEnemy("minion", -4.2, bs.y, bs.z + 2.2, 0);
+    this.spawnEnemy("warrior", 4.2, bs.y, bs.z + 2.2, 0);
+    this.spawnEnemy("mage", 0.0, bs.y, bs.z - 2.5, 0);
     const pz = this.state.puzzle;
     pz.bossActive = true;
     pz.bossPhase = 1;
     pz.bossShield = false;
     pz.bossHp = ENEMY_TYPES.boss.maxHp;
     pz.bossMaxHp = ENEMY_TYPES.boss.maxHp;
+    this.state.wave = 4;
+    this.state.waveTotal = 4;
+    this.state.waveRemaining = 4;
     this.broadcast("combat_event", {
       type: "boss_intro",
-      name: ENEMY_TYPES.boss.name,
+      name: `${ENEMY_TYPES.boss.name} & Anak Buah`,
       x: bs.x,
       y: bs.y,
       z: bs.z,
@@ -1687,6 +1818,26 @@ export class TempleRoom extends Room {
       actor.deathTimer = actor.kind === "boss" ? 1.1 : 0.65;
       st.anim = "death";
       this.state.enemiesDefeated += 1;
+      if (this.state.waveRemaining > 0) this.state.waveRemaining -= 1;
+
+      // Spawn next queued enemy immediately while staying <= MAX_ACTIVE_ENEMIES (6)!
+      this.drainWaveQueue();
+
+      // Auto-advance Wave 1 (4) -> Wave 2 (6) -> Wave 3 (8) -> Wave 4 (Bos & Anak Buah)!
+      if (
+        this.state.arenaMode &&
+        actor.kind !== "boss" &&
+        this.waveQueue.length === 0 &&
+        this.getAliveEnemyCount() === 0 &&
+        this.state.wave < 4
+      ) {
+        const nextWave = this.state.wave + 1;
+        setTimeout(() => {
+          if (this.state.players.size > 0 && this.state.arenaMode && this.state.wave === nextWave - 1) {
+            this.startCombatWave(nextWave, this.arenaZone || "courtyard");
+          }
+        }, 1200);
+      }
 
       // Every 2 defeated enemies refills +1 Ramuan Cahaya for the party!
       if (this.state.enemiesDefeated % 2 === 0) {
@@ -1735,14 +1886,31 @@ export class TempleRoom extends Room {
     const phys = this.bodies.get(sessionId);
     if (!player || !phys || player.downed || phys.invulnTimer > 0) return false;
 
-    // Preserve 999 debug instant-down for automated tests, otherwise apply Armor + Shield mitigation!
+    // Preserve 999 debug instant-down for automated tests, otherwise apply Block (Tangkis) + Armor + Shield!
     let mitigated = dmg;
+    const isBlocking = Boolean(player.blocking) && dmg < 500;
     if (dmg < 500) {
       const weapon = getWeaponSpec(player.role, player.weaponId);
       const armor = getArmorSpec(player.armorId);
       const defPct = Math.min(0.45, (weapon.defBonus || 0) + (armor.defBonus || 0));
       const shieldMult = phys.shieldBuffTimer > 0 ? 0.35 : 1.0;
-      mitigated = Math.max(1, Math.round(dmg * (1 - defPct) * shieldMult));
+      const blockMult = isBlocking ? 0.2 : 1.0; // Tangkis menahan 80% serangan!
+      mitigated = Math.max(1, Math.round(dmg * (1 - defPct) * shieldMult * blockMult));
+    }
+
+    if (isBlocking) {
+      this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 12);
+      phys.invulnTimer = 0.45;
+      player.hp = Math.max(0, player.hp - mitigated);
+      this.broadcast("combat_event", {
+        type: "block_hit",
+        targetId: sessionId,
+        dmg: mitigated,
+        x: player.x,
+        y: player.y + 1.05,
+        z: player.z,
+      });
+      return true;
     }
 
     player.hp = Math.max(0, player.hp - mitigated);
@@ -2394,12 +2562,22 @@ export class TempleRoom extends Room {
         }
       }
 
+      const isBlocking =
+        Boolean(inp.block) &&
+        phys.standupTimer <= 0 &&
+        phys.attackTimer <= 0 &&
+        phys.coopTimer <= 0 &&
+        phys.useItemTimer <= 0;
+      player.blocking = isBlocking;
+
       const hero = getHeroSpec(player.role);
       const armor = getArmorSpec(player.armorId);
       const speedScale = (hero.speedMult || 1.0) * (armor.speedMult || 1.0);
       const busyFactor =
         phys.standupTimer > 0 || phys.coopTimer > 0 || phys.useItemTimer > 0
           ? 0.25
+          : isBlocking
+          ? 0.35
           : phys.attackTimer > 0
           ? 0.65
           : phys.movePropTimer > 0
@@ -2475,6 +2653,7 @@ export class TempleRoom extends Room {
       else if (phys.coopTimer > 0) anim = phys.actionAnim || "coop_cast";
       else if (phys.useItemTimer > 0) anim = phys.actionAnim || "use_item";
       else if (phys.hitTimer > 0) anim = "hit";
+      else if (player.blocking) anim = "block";
       else if (phys.attackTimer > 0) anim = `attack${phys.comboStep || 1}`;
       else if (phys.movePropTimer > 0) anim = phys.movePropMode || "push";
       else if (!grounded) anim = phys.jumpStartTimer > 0 ? "jump_start" : "jump_idle";
