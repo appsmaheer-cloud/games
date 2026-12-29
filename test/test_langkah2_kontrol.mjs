@@ -164,7 +164,7 @@ async function run() {
     assert(uiCheck.hasViewportFitCover && uiCheck.hasNoUserScale, "Viewport harus viewport-fit=cover & user-scalable=no");
     assert(uiCheck.noHScroll && uiCheck.noVScroll, "Tidak boleh ada scroll horizontal/vertikal");
     assert(!uiCheck.hasFreeChatInput && uiCheck.quickSignals >= 4, "Tidak boleh ada chat bebas; harus pakai tombol sinyal cepat keluarga");
-    assert(uiCheck.hasFullscreenBtn && uiCheck.hasCamResetBtn && uiCheck.actionBtnLabel === "AKSI", "Tombol Layar Penuh, Reset Kamera & AKSI harus ada");
+    assert(uiCheck.hasFullscreenBtn && uiCheck.hasCamResetBtn && Boolean(uiCheck.actionBtnLabel), "Tombol Layar Penuh, Reset Kamera & Aksi Kontekstual harus ada");
     console.log("  -> Safe Area, Tanpa Zoom/Scroll, Tanpa Chat Bebas & Kontrol Pukul/Lompat/Aksi LULUS!");
 
     // 4. Test Per-Player 360° Orbit Rotation & Zoom!

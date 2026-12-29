@@ -4,3 +4,4 @@ node_modules/
 /data/
 screenshots/*.tmp.png
 screenshots/.chrome_tmp*/
+.tmp_chrome_*/

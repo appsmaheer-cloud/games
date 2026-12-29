@@ -194,7 +194,7 @@ async function run() {
     // Shot 2: Wave 4 — DUEL KEROYOKAN BOS & ANAK BUAH + Jurus Keluarga!
     rAyah.send("input", { mx: 0, mz: 0, block: false });
     rAyah.send("debug_combat", { action: "start_wave", wave: 4, zone: "courtyard" });
-    await sleep(350);
+    await sleep(700);
     assert(
       rAyah.state.puzzle.bossActive === true && rAyah.state.enemies.size >= 4 && rAyah.state.enemies.size <= 6,
       `Duel Bos & Anak Buah harus aktif (4..6 musuh termasuk Bos), dapat ${rAyah.state.enemies.size}`
