@@ -27,6 +27,12 @@ export class PlayerState extends Schema {
     this.reviveProgress = 0;
     this.comboStep = 0;
     this.inShadow = false;
+    this.weaponId = "";
+    this.armorId = "zirah_kuil";
+    this.activeItemId = "ramuan_cahaya";
+    this.itemCharges = 3;
+    this.healCooldown = 0;
+    this.shieldBuffTimer = 0;
   }
 }
 
@@ -53,6 +59,12 @@ defineTypes(PlayerState, {
   reviveProgress: "float32",
   comboStep: "uint8",
   inShadow: "boolean",
+  weaponId: "string",
+  armorId: "string",
+  activeItemId: "string",
+  itemCharges: "uint8",
+  healCooldown: "uint8",
+  shieldBuffTimer: "uint8",
 });
 
 export class EnemyState extends Schema {

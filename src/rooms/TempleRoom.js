@@ -15,6 +15,15 @@ import {
   STAIR_WALLS,
 } from "../physics/HallLayout.js";
 import { store, verifyToken } from "../data/Store.js";
+import {
+  HERO_ROSTER,
+  ARMOR_SETS,
+  CONSUMABLE_ITEMS,
+  getHeroSpec,
+  getWeaponSpec,
+  getArmorSpec,
+  getItemSpec,
+} from "../../public/shared/EquipmentCatalog.js";
 
 const { Room } = colyseus;
 
@@ -58,39 +67,11 @@ function ensureRapier() {
   return rapierReadyPromise;
 }
 
-const VALID_ROLES = ["ayah", "anak", "pemanah"];
-const DEFAULT_NAMES = {
-  ayah: "Ayah",
-  anak: "Anak",
-  pemanah: "Pemanah",
-};
-
-const ROLE_STATS = {
-  ayah: {
-    maxHp: 135,
-    range: 2.75,
-    arcCos: 0.05,
-    damage: [26, 30, 44],
-    knockback: [2.6, 3.2, 5.6],
-    projectileOn3: null,
-  },
-  anak: {
-    maxHp: 105,
-    range: 2.75,
-    arcCos: 0.1,
-    damage: [20, 24, 36],
-    knockback: [2.0, 2.4, 4.2],
-    projectileOn3: "light_bolt",
-  },
-  pemanah: {
-    maxHp: 115,
-    range: 2.85,
-    arcCos: 0.1,
-    damage: [22, 26, 38],
-    knockback: [2.0, 2.5, 4.4],
-    projectileOn3: "arrow_dart",
-  },
-};
+const VALID_ROLES = Object.keys(HERO_ROSTER);
+const ITEM_ORDER = Object.keys(CONSUMABLE_ITEMS);
+const DEFAULT_NAMES = Object.fromEntries(
+  Object.entries(HERO_ROSTER).map(([k, v]) => [k, v.label])
+);
 
 const ENEMY_TYPES = {
   minion: {
@@ -174,7 +155,7 @@ function setKinematicPos(body, x, y, z) {
 
 export class TempleRoom extends Room {
   async onCreate(options) {
-    this.maxClients = 3;
+    this.maxClients = 4;
     const roomCode =
       String(options?.roomCode || "KUIL01")
         .toUpperCase()
@@ -250,9 +231,10 @@ export class TempleRoom extends Room {
     this.onMessage("toggle_shadow", (client) => {
       const player = this.state.players.get(client.sessionId);
       if (!player || player.downed) return;
-      if (player.role !== "anak") {
+      const hero = getHeroSpec(player.role);
+      if (!hero.canShadow) {
         client.send("puzzle_notice", {
-          text: "Hanya Anak (Penyihir) yang bisa masuk Dunia Bayang.",
+          text: "Hanya Anak (Penyihir) & Bunda (Healer) yang bisa masuk Dunia Bayang.",
         });
         return;
       }
@@ -271,6 +253,28 @@ export class TempleRoom extends Room {
         y: player.y,
         z: player.z,
       });
+    });
+
+    // Dedicated Healer Skill ([H] / Tombol SEMBUH): Lingkaran Penyembuh Keluarga!
+    this.onMessage("cast_heal", (client) => {
+      this.tryTriggerHealSkill(client.sessionId);
+    });
+
+    // Live Equipment & Item Swapping (Weapon, Armor, Active Consumable)
+    this.onMessage("change_loadout", (client, data) => {
+      this.applyPlayerLoadout(client.sessionId, data || {});
+    });
+
+    this.onMessage("cycle_item", (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      const curIdx = Math.max(0, ITEM_ORDER.indexOf(player.activeItemId));
+      const nextId = ITEM_ORDER[(curIdx + 1) % ITEM_ORDER.length];
+      this.applyPlayerLoadout(client.sessionId, { activeItemId: nextId });
+    });
+
+    this.onMessage("use_item", (client) => {
+      this.tryUseActiveItem(client.sessionId);
     });
 
     this.onMessage("chat", (client, data) => {
@@ -929,14 +933,229 @@ export class TempleRoom extends Room {
     const pz = this.state.puzzle;
     this.state.teamEnergy = 100;
     this.state.players.forEach((p) => {
-      const stats = ROLE_STATS[p.role] || ROLE_STATS.ayah;
-      p.hp = stats.maxHp;
+      p.hp = p.maxHp;
       p.downed = false;
       p.reviveProgress = 0;
     });
     if (pz.bridgeSolved) this.spawnZoneEnemies("sanctuary");
     else if (pz.courtyardGateOpen) this.spawnZoneEnemies("hall");
     else this.spawnZoneEnemies("courtyard");
+  }
+
+  computePlayerMaxHp(role, armorId) {
+    const hero = getHeroSpec(role);
+    const armor = getArmorSpec(armorId);
+    const relicBonus = this.state.puzzle.secretRelicFound ? 25 : 0;
+    return hero.baseHp + armor.hpBonus + relicBonus;
+  }
+
+  applyPlayerLoadout(sessionId, patch = {}) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys) return;
+
+    const hero = getHeroSpec(player.role);
+    let equipChanged = false;
+
+    if (patch.weaponId && hero.weapons.some((w) => w.id === patch.weaponId)) {
+      if (player.weaponId !== patch.weaponId) {
+        player.weaponId = patch.weaponId;
+        equipChanged = true;
+      }
+    }
+
+    if (patch.armorId && ARMOR_SETS[patch.armorId]) {
+      if (player.armorId !== patch.armorId) {
+        const oldRatio = player.maxHp > 0 ? player.hp / player.maxHp : 1;
+        player.armorId = patch.armorId;
+        player.maxHp = this.computePlayerMaxHp(player.role, player.armorId);
+        player.hp = player.downed ? 0 : Math.max(1, Math.round(player.maxHp * oldRatio));
+        equipChanged = true;
+      }
+    }
+
+    if (patch.activeItemId && CONSUMABLE_ITEMS[patch.activeItemId]) {
+      player.activeItemId = patch.activeItemId;
+      player.itemCharges = phys.inventory[patch.activeItemId] ?? 0;
+    }
+
+    if (phys.email) {
+      store.updateUserProgress(phys.email, {
+        preferredRole: player.role,
+        preferredWeapon: player.weaponId,
+        preferredArmor: player.armorId,
+        preferredItem: player.activeItemId,
+      });
+    }
+
+    if (equipChanged) {
+      this.broadcast("combat_event", {
+        type: "equip_changed",
+        playerId: sessionId,
+        x: player.x,
+        y: player.y + 1.0,
+        z: player.z,
+      });
+    }
+  }
+
+  tryTriggerHealSkill(sessionId) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys || player.downed) return false;
+
+    const hero = getHeroSpec(player.role);
+    if (!hero.canHealSkill) {
+      phys.client?.send("puzzle_notice", {
+        text: "Jurus Lingkaran Penyembuh [H] khusus peran Bunda (Tabib/Healer)! Gunakan Item Ramuan [R] untuk pulih.",
+      });
+      return false;
+    }
+    if (phys.healCooldownTimer > 0) {
+      phys.client?.send("puzzle_notice", {
+        text: `Jurus Sembuh sedang mengisi energi (${Math.ceil(phys.healCooldownTimer)}d)...`,
+      });
+      return false;
+    }
+
+    const weapon = getWeaponSpec(player.role, player.weaponId);
+    const armor = getArmorSpec(player.armorId);
+    const healAmount = Math.round(48 * (weapon.healPowerMult || 1.0) * (armor.healMult || 1.0));
+
+    phys.healCooldownTimer = weapon.healCooldown || 6.5;
+    player.healCooldown = Math.ceil(phys.healCooldownTimer);
+    phys.coopTimer = 0.52;
+    phys.actionAnim = "heal_cast";
+
+    let healedCount = 0;
+    this.state.players.forEach((ally, allyId) => {
+      const dist = Math.hypot(ally.x - player.x, ally.z - player.z);
+      if (dist > 7.5) return;
+      if (ally.downed) {
+        ally.reviveProgress = Math.min(1, ally.reviveProgress + 0.6);
+        if (ally.reviveProgress >= 1) {
+          ally.downed = false;
+          ally.reviveProgress = 0;
+          ally.hp = Math.round(ally.maxHp * 0.65);
+          const aPhys = this.bodies.get(allyId);
+          if (aPhys) {
+            aPhys.standupTimer = 0.7;
+            aPhys.invulnTimer = 2.0;
+          }
+          this.broadcast("combat_event", {
+            type: "player_revived",
+            targetId: allyId,
+            name: ally.name,
+            x: ally.x,
+            y: ally.y,
+            z: ally.z,
+          });
+        }
+        healedCount++;
+      } else {
+        ally.hp = Math.min(ally.maxHp, ally.hp + healAmount);
+        healedCount++;
+      }
+    });
+
+    this.broadcast("combat_event", {
+      type: "heal_wave",
+      healerId: sessionId,
+      healerName: player.name,
+      amount: healAmount,
+      count: healedCount,
+      x: player.x,
+      y: player.y + 0.15,
+      z: player.z,
+    });
+    return true;
+  }
+
+  tryUseActiveItem(sessionId) {
+    const player = this.state.players.get(sessionId);
+    const phys = this.bodies.get(sessionId);
+    if (!player || !phys || player.downed) return false;
+    if (phys.itemCooldownTimer > 0) return false;
+
+    const itemId = player.activeItemId || "ramuan_cahaya";
+    const spec = getItemSpec(itemId);
+    const charges = phys.inventory[itemId] ?? 0;
+    if (charges <= 0) {
+      phys.client?.send("puzzle_notice", {
+        text: `${spec.name} habis! Kalahkan musuh untuk mendapat persediaan atau ganti item lain.`,
+      });
+      return false;
+    }
+
+    const armor = getArmorSpec(player.armorId);
+    phys.inventory[itemId] = charges - 1;
+    player.itemCharges = phys.inventory[itemId];
+    phys.itemCooldownTimer = 1.2;
+    phys.useItemTimer = 0.48;
+    phys.actionAnim = itemId === "bom_asap" ? "throw_item" : "use_item";
+
+    if (itemId === "ramuan_cahaya") {
+      const gain = Math.round(60 * (armor.healMult || 1.0));
+      player.hp = Math.min(player.maxHp, player.hp + gain);
+      this.broadcast("combat_event", {
+        type: "item_used",
+        itemId,
+        playerName: player.name,
+        text: `${player.name} meminum Ramuan Cahaya (+${gain} HP)`,
+        x: player.x,
+        y: player.y + 0.9,
+        z: player.z,
+      });
+    } else if (itemId === "kristal_sinergi") {
+      this.state.teamEnergy = Math.min(100, this.state.teamEnergy + 60);
+      this.state.players.forEach((ally) => {
+        if (!ally.downed) ally.hp = Math.min(ally.maxHp, ally.hp + 20);
+      });
+      this.broadcast("combat_event", {
+        type: "item_used",
+        itemId,
+        playerName: player.name,
+        text: `${player.name} mengaktifkan Kristal Sinergi (+60% Jurus & +20 HP Tim!)`,
+        x: player.x,
+        y: player.y + 0.9,
+        z: player.z,
+      });
+    } else if (itemId === "bom_asap") {
+      this.state.enemies.forEach((en, eid) => {
+        const act = this.enemyActors.get(eid);
+        if (!act || act.dying) return;
+        const dx = en.x - player.x;
+        const dz = en.z - player.z;
+        if (Math.hypot(dx, dz) <= 6.2) {
+          act.stunTimer = Math.max(act.stunTimer, 2.8);
+          this.applyDamageToEnemy(eid, 45, dx || 0.2, dz || 1, 4.2, sessionId, 2);
+        }
+      });
+      this.broadcast("combat_event", {
+        type: "smoke_bomb",
+        playerName: player.name,
+        x: player.x,
+        y: player.y + 0.6,
+        z: player.z,
+      });
+    } else if (itemId === "perisai_surya") {
+      this.state.players.forEach((ally, allyId) => {
+        if (ally.downed) return;
+        if (Math.hypot(ally.x - player.x, ally.z - player.z) <= 8.5) {
+          const aPhys = this.bodies.get(allyId);
+          if (aPhys) aPhys.shieldBuffTimer = 5.0;
+          ally.shieldBuffTimer = 5;
+        }
+      });
+      this.broadcast("combat_event", {
+        type: "shield_buff",
+        playerName: player.name,
+        x: player.x,
+        y: player.y + 0.5,
+        z: player.z,
+      });
+    }
+    return true;
   }
 
   pickAvailableRole(requested) {
@@ -971,20 +1190,45 @@ export class TempleRoom extends Room {
     } else if (!this.isEphemeralTestRoom && pz.chapter >= 2) {
       spawn = { x: baseSpawn.x, y: 0.15, z: 6.5, yaw: Math.PI };
     }
-    const stats = ROLE_STATS[role] || ROLE_STATS.ayah;
+    const hero = getHeroSpec(role);
+    const chosenWeapon = getWeaponSpec(
+      role,
+      options?.weaponId || accountProfile?.preferredWeapon || hero.defaultWeapon
+    );
+    const chosenArmorId = ARMOR_SETS[options?.armorId]
+      ? options.armorId
+      : ARMOR_SETS[accountProfile?.preferredArmor]
+      ? accountProfile.preferredArmor
+      : hero.defaultArmor;
+    const chosenItemId = CONSUMABLE_ITEMS[options?.activeItemId]
+      ? options.activeItemId
+      : CONSUMABLE_ITEMS[accountProfile?.preferredItem]
+      ? accountProfile.preferredItem
+      : "ramuan_cahaya";
+
+    const inventory = {};
+    for (const [k, spec] of Object.entries(CONSUMABLE_ITEMS)) {
+      inventory[k] = spec.initialCharges;
+    }
+
+    const maxHp = this.computePlayerMaxHp(role, chosenArmorId);
 
     const player = new PlayerState();
     player.id = client.sessionId;
     player.name = name;
     player.role = role;
+    player.weaponId = chosenWeapon.id;
+    player.armorId = chosenArmorId;
+    player.activeItemId = chosenItemId;
+    player.itemCharges = inventory[chosenItemId];
     player.x = spawn.x;
     player.y = spawn.y;
     player.z = spawn.z;
     player.yaw = spawn.yaw;
     player.grounded = true;
     player.anim = "idle";
-    player.hp = stats.maxHp;
-    player.maxHp = stats.maxHp;
+    player.hp = maxHp;
+    player.maxHp = maxHp;
     player.level = accountProfile?.level || 1;
     player.xp = accountProfile?.xp || 0;
     this.state.players.set(client.sessionId, player);
@@ -1031,6 +1275,12 @@ export class TempleRoom extends Room {
       hitTimer: 0,
       invulnTimer: 1.0,
       coopTimer: 0,
+      useItemTimer: 0,
+      itemCooldownTimer: 0,
+      healCooldownTimer: 0,
+      shieldBuffTimer: 0,
+      actionAnim: "",
+      inventory,
       standupTimer: 0,
       movePropMode: "", // "" | "push" | "pull"
       movePropTimer: 0,
@@ -1154,6 +1404,20 @@ export class TempleRoom extends Room {
       st.anim = "death";
       this.state.enemiesDefeated += 1;
 
+      // Every 2 defeated enemies refills +1 Ramuan Cahaya for the party!
+      if (this.state.enemiesDefeated % 2 === 0) {
+        this.bodies.forEach((pPhys, pid) => {
+          const pl = this.state.players.get(pid);
+          const cur = pPhys.inventory.ramuan_cahaya ?? 0;
+          if (pl && cur < CONSUMABLE_ITEMS.ramuan_cahaya.maxCharges) {
+            pPhys.inventory.ramuan_cahaya = cur + 1;
+            if (pl.activeItemId === "ramuan_cahaya") {
+              pl.itemCharges = pPhys.inventory.ramuan_cahaya;
+            }
+          }
+        });
+      }
+
       if (actor.kind === "boss") {
         pz.bossActive = false;
         pz.bossShield = false;
@@ -1187,7 +1451,17 @@ export class TempleRoom extends Room {
     const phys = this.bodies.get(sessionId);
     if (!player || !phys || player.downed || phys.invulnTimer > 0) return false;
 
-    player.hp = Math.max(0, player.hp - dmg);
+    // Preserve 999 debug instant-down for automated tests, otherwise apply Armor + Shield mitigation!
+    let mitigated = dmg;
+    if (dmg < 500) {
+      const weapon = getWeaponSpec(player.role, player.weaponId);
+      const armor = getArmorSpec(player.armorId);
+      const defPct = Math.min(0.45, (weapon.defBonus || 0) + (armor.defBonus || 0));
+      const shieldMult = phys.shieldBuffTimer > 0 ? 0.35 : 1.0;
+      mitigated = Math.max(1, Math.round(dmg * (1 - defPct) * shieldMult));
+    }
+
+    player.hp = Math.max(0, player.hp - mitigated);
     phys.invulnTimer = 0.65;
     phys.attackTimer = 0;
     phys.queuedNextCombo = false;
@@ -1222,10 +1496,11 @@ export class TempleRoom extends Room {
   }
 
   performPlayerStrike(sessionId, player, phys) {
-    const stats = ROLE_STATS[player.role] || ROLE_STATS.ayah;
+    const weapon = getWeaponSpec(player.role, player.weaponId);
+    const armor = getArmorSpec(player.armorId);
     const idx = Math.min(Math.max(phys.comboStep - 1, 0), 2);
-    const dmg = stats.damage[idx];
-    const knock = stats.knockback[idx];
+    const dmg = Math.round((weapon.damage[idx] || 24) * (armor.dmgMult || 1.0));
+    const knock = weapon.knockback[idx] || 3.0;
 
     let aimYaw = player.yaw;
     let bestDist = 5.2;
@@ -1255,20 +1530,23 @@ export class TempleRoom extends Room {
       const dx = en.x - player.x;
       const dz = en.z - player.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > stats.range || Math.abs(en.y - player.y) > 2.0) return;
+      if (dist > weapon.range || Math.abs(en.y - player.y) > 2.0) return;
       const dot = dist < 0.75 ? 1 : (dx / dist) * fwdX + (dz / dist) * fwdZ;
-      if (dot >= stats.arcCos) {
+      if (dot >= weapon.arcCos) {
         if (this.applyDamageToEnemy(eid, dmg, dx || fwdX, dz || fwdZ, knock, sessionId, phys.comboStep)) {
           hitAny = true;
         }
       }
     });
 
-    if (player.role === "anak" || player.role === "pemanah") {
-      const pKind = player.role === "anak" ? "light_bolt" : "arrow_dart";
+    if (weapon.energyBonus && hitAny) {
+      this.state.teamEnergy = Math.min(100, this.state.teamEnergy + weapon.energyBonus);
+    }
+
+    if (weapon.projectile) {
       const pDmg = phys.comboStep === 3 ? dmg : Math.round(dmg * 0.85);
       this.spawnProjectile(
-        pKind,
+        weapon.projectile,
         player.x + fwdX * 0.7,
         player.y + 1.05,
         player.z + fwdZ * 0.7,
@@ -1440,11 +1718,11 @@ export class TempleRoom extends Room {
 
       if (!isPushing && !isPulling) return;
 
-      if (ayahOnly && player.role !== "ayah") {
+      if (ayahOnly && !getHeroSpec(player.role).canPushBlock) {
         if (phys.pushNoticeCooldown <= 0) {
           phys.pushNoticeCooldown = 2.5;
           phys.client?.send("puzzle_notice", {
-            text: "Balok batu ini khusus kekuatan Ayah! Kamu bisa mendorong/menarik Drum Kayu di kanan.",
+            text: "Balok batu ini khusus kekuatan Ayah (Ksatria) atau Paman (Barbarian)! Kamu bisa menggeser Drum Kayu.",
           });
         }
         return;
@@ -1687,7 +1965,7 @@ export class TempleRoom extends Room {
       });
     }
 
-    // Anak's Dunia Bayang aura shatters Boss Phase 2 Shadow Shield when close!
+    // Anak or Bunda's Dunia Bayang aura shatters Boss Phase 2 Shadow Shield when close!
     if (pz.bossActive && pz.bossShield && this.bossEnemyId) {
       const bossSt = this.state.enemies.get(this.bossEnemyId);
       const bossAct = this.enemyActors.get(this.bossEnemyId);
@@ -1695,7 +1973,7 @@ export class TempleRoom extends Room {
         this.state.players.forEach((p) => {
           if (
             !p.downed &&
-            p.role === "anak" &&
+            getHeroSpec(p.role).canShadow &&
             p.inShadow &&
             Math.hypot(p.x - bossSt.x, p.z - bossSt.z) <= 6.5
           ) {
@@ -1774,6 +2052,16 @@ export class TempleRoom extends Room {
       if (phys.standupTimer > 0) phys.standupTimer = Math.max(0, phys.standupTimer - clampedDt);
       if (phys.hitTimer > 0) phys.hitTimer = Math.max(0, phys.hitTimer - clampedDt);
       if (phys.coopTimer > 0) phys.coopTimer = Math.max(0, phys.coopTimer - clampedDt);
+      if (phys.useItemTimer > 0) phys.useItemTimer = Math.max(0, phys.useItemTimer - clampedDt);
+      if (phys.itemCooldownTimer > 0) phys.itemCooldownTimer = Math.max(0, phys.itemCooldownTimer - clampedDt);
+      if (phys.healCooldownTimer > 0) {
+        phys.healCooldownTimer = Math.max(0, phys.healCooldownTimer - clampedDt);
+        player.healCooldown = Math.ceil(phys.healCooldownTimer);
+      }
+      if (phys.shieldBuffTimer > 0) {
+        phys.shieldBuffTimer = Math.max(0, phys.shieldBuffTimer - clampedDt);
+        player.shieldBuffTimer = Math.ceil(phys.shieldBuffTimer);
+      }
 
       if (inp.interactQueued) {
         inp.interactQueued = false;
@@ -1822,15 +2110,18 @@ export class TempleRoom extends Room {
         }
       }
 
+      const hero = getHeroSpec(player.role);
+      const armor = getArmorSpec(player.armorId);
+      const speedScale = (hero.speedMult || 1.0) * (armor.speedMult || 1.0);
       const busyFactor =
-        phys.standupTimer > 0 || phys.coopTimer > 0
-          ? 0.2
+        phys.standupTimer > 0 || phys.coopTimer > 0 || phys.useItemTimer > 0
+          ? 0.25
           : phys.attackTimer > 0
           ? 0.65
           : phys.movePropTimer > 0
           ? 0.72
           : 1.0;
-      const maxSpd = (inp.run ? MOVE_CONFIG.runSpeed : MOVE_CONFIG.walkSpeed) * busyFactor;
+      const maxSpd = (inp.run ? MOVE_CONFIG.runSpeed : MOVE_CONFIG.walkSpeed) * speedScale * busyFactor;
       const targetVx = inp.mx * maxSpd;
       const targetVz = inp.mz * maxSpd;
       const hasInput = Math.hypot(inp.mx, inp.mz) > 0.05;
@@ -1897,7 +2188,8 @@ export class TempleRoom extends Room {
 
       let anim = "idle";
       if (phys.standupTimer > 0) anim = "standup";
-      else if (phys.coopTimer > 0) anim = "coop_cast";
+      else if (phys.coopTimer > 0) anim = phys.actionAnim || "coop_cast";
+      else if (phys.useItemTimer > 0) anim = phys.actionAnim || "use_item";
       else if (phys.hitTimer > 0) anim = "hit";
       else if (phys.attackTimer > 0) anim = `attack${phys.comboStep || 1}`;
       else if (phys.movePropTimer > 0) anim = phys.movePropMode || "push";
@@ -2217,6 +2509,22 @@ export class TempleRoom extends Room {
             Math.abs(en.y + 1.0 - st.y) <= 1.4
           ) {
             this.applyDamageToEnemy(eid, proj.damage, proj.vx, proj.vz, 2.8, proj.fromPlayerId, 2);
+            // Bunda (Healer) basic magic bolts passively mend +6 HP to the most injured nearby ally!
+            if (proj.kind === "heal_bolt") {
+              let neediest = null;
+              let lowestRatio = 1.01;
+              this.state.players.forEach((ally) => {
+                if (ally.downed || ally.hp >= ally.maxHp) return;
+                const r = ally.hp / Math.max(1, ally.maxHp);
+                if (r < lowestRatio) {
+                  lowestRatio = r;
+                  neediest = ally;
+                }
+              });
+              if (neediest) {
+                neediest.hp = Math.min(neediest.maxHp, neediest.hp + 6);
+              }
+            }
             expired.push(id);
             break;
           }

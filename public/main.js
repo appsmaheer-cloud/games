@@ -113,7 +113,22 @@ const btnTouchShadow = document.getElementById("btn-touch-shadow");
 
 const params = new URLSearchParams(window.location.search);
 let selectedRole = params.get("role") || "ayah";
-let qualityMode = params.get("quality") === "low" ? "low" : "high";
+
+// Langkah 1 (PERFORMA): Automatic Low Quality Detection for Mobile / Low-End Devices!
+function detectDefaultQuality() {
+  const forced = params.get("quality");
+  if (forced === "low" || forced === "high") return forced;
+  const isTouchMobile =
+    navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 920;
+  const isNarrow = window.innerWidth <= 920;
+  const lowCpu = (navigator.hardwareConcurrency || 8) <= 4;
+  return isTouchMobile || isNarrow || lowCpu ? "low" : "high";
+}
+
+let qualityMode = detectDefaultQuality();
+let userLockedQuality = params.has("quality");
+let autoLowTriggered = !params.has("quality") && qualityMode === "low";
+let lowFpsStreak = 0;
 selectQuality.value = qualityMode;
 
 let authMode = "login"; // "login" | "register"
@@ -256,6 +271,13 @@ function setAttractScene(idx, manualPin = false) {
   attractSceneIdx = ((idx % ATTRACT_SCENES.length) + ATTRACT_SCENES.length) % ATTRACT_SCENES.length;
   attractSceneTimer = 0;
   if (manualPin) attractPinnedTimer = 14.0;
+  if (attractSceneIdx === 1) {
+    hallApi?.ensureAreaLoaded?.(2);
+    puzzleApi?.ensureAreaLoaded?.(2);
+  } else if (attractSceneIdx === 2) {
+    puzzleApi?.ensureAreaLoaded?.(4);
+    puzzleApi?.ensureAreaLoaded?.(5);
+  }
   if (landingSceneCaption) {
     landingSceneCaption.textContent = ATTRACT_SCENES[attractSceneIdx].caption;
   }
@@ -737,7 +759,10 @@ function applyQuality(mode) {
   selectQuality.value = mode;
 }
 
-btnQuality.addEventListener("click", () => applyQuality(qualityMode === "high" ? "low" : "high"));
+btnQuality.addEventListener("click", () => {
+  userLockedQuality = true;
+  applyQuality(qualityMode === "high" ? "low" : "high");
+});
 btnSound.addEventListener("click", () => {
   const on = sfx.toggleMute();
   btnSound.textContent = on ? "🔊" : "🔇";
@@ -1550,7 +1575,24 @@ let lastTime = performance.now();
 let inputAccum = 0;
 let hudAccum = 0;
 let fpsFrames = 0;
-let fpsTimer = 0;
+let fpsLastStamp = performance.now();
+let lastMeasuredFps = 60;
+
+function publishPerfStats(curFps = lastMeasuredFps) {
+  const hPerf = hallApi?.getPerfInfo?.() || { loadedAreas: [], visibleAreas: [], instancedMeshes: 0 };
+  const pPerf = puzzleApi?.getPerfInfo?.() || { loadedAreas: [], visibleAreas: [], instancedMeshes: 0 };
+  window.__PERF_STATS__ = {
+    fps: curFps,
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries,
+    instancedMeshes: hPerf.instancedMeshes + pPerf.instancedMeshes,
+    loadedAreas: Array.from(new Set([...hPerf.loadedAreas, ...pPerf.loadedAreas])).sort((a, b) => a - b),
+    visibleAreas: Array.from(new Set([...hPerf.visibleAreas, ...pPerf.visibleAreas])).sort((a, b) => a - b),
+    qualityMode,
+    autoLowTriggered,
+  };
+}
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -1605,17 +1647,37 @@ function animate(now) {
   else renderer.render(scene, camera);
 
   fpsFrames++;
-  fpsTimer += dt;
-  if (fpsTimer >= 0.5) {
-    hudFps.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
+  const fpsElapsedSec = (now - fpsLastStamp) / 1000;
+  if (fpsElapsedSec >= 0.5) {
+    const curFps = Math.round(fpsFrames / fpsElapsedSec);
+    lastMeasuredFps = curFps;
+    hudFps.textContent = `${curFps} FPS`;
+
+    // Dynamic FPS Auto-Scaler: automatically switch to Mode Rendah if FPS < 26 for 3s!
+    if (qualityMode === "high" && !userLockedQuality && elapsed > 4.0) {
+      if (curFps < 26) {
+        lowFpsStreak += fpsElapsedSec;
+        if (lowFpsStreak >= 3.0) {
+          lowFpsStreak = 0;
+          autoLowTriggered = true;
+          applyQuality("low");
+          if (room) showBanner("Mode Hemat aktif otomatis agar lancar 30 FPS", 2.8);
+        }
+      } else {
+        lowFpsStreak = Math.max(0, lowFpsStreak - fpsElapsedSec);
+      }
+    }
+
+    publishPerfStats(curFps);
     fpsFrames = 0;
-    fpsTimer = 0;
+    fpsLastStamp = now;
   }
 }
 
 async function boot() {
   authStatus.textContent = "Memuat dunia 3D...";
   btnAuthSubmit.disabled = true;
+  if (btnGuestPlay) btnGuestPlay.disabled = true;
 
   try {
     const autoRoom = params.get("autojoin");
@@ -1628,6 +1690,7 @@ async function boot() {
     hallApi = h;
     puzzleApi = pz;
     applyQuality(qualityMode);
+    publishPerfStats();
 
     if (autoRoom) {
       const autoName = params.get("name") || ROLE_LABELS[selectedRole] || "Petualang";
@@ -1661,28 +1724,32 @@ async function boot() {
       }
     }
 
-    buildLandingAttractShow();
-    refreshLandingOnlineBadge();
-    puzzleApi?.syncPuzzleState({
-      blockX: -5.4,
-      blockZ: 18.5,
-      drumX: 5.4,
-      drumZ: 18.5,
-      eastGateOpen: true,
-      mirror1Step: 2,
-      mirror2Step: 7,
-      mirrorSolved: true,
-      courtyardGateOpen: true,
-      northGateOpen: true,
-      bossDoorOpen: true,
-    });
+    if (!inCharSelectStage && !room) {
+      buildLandingAttractShow();
+      refreshLandingOnlineBadge();
+      puzzleApi?.syncPuzzleState({
+        blockX: -5.4,
+        blockZ: 18.5,
+        drumX: 5.4,
+        drumZ: 18.5,
+        eastGateOpen: true,
+        mirror1Step: 2,
+        mirror2Step: 7,
+        mirrorSolved: true,
+        courtyardGateOpen: true,
+        northGateOpen: true,
+        bossDoorOpen: true,
+      });
+    }
     authStatus.textContent = "";
     btnAuthSubmit.disabled = false;
+    if (btnGuestPlay) btnGuestPlay.disabled = false;
     window.__LANDING_READY__ = true;
   } catch (err) {
     console.error("Boot error:", err);
     authStatus.textContent = "Gagal memuat aset: " + (err?.message || err);
     btnAuthSubmit.disabled = false;
+    if (btnGuestPlay) btnGuestPlay.disabled = false;
   }
 }
 

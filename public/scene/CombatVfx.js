@@ -243,14 +243,59 @@ export class CombatVfxManager {
     });
   }
 
+  // Radiant Emerald-Gold Healing Wave for Bunda (Healer) & Healing Potions!
+  spawnHealWave(x, y, z, radiusScale = 7.2) {
+    const rMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(this.ringGeo, rMat);
+    ring.position.set(x, y + 0.08, z);
+    this.group.add(ring);
+    this.effects.push({
+      kind: "ring",
+      mesh: ring,
+      maxScale: radiusScale,
+      age: 0,
+      maxAge: 0.65,
+    });
+
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0x6ee7b7 : 0xfde68a,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const m = new THREE.Mesh(this.sparkGeo, mat);
+      const angle = (i / 14) * Math.PI * 2;
+      const rad = 0.4 + Math.random() * 1.4;
+      m.position.set(x + Math.cos(angle) * rad, y + 0.3, z + Math.sin(angle) * rad);
+      this.group.add(m);
+      this.effects.push({
+        kind: "spark",
+        mesh: m,
+        vx: Math.cos(angle) * 0.9,
+        vy: 3.4 + Math.random() * 1.8,
+        vz: Math.sin(angle) * 0.9,
+        age: 0,
+        maxAge: 0.6,
+      });
+    }
+  }
+
   syncProjectile(st) {
     let mesh = this.projectileMeshes.get(st.id);
     if (!mesh) {
       const color =
-        st.kind === "light_bolt"
+        st.kind === "heal_bolt"
+          ? 0x34d399
+          : st.kind === "light_bolt"
           ? 0x38bdf8
           : st.kind === "arrow_dart"
-          ? 0x34d399
+          ? 0xa78bfa
           : 0xc084fc;
       const mat = new THREE.MeshStandardMaterial({
         color,

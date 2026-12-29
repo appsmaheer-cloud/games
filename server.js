@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import colyseus from "colyseus";
 import wsTransport from "@colyseus/ws-transport";
@@ -77,21 +78,127 @@ function getBearerPayload(req, expectedKind = null) {
   return payload;
 }
 
-function sendFile(res, filePath) {
+const COMPRESSIBLE_EXTS = new Set([
+  ".html",
+  ".js",
+  ".mjs",
+  ".css",
+  ".json",
+  ".svg",
+  ".glb",
+  ".gltf",
+  ".bin",
+  ".hdr",
+]);
+
+const IMMUTABLE_ASSET_EXTS = new Set([".glb", ".gltf", ".bin", ".hdr", ".png", ".jpg", ".jpeg", ".wasm"]);
+
+// In-memory compressed asset cache (zero external npm packages; halves mobile 4G download size!)
+const compressedCache = new Map();
+const MAX_COMPRESSED_CACHE = 96;
+
+function sendFile(req, res, filePath) {
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Not Found");
       return;
     }
+
     const ext = path.extname(filePath).toLowerCase();
     const mime = MIME_TYPES[ext] || "application/octet-stream";
-    res.writeHead(200, {
-      "Content-Type": mime,
-      "Content-Length": stat.size,
-      "Cache-Control": ext === ".glb" || ext === ".hdr" ? "public, max-age=3600" : "no-cache",
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const cacheControl = IMMUTABLE_ASSET_EXTS.has(ext)
+      ? "public, max-age=604800, stale-while-revalidate=86400"
+      : "no-cache";
+
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, {
+        ETag: etag,
+        "Cache-Control": cacheControl,
+        Vary: "Accept-Encoding",
+      });
+      res.end();
+      return;
+    }
+
+    const acceptEnc = String(req.headers["accept-encoding"] || "");
+    const wantBr = COMPRESSIBLE_EXTS.has(ext) && stat.size > 1024 && acceptEnc.includes("br");
+    const wantGzip = !wantBr && COMPRESSIBLE_EXTS.has(ext) && stat.size > 1024 && acceptEnc.includes("gzip");
+    const enc = wantBr ? "br" : wantGzip ? "gzip" : null;
+
+    if (!enc) {
+      res.writeHead(200, {
+        "Content-Type": mime,
+        "Content-Length": stat.size,
+        ETag: etag,
+        "Cache-Control": cacheControl,
+        "X-Content-Type-Options": "nosniff",
+      });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    const cacheKey = `${filePath}|${stat.mtimeMs}|${enc}`;
+    const cached = compressedCache.get(cacheKey);
+    if (cached) {
+      res.writeHead(200, {
+        "Content-Type": mime,
+        "Content-Encoding": enc,
+        "Content-Length": cached.length,
+        ETag: etag,
+        Vary: "Accept-Encoding",
+        "Cache-Control": cacheControl,
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(cached);
+      return;
+    }
+
+    fs.readFile(filePath, (readErr, rawBuf) => {
+      if (readErr) {
+        res.writeHead(500);
+        res.end("Read error");
+        return;
+      }
+      const finish = (compErr, outBuf) => {
+        if (compErr || !outBuf) {
+          res.writeHead(200, {
+            "Content-Type": mime,
+            "Content-Length": rawBuf.length,
+            ETag: etag,
+            "Cache-Control": cacheControl,
+          });
+          res.end(rawBuf);
+          return;
+        }
+        if (compressedCache.size >= MAX_COMPRESSED_CACHE) {
+          const oldest = compressedCache.keys().next().value;
+          if (oldest) compressedCache.delete(oldest);
+        }
+        compressedCache.set(cacheKey, outBuf);
+        res.writeHead(200, {
+          "Content-Type": mime,
+          "Content-Encoding": enc,
+          "Content-Length": outBuf.length,
+          ETag: etag,
+          Vary: "Accept-Encoding",
+          "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff",
+        });
+        res.end(outBuf);
+      };
+
+      if (enc === "br") {
+        zlib.brotliCompress(
+          rawBuf,
+          { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } },
+          finish
+        );
+      } else {
+        zlib.gzip(rawBuf, { level: 6 }, finish);
+      }
     });
-    fs.createReadStream(filePath).pipe(res);
   });
 }
 
@@ -194,26 +301,26 @@ const httpServer = http.createServer((req, res) => {
   }
 
   if (pathname === "/admin" || pathname === "/admin/") {
-    return sendFile(res, path.join(PUBLIC_DIR, "admin.html"));
+    return sendFile(req, res, path.join(PUBLIC_DIR, "admin.html"));
   }
 
   if (pathname === "/vendor/three.module.js" || pathname === "/vendor/three.core.js") {
     const file = safeResolve(THREE_BUILD_DIR, pathname.replace("/vendor/", ""));
-    if (file) return sendFile(res, file);
+    if (file) return sendFile(req, res, file);
   }
   if (pathname.startsWith("/vendor/jsm/")) {
     const file = safeResolve(THREE_JSM_DIR, pathname.replace("/vendor/jsm/", ""));
-    if (file) return sendFile(res, file);
+    if (file) return sendFile(req, res, file);
   }
   if (pathname === "/vendor/colyseus.js") {
     const file = safeResolve(COLYSEUS_DIST_DIR, "colyseus.js");
-    if (file) return sendFile(res, file);
+    if (file) return sendFile(req, res, file);
   }
 
   const target = pathname === "/" ? "/index.html" : pathname;
   const pubFile = safeResolve(PUBLIC_DIR, target);
   if (pubFile && fs.existsSync(pubFile) && fs.statSync(pubFile).isFile()) {
-    return sendFile(res, pubFile);
+    return sendFile(req, res, pubFile);
   }
 
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

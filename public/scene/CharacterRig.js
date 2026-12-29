@@ -1,58 +1,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-
-const ROLE_MODELS = {
-  ayah: "/assets/kaykit/characters/Knight.glb",
-  anak: "/assets/kaykit/characters/Mage.glb",
-  pemanah: "/assets/kaykit/characters/Rogue_Hooded.glb",
-};
-
-const ROLE_META = {
-  ayah: {
-    color: "#f59e0b",
-    // Athletic heroic proportions (slimmer X/Z, smaller head bone — no longer chunky chibi!)
-    scaleXZ: 0.74,
-    scaleY: 0.98,
-    headScale: 0.73,
-    hideNodes: new Set([
-      "1H_Sword_Offhand",
-      "2H_Sword",
-      "Rectangle_Shield",
-      "Round_Shield",
-      "Spike_Shield",
-    ]),
-    attacks: [
-      "1H_Melee_Attack_Slice_Horizontal",
-      "1H_Melee_Attack_Slice_Diagonal",
-      "1H_Melee_Attack_Chop",
-    ],
-  },
-  anak: {
-    color: "#38bdf8",
-    scaleXZ: 0.66,
-    scaleY: 0.86,
-    headScale: 0.75,
-    hideNodes: new Set(["Spellbook", "Spellbook_open", "1H_Wand"]),
-    attacks: [
-      "Spellcast_Shoot",
-      "1H_Melee_Attack_Slice_Horizontal",
-      "Spellcast_Raise",
-    ],
-  },
-  pemanah: {
-    color: "#34d399",
-    scaleXZ: 0.71,
-    scaleY: 0.95,
-    headScale: 0.73,
-    hideNodes: new Set(["Knife_Offhand", "1H_Crossbow", "Knife", "Throwable"]),
-    attacks: [
-      "2H_Ranged_Shoot",
-      "1H_Melee_Attack_Slice_Horizontal",
-      "2H_Ranged_Shoot",
-    ],
-  },
-};
+import {
+  HERO_ROSTER,
+  getHeroSpec,
+  getWeaponSpec,
+  getArmorSpec,
+} from "/shared/EquipmentCatalog.js";
 
 const BASE_ANIM_MAP = {
   idle: "Idle",
@@ -64,6 +18,9 @@ const BASE_ANIM_MAP = {
   jump_idle: "Jump_Idle",
   jump_land: "Jump_Land",
   coop_cast: "Cheer",
+  heal_cast: "Spellcast_Raise",
+  use_item: "Use_Item",
+  throw_item: "Throw",
   hit: "Hit_A",
   downed: "Lie_Down",
   standup: "Lie_StandUp",
@@ -76,58 +33,65 @@ const ONE_SHOT_STATES = new Set([
   "attack2",
   "attack3",
   "coop_cast",
+  "heal_cast",
+  "use_item",
+  "throw_item",
   "hit",
   "downed",
   "standup",
 ]);
 
-const cache = new Map();
+// Deduplicate URL loading so Mage.glb is loaded only once across Anak & Tabib!
+const urlCache = new Map();
 const loader = new GLTFLoader();
 
 export async function preloadCharacterModels() {
+  const uniqueUrls = Array.from(new Set(Object.values(HERO_ROSTER).map((h) => h.modelUrl)));
   await Promise.all(
-    Object.entries(ROLE_MODELS).map(async ([role, url]) => {
-      if (cache.has(role)) return;
+    uniqueUrls.map(async (url) => {
+      if (urlCache.has(url)) return;
       const gltf = await loader.loadAsync(url);
-      cache.set(role, gltf);
+      urlCache.set(url, gltf);
     })
   );
 }
 
-// Feather-light minimal overhead tag (no bulky dark boxes!)
 function createMinimalTag() {
   const canvas = document.createElement("canvas");
-  canvas.width = 200;
-  canvas.height = 52;
+  canvas.width = 210;
+  canvas.height = 54;
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.35, 0.35, 1);
+  sprite.scale.set(1.42, 0.36, 1);
   sprite.renderOrder = 10;
   return { sprite, canvas, ctx, tex };
 }
 
 export class CharacterRig {
-  constructor(role, name, isLocal = false) {
+  constructor(role, name, isLocal = false, initialWeaponId = "", initialArmorId = "") {
     this.role = role;
     this.name = name;
     this.isLocal = isLocal;
     this.root = new THREE.Group();
 
-    const gltf = cache.get(role) || cache.get("ayah");
-    const meta = ROLE_META[role] || ROLE_META.ayah;
+    const meta = getHeroSpec(role);
     this.meta = meta;
+    const gltf = urlCache.get(meta.modelUrl) || Array.from(urlCache.values())[0];
+    this.gltf = gltf;
 
     this.model = SkeletonUtils.clone(gltf.scene);
     this.model.scale.set(meta.scaleXZ, meta.scaleY, meta.scaleXZ);
     this.meshes = [];
+    this.armorMaterials = [];
+    this.nodeMap = new Map();
     this.headBone = null;
 
     this.model.traverse((child) => {
-      if (meta.hideNodes.has(child.name)) {
-        child.visible = false;
+      if (child.name) {
+        this.nodeMap.set(child.name, child);
       }
       if (child.name === "head") {
         this.headBone = child;
@@ -139,7 +103,18 @@ export class CharacterRig {
           ? child.material.map((m) => m.clone())
           : child.material.clone();
         const mats = Array.isArray(child.material) ? child.material : [child.material];
-        for (const m of mats) m.envMapIntensity = 0.9;
+        const isWeaponNode = meta.allEquipNodes.includes(child.name) ||
+          (child.parent && meta.allEquipNodes.includes(child.parent.name));
+        for (const m of mats) {
+          m.envMapIntensity = 0.95;
+          m.userData = {
+            baseColor: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+            baseRoughness: m.roughness ?? 0.75,
+            baseMetalness: m.metalness ?? 0.1,
+            isWeaponNode,
+          };
+          if (!isWeaponNode) this.armorMaterials.push(m);
+        }
         this.meshes.push(child);
       }
     });
@@ -153,13 +128,30 @@ export class CharacterRig {
       new THREE.MeshBasicMaterial({
         color: meta.color,
         transparent: true,
-        opacity: isLocal ? 0.65 : 0.32,
+        opacity: isLocal ? 0.68 : 0.34,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     this.ring.position.y = 0.04;
     this.root.add(this.ring);
+
+    // Solar Shield Buff Ring (visible when Jimat Perisai Surya is active!)
+    const shGeo = new THREE.RingGeometry(0.62, 0.74, 28);
+    shGeo.rotateX(-Math.PI / 2);
+    this.shieldRing = new THREE.Mesh(
+      shGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.75,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    this.shieldRing.position.y = 0.06;
+    this.shieldRing.visible = false;
+    this.root.add(this.shieldRing);
 
     // Downed rescue circle
     const revGeo = new THREE.RingGeometry(1.65, 1.82, 32);
@@ -178,13 +170,11 @@ export class CharacterRig {
     this.reviveRing.visible = false;
     this.root.add(this.reviveRing);
 
-    // Minimal Name + 4px HP bar
     this.plate = createMinimalTag();
     this.plate.sprite.position.y = 2.35 * meta.scaleY;
     this.root.add(this.plate.sprite);
     this.lastPlateKey = "";
 
-    // Speech bubble (only visible for 3.5s when chatting)
     const bCanvas = document.createElement("canvas");
     bCanvas.width = 320;
     bCanvas.height = 60;
@@ -206,26 +196,16 @@ export class CharacterRig {
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = new Map();
 
-    const fullMap = {
-      ...BASE_ANIM_MAP,
-      attack1: meta.attacks[0],
-      attack2: meta.attacks[1],
-      attack3: meta.attacks[2],
-    };
-
-    for (const [stateKey, clipName] of Object.entries(fullMap)) {
-      const clip =
-        THREE.AnimationClip.findByName(gltf.animations, clipName) ||
-        THREE.AnimationClip.findByName(gltf.animations, "Idle");
-      if (clip) {
-        const action = this.mixer.clipAction(clip);
-        if (ONE_SHOT_STATES.has(stateKey)) {
-          action.setLoop(THREE.LoopOnce, 1);
-          action.clampWhenFinished = true;
-        }
-        this.actions.set(stateKey, action);
-      }
+    for (const [stateKey, clipName] of Object.entries(BASE_ANIM_MAP)) {
+      this.bindAnimClip(stateKey, clipName);
     }
+
+    this.weaponId = "";
+    this.armorId = "";
+    this.applyEquipment(
+      initialWeaponId || meta.defaultWeapon,
+      initialArmorId || meta.defaultArmor
+    );
 
     this.currentAnim = "idle";
     this.actions.get("idle")?.play();
@@ -236,10 +216,83 @@ export class CharacterRig {
     this.downed = false;
     this.initialized = false;
 
-    // Local 0ms prediction state
     this.localAttackLock = 0;
     this.localCombo = 0;
     this.localComboReset = 0;
+  }
+
+  bindAnimClip(stateKey, clipName) {
+    const clip =
+      THREE.AnimationClip.findByName(this.gltf.animations, clipName) ||
+      THREE.AnimationClip.findByName(this.gltf.animations, "Idle");
+    if (!clip) return;
+    const action = this.mixer.clipAction(clip);
+    if (ONE_SHOT_STATES.has(stateKey)) {
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+    }
+    this.actions.set(stateKey, action);
+  }
+
+  // Live 3D Weapon & Armor Switcher!
+  applyEquipment(weaponId, armorId) {
+    const wSpec = getWeaponSpec(this.role, weaponId || this.weaponId);
+    const aSpec = getArmorSpec(armorId || this.armorId);
+
+    if (wSpec.id !== this.weaponId) {
+      this.weaponId = wSpec.id;
+      const showSet = new Set(wSpec.showNodes);
+      for (const nodeName of this.meta.allEquipNodes) {
+        const node = this.nodeMap.get(nodeName);
+        if (node) node.visible = showSet.has(nodeName);
+      }
+      // Update 3-hit combo animation clips to match 1H / 2H / Dualwield / Ranged / Staff!
+      this.bindAnimClip("attack1", wSpec.attacks[0]);
+      this.bindAnimClip("attack2", wSpec.attacks[1]);
+      this.bindAnimClip("attack3", wSpec.attacks[2]);
+    }
+
+    if (aSpec.id !== this.armorId) {
+      this.armorId = aSpec.id;
+      if (this.meta.helmNode) {
+        const helm = this.nodeMap.get(this.meta.helmNode);
+        if (helm) helm.visible = Boolean(aSpec.showHelm);
+      }
+      if (this.meta.capeNode) {
+        const cape = this.nodeMap.get(this.meta.capeNode);
+        if (cape) cape.visible = Boolean(aSpec.showCape);
+      }
+      this.refreshArmorAndShadowMaterials();
+    }
+  }
+
+  refreshArmorAndShadowMaterials() {
+    const aSpec = getArmorSpec(this.armorId);
+    const roleTint = this.role === "tabib" && aSpec.id === "zirah_kuil" ? 0xa7f3d0 : aSpec.tintHex;
+
+    for (const m of this.armorMaterials) {
+      const base = m.userData?.baseColor;
+      if (base && m.color) {
+        m.color.copy(base);
+        if (roleTint) {
+          m.color.lerp(new THREE.Color(roleTint), 0.36);
+        }
+      }
+      m.metalness = aSpec.metalness;
+      m.roughness = aSpec.roughness;
+
+      if (m.emissive) {
+        if (this.inShadow) {
+          m.emissive.setHex(0x0ea5e9);
+          m.emissiveIntensity = 0.55;
+        } else {
+          m.emissive.setHex(aSpec.emissiveHex || 0x000000);
+          m.emissiveIntensity = aSpec.emissiveIntensity || 0;
+        }
+      }
+      m.transparent = this.inShadow;
+      m.opacity = this.inShadow ? 0.78 : 1.0;
+    }
   }
 
   redrawNameplate(hp, maxHp, downed, reviveProgress) {
@@ -254,26 +307,25 @@ export class CharacterRig {
     if (downed) {
       ctx.fillStyle = "rgba(45, 32, 8, 0.85)";
       ctx.beginPath();
-      ctx.roundRect(10, 4, 180, 44, 10);
+      ctx.roundRect(10, 4, 190, 44, 10);
       ctx.fill();
     }
 
-    ctx.font = "bold 18px Segoe UI, sans-serif";
+    ctx.font = "bold 17px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.shadowColor = "rgba(0,0,0,0.85)";
     ctx.shadowBlur = 4;
     ctx.fillStyle = downed ? "#fde047" : "#f8f4ea";
-    ctx.fillText(downed ? `TOLONG (${revPct}%)` : this.name, 100, 22);
+    ctx.fillText(downed ? `TOLONG (${revPct}%)` : this.name, 105, 22);
     ctx.shadowBlur = 0;
 
-    // Ultra-thin 5px HP bar
     const ratio = downed
       ? Math.max(0.06, reviveProgress || 0)
       : Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
     ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillRect(42, 31, 116, 6);
+    ctx.fillRect(45, 31, 120, 6);
     ctx.fillStyle = downed ? "#facc15" : this.meta.color;
-    ctx.fillRect(42, 31, Math.round(116 * ratio), 6);
+    ctx.fillRect(45, 31, Math.round(120 * ratio), 6);
 
     tex.needsUpdate = true;
   }
@@ -301,17 +353,7 @@ export class CharacterRig {
   applyShadowVisual(inShadow) {
     if (this.inShadow === inShadow) return;
     this.inShadow = inShadow;
-    for (const mesh of this.meshes) {
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const m of mats) {
-        if (m.emissive) {
-          m.emissive.setHex(inShadow ? 0x0ea5e9 : 0x000000);
-          m.emissiveIntensity = inShadow ? 0.55 : 0;
-        }
-        m.transparent = inShadow;
-        m.opacity = inShadow ? 0.78 : 1.0;
-      }
-    }
+    this.refreshArmorAndShadowMaterials();
   }
 
   transitionAnim(nextAnim) {
@@ -320,7 +362,6 @@ export class CharacterRig {
     const next = this.actions.get(nextAnim);
     next.reset();
     if (nextAnim.startsWith("attack")) {
-      // Skip initial slow windup pose frames for instant snappy attack!
       next.time = 0.08;
       next.timeScale = 1.95;
     }
@@ -334,7 +375,6 @@ export class CharacterRig {
     this.currentAnim = nextAnim;
   }
 
-  // Instant 0ms local attack animation on button press!
   triggerLocalAttackImmediate() {
     if (this.downed) return 0;
     this.localCombo = this.localComboReset > 0 ? (this.localCombo % 3) + 1 : 1;
@@ -355,15 +395,19 @@ export class CharacterRig {
     return this.localCombo;
   }
 
-  // 0ms client-side prediction for local player movement & facing
   predictLocalMovement(dt, mx, mz, run, grab) {
     if (!this.isLocal || this.downed || !this.initialized) return;
     if (this.localAttackLock > 0) this.localAttackLock = Math.max(0, this.localAttackLock - dt);
     if (this.localComboReset > 0) this.localComboReset = Math.max(0, this.localComboReset - dt);
 
+    const aSpec = getArmorSpec(this.armorId);
+    const speedScale = (this.meta.speedMult || 1.0) * (aSpec.speedMult || 1.0);
     const mag = Math.hypot(mx, mz);
     if (mag > 0.06) {
-      const spd = (run ? 8.6 : 5.7) * (this.localAttackLock > 0 ? 0.55 : grab ? 0.72 : 1.0);
+      const spd =
+        (run ? 8.6 : 5.7) *
+        speedScale *
+        (this.localAttackLock > 0 ? 0.55 : grab ? 0.72 : 1.0);
       this.root.position.x += (mx / Math.max(1, mag)) * spd * dt;
       this.root.position.z += (mz / Math.max(1, mag)) * spd * dt;
       this.currentSpeed = spd * Math.min(1, mag);
@@ -381,7 +425,14 @@ export class CharacterRig {
       }
     } else {
       this.currentSpeed = 0;
-      if (this.localAttackLock <= 0 && this.serverGrounded && !this.currentAnim.startsWith("jump")) {
+      if (
+        this.localAttackLock <= 0 &&
+        this.serverGrounded &&
+        !this.currentAnim.startsWith("jump") &&
+        this.currentAnim !== "heal_cast" &&
+        this.currentAnim !== "use_item" &&
+        this.currentAnim !== "throw_item"
+      ) {
         this.transitionAnim("idle");
       }
     }
@@ -396,6 +447,11 @@ export class CharacterRig {
     }
     this.downed = Boolean(p.downed);
     this.reviveRing.visible = this.downed;
+    this.shieldRing.visible = !this.downed && (p.shieldBuffTimer || 0) > 0;
+
+    if (p.weaponId || p.armorId) {
+      this.applyEquipment(p.weaponId || this.weaponId, p.armorId || this.armorId);
+    }
     this.applyShadowVisual(Boolean(p.inShadow));
 
     if (!this.initialized) {
@@ -403,7 +459,6 @@ export class CharacterRig {
       this.model.rotation.y = this.serverYaw;
       this.initialized = true;
     } else if (this.isLocal) {
-      // Snap only if teleported or blocked hard by a wall (> 2.2m divergence)
       if (this.root.position.distanceTo(this.serverPos) > 2.2) {
         this.root.position.copy(this.serverPos);
       }
@@ -412,7 +467,19 @@ export class CharacterRig {
     this.redrawNameplate(p.hp ?? 100, p.maxHp ?? 100, this.downed, p.reviveProgress ?? 0);
 
     const nextAnim = p.anim || "idle";
-    if (!this.isLocal || this.downed || !this.serverGrounded || nextAnim === "push" || nextAnim === "pull" || nextAnim === "hit" || nextAnim === "standup" || nextAnim === "coop_cast") {
+    if (
+      !this.isLocal ||
+      this.downed ||
+      !this.serverGrounded ||
+      nextAnim === "push" ||
+      nextAnim === "pull" ||
+      nextAnim === "hit" ||
+      nextAnim === "standup" ||
+      nextAnim === "coop_cast" ||
+      nextAnim === "heal_cast" ||
+      nextAnim === "use_item" ||
+      nextAnim === "throw_item"
+    ) {
       if (this.localAttackLock <= 0 || this.downed) {
         this.transitionAnim(nextAnim);
       }
@@ -421,7 +488,6 @@ export class CharacterRig {
 
   update(dt, elapsed = 0) {
     if (this.isLocal) {
-      // Gentle server reconciliation (keeps walls/stairs accurate without rubber-banding!)
       const recXZ = 1 - Math.exp(-11 * dt);
       const recY = 1 - Math.exp(-22 * dt);
       this.root.position.x += (this.serverPos.x - this.root.position.x) * recXZ;
@@ -440,6 +506,9 @@ export class CharacterRig {
     if (this.reviveRing.visible) {
       this.reviveRing.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.07);
     }
+    if (this.shieldRing.visible) {
+      this.shieldRing.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.08);
+    }
 
     if (this.bubbleTimer > 0) {
       this.bubbleTimer -= dt;
@@ -455,13 +524,12 @@ export class CharacterRig {
       } else if (this.currentAnim.startsWith("attack")) {
         active.timeScale = 1.95;
       } else {
-        active.timeScale = 1.1;
+        active.timeScale = 1.15;
       }
     }
 
     this.mixer.update(dt);
 
-    // Apply heroic head proportion after animation pose update so chibi head stays sleek!
     if (this.headBone) {
       const hs = this.meta.headScale;
       this.headBone.scale.set(hs, hs * 0.96, hs);
@@ -476,6 +544,8 @@ export class CharacterRig {
     this.bubbleSprite.material.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
+    this.shieldRing.geometry.dispose();
+    this.shieldRing.material.dispose();
     this.reviveRing.geometry.dispose();
     this.reviveRing.material.dispose();
   }

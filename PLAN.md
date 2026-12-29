@@ -1,37 +1,31 @@
-# PLAN.md — Adventure Ayah & Anak
+# PLAN.md — Laskar Birrul Walidain (Main Sama Keluarga)
 
-Game 3D co-op orisinal di browser untuk 2–3 pemain (Ayah = Ksatria, Anak = Penyihir Cilik, Pemain 3 opsional = Pemanah). Gabungan petualangan teka-teki dua dunia (Dunia Cahaya & Dunia Bayang) dan beat 'em up ramah keluarga.
+Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang) menjadi **Laskar Birrul Walidain** (1–4 pemain di browser, online lewat VPS, ramah anak).
 
-## Urutan Pengerjaan (Commit per Tahap)
+## Urutan Langkah (1 Langkah per Tugas — Commit & Tunggu "lanjut")
 
-- [x] **Tahap 1 — Satu aula dengan grafik lengkap, 3 pemain gerak bebas**
-  - Setup proyek Node.js + Colyseus + Rapier3D + Three.js (tanpa dependensi di luar daftar).
-  - Aset karakter KayKit Adventurers (`Knight`, `Mage`, `Rogue_Hooded`) + modul arsitektur KayKit Dungeon Remastered + HDRI/PBR Poly Haven (semua CC0).
-  - Satu aula kuil bertingkat (lantai utama, tangga, balkon atas, pilar raksasa, gerbang, jalan rahasia pembuka, latar jauh, obor menyala, kabut atmosfer, bayangan lembut, bloom, partikel bara/debu cahaya).
-  - Kamera sinematik bersama untuk 2–3 pemain, target 30 fps di HP + pilihan kualitas Rendah / Tinggi.
-  - Gerakan otoritatif di server (Rapier3D): akselerasi, pengereman, belok bertahap, lompat & mendarat, transisi animasi halus tanpa kaki meluncur.
-  - Kontrol keyboard & sentuh (virtual joystick + tombol lompat/lari).
-  - Uji 3 pemain serentak + screenshot + commit Tahap 1, lalu tunggu penilaian pengguna.
-
-- [x] **Tahap 2 — Tarung dan tolong teman**
-  - 3 pukulan beruntun (ancang-ancang + hentakan singkat / hitstop), jurus gabungan Ayah & Anak.
-  - 3 jenis musuh (KayKit Skeletons), efek asap saat kalah (tanpa darah).
-  - Sistem teman jatuh & tolong teman (revive), validasi pukulan & nyawa di server.
-
-- [x] **Tahap 3 — Dua dunia dan teka-teki**
-  - Mekanik Dunia Bayang (khusus Anak melihat & masuk) + panduan obrolan untuk Ayah.
-  - Teka-teki: dorong balok raksasa ke pelat, tuas ditahan, jembatan bayang, cermin cahaya ke kristal, kunci angka dua dunia.
-  - Tombol petunjuk dan ulang agar tidak buntu; semua teka-teki dapat diselesaikan berdua atau bertiga.
-
-- [x] **Tahap 4 — Soal, admin, simpan progres**
-  - Segel pintu bos berupa soal pelajaran (satu membaca, yang lain menjawab; salah tanpa hukuman, benar mendapat penjelasan singkat).
-  - Panel Admin berpassword (ubah soal, lihat & tutup room, statistik soal yang sering salah).
-  - Simpan progres petualangan.
-
-- [x] **Tahap 5 — Level lengkap, bos, suara**
-  - Jalur berantai lengkap: Gerbang -> Halaman -> Aula Pilar -> Jembatan Jurang -> Ruang Bos.
-  - Pertarungan Bos penjaga Kristal Cahaya.
-  - Efek suara & musik atmosfer ramah keluarga.
-
-- [x] **Tahap 6 — VPS, domain, HTTPS**
-  - Konfigurasi produksi di VPS, reverse proxy, domain, dan sertifikat HTTPS (setelah konfirmasi pengguna).
+- [x] **Langkah 1 — PERFORMA**
+  - Muat per area (*per-area streaming* & visibilitas zona aktif).
+  - `InstancedMesh` untuk modul lantai, dinding, pilar, obor, dan dekorasi berulang.
+  - Kompresi aset HTTP (`br`/`gzip` + `ETag`/`Cache-Control` tanpa dependensi tambahan).
+  - Mode Rendah otomatis (deteksi HP/perangkat ringan + *dynamic FPS auto-scaler*) untuk target 30 fps di HP.
+- [ ] **Langkah 2 — LAYAR DAN KONTROL**
+  - Layar penuh, PWA *landscape*, *safe area*, tanpa zoom atau scroll.
+  - Kamera per pemain (putar 360°, zoom), joystick, tombol Pukul / Lompat / Aksi, teks minimal.
+- [ ] **Langkah 3 — KARAKTER**
+  - 4 peran (Ayah, Ibu Tabib, Anak Bayang, Kakak/Adik Pemanah) + pendamping otomatis untuk peran kosong, minimal 8 tampilan.
+- [ ] **Langkah 4 — TARUNG**
+  - Gelombang 4–6–8 musuh (maks 6 sekaligus di arena) lalu Bos.
+  - Damage kecil seimbang (musuh 6–8 pukulan, pemain 12 kena), kombo, tangkis (*block*), jurus keluarga.
+- [ ] **Langkah 5 — KOLEKSI**
+  - XP & Level 1–30 (XP dibagi rata seluruh keluarga), pohon jurus (6 jurus per peran), senjata & zirah (Biasa / Langka / Legendaris + upgrade), kosmetik non-stat, buku koleksi & inventaris berikon + pratinjau 3D.
+- [ ] **Langkah 6 — SIMPAN**
+  - Prasasti Cahaya + simpan otomatis, Lanjutkan / Baru / Pilih Bab, 3 slot, kode keluarga + PIN ter-hash (tanpa email), backup, seluruh koleksi tersimpan.
+- [ ] **Langkah 7 — KASTIL TUA**
+  - 5 area dalam & luar (durasi 45–60 menit), 5 misi utama, 3 sampingan, 5 teka-teki makin sulit (petunjuk 3 tingkat), Bos, dan api unggun dengan ajakan berterima kasih.
+- [ ] **Langkah 8 — ADMIN**
+  - Kelola soal, angka keseimbangan game, XP, barang, room aktif, dan simpanan.
+- [ ] **Langkah 9 — VPS**
+  - Docker, volume data persisten, domain, HTTPS, dan backup otomatis.
+- [ ] **Langkah 10 — DUNIA LAIN (satu per satu)**
+  - Hutan Kabut, Tebing Naga, Gua Kristal, Istana Bayangan.

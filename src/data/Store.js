@@ -193,7 +193,12 @@ class GameStore {
       email: cleanEmail,
       name: cleanName,
       passwordHash: hashPassword(password),
-      preferredRole: ["ayah", "anak", "pemanah"].includes(preferredRole) ? preferredRole : "ayah",
+      preferredRole: ["ayah", "tabib", "anak", "barbarian", "pemanah", "pendekar"].includes(preferredRole)
+        ? preferredRole
+        : "ayah",
+      preferredWeapon: "",
+      preferredArmor: "zirah_kuil",
+      preferredItem: "ramuan_cahaya",
       level: 1,
       xp: 0,
       highestChapter: 1,
@@ -226,9 +231,15 @@ class GameStore {
     const key = String(email || "").toLowerCase();
     const u = this.data.users[key];
     if (!u) return null;
-    if (patch.preferredRole && ["ayah", "anak", "pemanah"].includes(patch.preferredRole)) {
+    if (
+      patch.preferredRole &&
+      ["ayah", "tabib", "anak", "barbarian", "pemanah", "pendekar"].includes(patch.preferredRole)
+    ) {
       u.preferredRole = patch.preferredRole;
     }
+    if (patch.preferredWeapon) u.preferredWeapon = String(patch.preferredWeapon).slice(0, 28);
+    if (patch.preferredArmor) u.preferredArmor = String(patch.preferredArmor).slice(0, 28);
+    if (patch.preferredItem) u.preferredItem = String(patch.preferredItem).slice(0, 28);
     if (patch.name) u.name = String(patch.name).trim().slice(0, 18) || u.name;
     if (patch.lastRoomCode) u.lastRoomCode = String(patch.lastRoomCode).slice(0, 12);
     if (typeof patch.addXp === "number" && patch.addXp > 0) {
@@ -251,6 +262,9 @@ class GameStore {
       email: u.email,
       name: u.name,
       preferredRole: u.preferredRole,
+      preferredWeapon: u.preferredWeapon || "",
+      preferredArmor: u.preferredArmor || "zirah_kuil",
+      preferredItem: u.preferredItem || "ramuan_cahaya",
       level: u.level || 1,
       xp: u.xp || 0,
       highestChapter: u.highestChapter || 1,

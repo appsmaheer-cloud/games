@@ -1,32 +1,36 @@
-# AGENTS.md — Adventure Ayah & Anak
+# AGENTS.md — Laskar Birrul Walidain (Main Sama Keluarga)
 
-Panduan kerja agen untuk proyek **Adventure Ayah & Anak** (`d:\Mabar\adventure-ayah-anak`).
+Aturan wajib untuk seluruh pengembangan proyek **"Laskar Birrul Walidain"** (melanjutkan proyek yang ada di `d:\Mabar\adventure-ayah-anak`, **jangan bangun ulang**):
 
-## Aturan Utama
-1. **Orisinalitas Penuh**: Dilarang memakai nama, tokoh, peta, atau aset dari game lain (termasuk arsip Blood Omen atau proyek lain di `D:\Mabar`).
-2. **Karakter Berkerangka Asli**: Dilarang membuat karakter dari MPFB atau bentuk primitif (kubus/kapsul/silinder). Gunakan model berkerangka KayKit (`Knight`, `Mage`, `Rogue`/`Ranger`, `Skeletons`).
-3. **Sumber & Dependensi Disetujui**:
-   - `three` (`github.com/mrdoob/three.js`)
-   - `colyseus` (`github.com/colyseus/colyseus`)
-   - `@dimforge/rapier3d-compat` (`github.com/dimforge/rapier`)
-   - Aset KayKit CC0 (`github.com/KayKit-Game-Assets`: Adventurers, Skeletons, Dungeon Remastered)
-   - Material PBR & HDRI CC0 (`polyhaven.com`)
-   - Dilarang menambah plugin atau dependensi di luar daftar tanpa persetujuan pengguna.
-4. **Otoritas Server**: Server Colyseus + Rapier3D menentukan posisi, gerak, lompatan, pukulan, nyawa, dan validasi jawaban.
-5. **Animasi & Gerakan**:
-   - Gunakan animasi bawaan KayKit terlebih dahulu (`Idle`, `Walking`, `Running`, `Jump`, `Land`, `Attack`, `Hit`, `Death`, dll.).
-   - Transisi halus (`crossFadeTo`), tidak meluncur, akselerasi & pengereman halus, rotasi bertahap.
-   - Jika ada klip animasi yang belum tersedia di KayKit (misalnya dorong balok khusus), usulkan animasi Mixamo dan tunggu persetujuan pengguna.
-6. **Konfirmasi Pengguna**:
-   - Wajib tanya pengguna terlebih dahulu sebelum: menetapkan password admin produksi, menghapus data, menambah dependensi di luar daftar, `git push`, atau deploy ke VPS.
-7. **Verifikasi & Commit per Tahap**:
-   - Jangan klaim tahap selesai tanpa pengujian nyata dan bukti (termasuk screenshot visual untuk tahap grafis).
-   - Commit Git lokal untuk setiap tahap yang selesai.
+## 1. Visi Game
+- Game 3D co-op **1–4 pemain** di browser, online lewat VPS, untuk **bonding keluarga**.
+- **4 Peran Utama:**
+  - **Ayah:** kuat (mendorong/menarik balok berat, garis depan).
+  - **Ibu:** tabib (*healer*), membaca tulisan kuno.
+  - **Anak:** masuk dan melihat **Dunia Bayang**.
+  - **Kakak/Adik:** pemanah jarak jauh yang lincah.
+- Peran yang kosong dibantu **pendamping otomatis (AI)** agar tetap bisa dimainkan 1–4 pemain tanpa buntu.
 
-## Urutan Tahap
-1. Satu aula dengan grafik lengkap, 3 pemain gerak bebas.
-2. Tarung dan tolong teman.
-3. Dua dunia dan teka-teki.
-4. Soal, admin, simpan progres.
-5. Level lengkap, bos, suara.
-6. VPS, domain, HTTPS.
+## 2. Koleksi dan Perkembangan
+- **Experience & Level 1–30:** XP dari tarung, teka-teki, misi, dan menolong teman. **XP dibagi rata ke seluruh keluarga** agar anak tidak tertinggal.
+- **Pohon Jurus:** tiap peran punya pohon jurus (**6 jurus**) yang dibuka dengan poin level.
+- **Senjata & Zirah:** tingkat *Biasa*, *Langka*, *Legendaris* yang bisa ditingkatkan (*upgrade*).
+- **Kosmetik:** skin, baju, helm, jubah, warna dari peti, bos, misi rahasia, dan pencapaian. **Kosmetik tidak mengubah kekuatan.**
+- **Buku Koleksi & Inventaris:** berikon dengan pratinjau 3D. **Tanpa pembelian, tanpa hadiah acak berbayar (no pay-to-win / no gacha).**
+
+## 3. Aturan Teknis & Keamanan
+- **Orisinal.** Jangan mengambil nama, tokoh, peta, atau aset game berhak cipta lain.
+- **Aset CC0 saja** (KayKit, Quaternius, Poly Haven) — catat sumber & lisensi di `CREDITS.md`.
+- **Ramah anak:** tanpa darah (musuh lenyap jadi asap), **tanpa email**, dan **tanpa chat bebas** (gunakan kode keluarga + PIN ter-hash dan frasa/ikon panduan ramah keluarga).
+- **Server-authoritative:** server menentukan hasil tarung, posisi, nyawa, XP, dan barang.
+- **Verifikasi wajib:** jangan klaim selesai tanpa uji nyata (**4 pemain** dan **ukuran layar HP** + screenshot).
+- **Tanya dulu** sebelum menyentuh: password, hapus data, dependensi baru di luar daftar, `git push`, dan operasi VPS.
+
+## 4. Cara Kerja per Langkah
+- Kerjakan **satu langkah per tugas** sesuai urutan di `PLAN.md`:
+  1. Rencana singkat
+  2. Kerjakan
+  3. Uji 4 pemain dan ukuran layar HP
+  4. Ambil & periksa screenshot
+  5. Commit lokal + centang `PLAN.md`
+  6. Berhenti dan tunggu instruksi **"lanjut"** dari pengguna.

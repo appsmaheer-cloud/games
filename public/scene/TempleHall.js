@@ -1,32 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
-
-const DUNGEON_PATH = "/assets/kaykit/dungeon/";
-
-const ASSETS = [
-  "floor_tile_large.gltf.glb",
-  "wall_arched.gltf.glb",
-  "wall_archedwindow_open.gltf.glb",
-  "wall_doorway.glb",
-  "wall_doorway_sides.gltf.glb",
-  "wall_gated.gltf.glb",
-  "wall_cracked.gltf.glb",
-  "pillar_decorated.gltf.glb",
-  "column.gltf.glb",
-  "stairs_walled.gltf.glb",
-  "barrier.gltf.glb",
-  "barrier_column.gltf.glb",
-  "torch_lit.gltf.glb",
-  "torch_mounted.gltf.glb",
-  "banner_patternA_blue.gltf.glb",
-  "banner_patternA_yellow.gltf.glb",
-  "chest_gold.glb",
-  "rubble_half.gltf.glb",
-  "crates_stacked.gltf.glb",
-  "barrel_large.gltf.glb",
-  "candle_triple.gltf.glb",
-];
+import { InstancedAreaBuilder, loadDungeonAsset } from "/scene/InstancedBuilder.js";
 
 function enableShadows(obj, cast = true, receive = true) {
   obj.traverse((child) => {
@@ -48,28 +22,29 @@ function enableShadows(obj, cast = true, receive = true) {
 
 export async function buildTempleHall(scene, renderer, quality = "high") {
   const hallGroup = new THREE.Group();
-  hallGroup.name = "KuilEmpatZona";
+  hallGroup.name = "KuilPerArea";
   scene.add(hallGroup);
 
-  // 1. Poly Haven HDRI environment (zero backgroundBlurriness for 60 FPS!)
-  const rgbeLoader = new RGBELoader();
-  try {
-    const hdrTex = await rgbeLoader.loadAsync("/assets/polyhaven/kloppenheim_06_puresky_1k.hdr");
-    hdrTex.mapping = THREE.EquirectangularReflectionMapping;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromEquirectangular(hdrTex);
-    scene.environment = envRT.texture;
-    scene.background = hdrTex;
-    scene.backgroundIntensity = 0.58;
-    pmrem.dispose();
-  } catch {
-    scene.background = new THREE.Color(0x1f1c2d);
-  }
-
+  // 1. Poly Haven HDRI environment (non-blocking background sky load in low mode)
+  scene.background = new THREE.Color(0x1f1c2d);
   scene.fog = new THREE.FogExp2(0x211d2e, 0.0125);
 
-  // 2. High-Performance Lighting Rig (1 shadow-casting directional sun + hemisphere + 2 accent lights)
-  const hemi = new THREE.HemisphereLight(0xffdfb0, 0x2d2a42, 0.95);
+  const rgbeLoader = new RGBELoader();
+  const loadHdriPromise = rgbeLoader
+    .loadAsync("/assets/polyhaven/kloppenheim_06_puresky_1k.hdr")
+    .then((hdrTex) => {
+      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envRT = pmrem.fromEquirectangular(hdrTex);
+      scene.environment = envRT.texture;
+      scene.background = hdrTex;
+      scene.backgroundIntensity = 0.58;
+      pmrem.dispose();
+    })
+    .catch(() => {});
+
+  // 2. High-Performance Lighting Rig (1 shadow-casting directional sun + hemisphere + rim)
+  const hemi = new THREE.HemisphereLight(0xffdfb0, 0x2d2a42, 0.98);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(0xffcf8b, 2.4);
@@ -91,190 +66,251 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   rimLight.position.set(16, 12, -18);
   scene.add(rimLight);
 
-  // 3. Load KayKit Dungeon Remastered modular assets
-  const loader = new GLTFLoader();
-  const lib = new Map();
-  await Promise.all(
-    ASSETS.map(async (file) => {
-      const gltf = await loader.loadAsync(DUNGEON_PATH + file);
-      lib.set(file, gltf.scene);
-    })
-  );
-
-  const place = (file, x, y, z, rotY = 0, scale = 1, cast = true, receive = true) => {
-    const proto = lib.get(file);
-    if (!proto) return null;
-    const obj = proto.clone(true);
-    obj.position.set(x, y, z);
-    obj.rotation.y = rotY;
-    if (typeof scale === "number") obj.scale.setScalar(scale);
-    else obj.scale.set(scale[0], scale[1], scale[2]);
-    enableShadows(obj, cast, receive);
-    hallGroup.add(obj);
-    return obj;
-  };
-
-  // =========================================================================
-  // ZONA 1: HALAMAN GERBANG KUIL (z = +10 .. +28, y = 0)
-  // =========================================================================
-  for (let gx = -10; gx <= 10; gx += 4) {
-    for (let gz = 12; gz <= 26; gz += 4) {
-      place("floor_tile_large.gltf.glb", gx, 0, gz, 0, 1, false, true);
-    }
-  }
-  // Low open courtyard colonnade walls on West/East (x = ±12, z = 12..26)
-  for (let gz = 12; gz <= 24; gz += 4) {
-    place("barrier.gltf.glb", -12, 0, gz, Math.PI / 2, 1, true, true);
-    place("barrier.gltf.glb", 12, 0, gz, -Math.PI / 2, 1, true, true);
-  }
-  for (const gz of [14, 22]) {
-    place("pillar_decorated.gltf.glb", -11.5, 0, gz, Math.PI / 2, 0.9, true, true);
-    place("pillar_decorated.gltf.glb", 11.5, 0, gz, -Math.PI / 2, 0.9, true, true);
-  }
-  // South entrance balustrade (low so camera looking North from +Z is completely clear!)
-  for (const gx of [-10, -6, -2, 2, 6, 10]) {
-    place("barrier.gltf.glb", gx, 0, 27.6, 0, 1, false, true);
-  }
-
-  // Dividing Facade Wall between Zona 1 Courtyard & Zona 2 Hall at z = +10.1
-  // Auto-cutaway group when party enters Zona 2 so it never blocks the shared camera!
+  // Per-Area Containers (Streaming & Culling!)
+  const area1Group = new THREE.Group();
+  area1Group.name = "Area1_Halaman";
   const southDivideGroup = new THREE.Group();
-  hallGroup.add(southDivideGroup);
-  const placeIn = (grp, file, x, y, z, rotY = 0, scale = 1, cast = true, receive = true) => {
-    const obj = place(file, x, y, z, rotY, scale, cast, receive);
-    if (obj) grp.add(obj);
-    return obj;
-  };
-  placeIn(southDivideGroup, "wall_doorway_sides.gltf.glb", 0, 0, 10.1, 0, 1.15, true, true);
-  for (const gx of [-10, -6, 6, 10]) {
-    placeIn(southDivideGroup, "wall_archedwindow_open.gltf.glb", gx, 0, 10.1, 0, 1, true, true);
-  }
-  placeIn(southDivideGroup, "banner_patternA_yellow.gltf.glb", -3.4, 2.5, 10.7, 0, 1.0, false, false);
-  placeIn(southDivideGroup, "banner_patternA_blue.gltf.glb", 3.4, 2.5, 10.7, 0, 1.0, false, false);
+  southDivideGroup.name = "Area1_SouthDivide";
+  area1Group.add(southDivideGroup);
 
-  // Sliding Courtyard Iron Gate at z = +10.1
-  const courtyardGate = placeIn(southDivideGroup, "wall_gated.gltf.glb", 0, 0, 10.1, 0, [1.28, 1, 0.8], true, true);
-
-  // =========================================================================
-  // ZONA 2: AULA PILAR & ANJUNGAN CAHAYA (z = +10 .. -14, y = 0 .. 4)
-  // =========================================================================
-  for (let gx = -10; gx <= 10; gx += 4) {
-    for (let gz = -8; gz <= 8; gz += 4) {
-      place("floor_tile_large.gltf.glb", gx, 0, gz, 0, 1, false, true);
-    }
-  }
-
-  // Elevated North Balcony (y = 4.0)
-  for (let gx = -10; gx <= 10; gx += 4) {
-    place("floor_tile_large.gltf.glb", gx, 4.0, -8, 0, 1, true, true);
-    place("floor_tile_large.gltf.glb", gx, 4.0, -12, 0, 1, true, true);
-  }
-  for (const gx of [-10, -6, 6, 10]) {
-    place("wall_arched.gltf.glb", gx, 0, -6.0, 0, 1, true, true);
-    place("barrier.gltf.glb", gx, 4.0, -6.0, 0, 1, true, true);
-  }
-  place("wall_cracked.gltf.glb", -3.4, 0, -6.0, 0, [0.55, 1, 1], true, true);
-  place("wall_cracked.gltf.glb", 3.4, 0, -6.0, 0, [0.55, 1, 1], true, true);
-  for (const gx of [-8, -4, 4, 8]) {
-    place("barrier_column.gltf.glb", gx, 4.0, -6.0, 0, 1, true, true);
-  }
-
-  // Central Staircase (y = 0 -> 4.0)
-  place("stairs_walled.gltf.glb", 0, 0, -6.0, 0, 1, true, true);
-
-  // Giant Nave Pillars
-  for (const [px, pz] of [
-    [-6, 2],
-    [6, 2],
-    [-6, -3],
-    [6, -3],
-  ]) {
-    place("pillar_decorated.gltf.glb", px, 0, pz, 0, 1, true, true);
-    place("pillar_decorated.gltf.glb", px, 4, pz, 0, 1, true, true);
-  }
-  place("pillar_decorated.gltf.glb", -8, 4, -10, 0, 1, true, true);
-  place("pillar_decorated.gltf.glb", 8, 4, -10, 0, 1, true, true);
-
-  // North Balcony Wall & Swinging Doorway into Zona 3 Chasm (auto-cutaway when party enters Zona 3!)
+  const area2Group = new THREE.Group();
+  area2Group.name = "Area2_AulaPilar";
   const northDivideGroup = new THREE.Group();
-  hallGroup.add(northDivideGroup);
-  const northDoorway = placeIn(northDivideGroup, "wall_doorway.glb", 0, 4, -14, 0, 1.15, true, true);
+  northDivideGroup.name = "Area2_NorthDivide";
+  area2Group.add(northDivideGroup);
+
+  const backdropGroup = new THREE.Group();
+  backdropGroup.name = "BackdropSpires";
+
+  hallGroup.add(area1Group, area2Group, backdropGroup);
+
+  const loadedAreas = new Set();
+  const loadingAreas = new Map();
+  let totalInstancedMeshes = 0;
+
+  let courtyardGate = null;
   let northDoorLeaf = null;
-  northDoorway?.traverse((c) => {
-    if (c.name === "wall_doorway_door") northDoorLeaf = c;
-  });
-  placeIn(northDivideGroup, "wall_archedwindow_open.gltf.glb", -4.3, 4, -14, 0, 1, true, true);
-  placeIn(northDivideGroup, "wall_archedwindow_open.gltf.glb", 4.3, 4, -14, 0, 1, true, true);
-  placeIn(northDivideGroup, "wall_arched.gltf.glb", -8.3, 4, -14, 0, 1, true, true);
-  placeIn(northDivideGroup, "wall_arched.gltf.glb", 8.3, 4, -14, 0, 1, true, true);
+  let warmFillHall = null;
+  let warmFillBalcony = null;
+  const flameInstances = []; // { inst, indices: [{ idx, pos, baseScale, phase }] }
 
-  placeIn(northDivideGroup, "banner_patternA_yellow.gltf.glb", -2.8, 5.2, -13.35, 0, 1.1, false, false);
-  placeIn(northDivideGroup, "banner_patternA_blue.gltf.glb", 2.8, 5.2, -13.35, 0, 1.1, false, false);
-
-  // West & East Hall Walls
-  for (let gz = -12; gz <= 8; gz += 4) {
-    const wLow = gz === 0 ? "wall_archedwindow_open.gltf.glb" : "wall_arched.gltf.glb";
-    place(wLow, -12, 0, gz, Math.PI / 2, 1, true, true);
-    place("wall_archedwindow_open.gltf.glb", -12, 4, gz, Math.PI / 2, 1, true, true);
-
-    const eLow = gz === 0 ? "wall_gated.gltf.glb" : "wall_arched.gltf.glb";
-    place(eLow, 12, 0, gz, -Math.PI / 2, 1, true, true);
-    place("wall_archedwindow_open.gltf.glb", 12, 4, gz, -Math.PI / 2, 1, true, true);
-  }
-
-  // Props
-  place("chest_gold.glb", -9.5, 4.0, -9.2, Math.PI * 0.22, 1.0, true, true);
-  place("crates_stacked.gltf.glb", -10.2, 0, 7.6, 0.3, 1.0, true, true);
-  place("rubble_half.gltf.glb", -9.8, 0, -4.6, -0.7, 0.95, true, true);
-
-  // Distant Backdrop Spires
-  for (const [dx, dy, dz, sc] of [
-    [-18, -2, -28, 2.2],
-    [18, -2, -28, 2.2],
-    [-26, -3, -12, 2.0],
-    [26, -3, -12, 2.0],
-    [-24, -3, 16, 1.9],
-    [24, -3, 16, 1.9],
-  ]) {
-    place("column.gltf.glb", dx, dy, dz, 0, [sc, sc * 2.4, sc], false, false);
-  }
-
-  // Emissive Torches (zero heavy multi-PointLight lag -> steady 60 FPS!)
-  const torchPositions = [
-    { pos: [-3.3, 1.8, 10.6], rotY: 0, mounted: false },
-    { pos: [3.3, 1.8, 10.6], rotY: 0, mounted: false },
-    { pos: [-5.1, 2.7, 2.0], rotY: Math.PI / 2, mounted: true },
-    { pos: [5.1, 2.7, 2.0], rotY: -Math.PI / 2, mounted: true },
-    { pos: [-5.1, 2.7, -3.0], rotY: Math.PI / 2, mounted: true },
-    { pos: [5.1, 2.7, -3.0], rotY: -Math.PI / 2, mounted: true },
-    { pos: [-2.6, 4.5, -6.0], rotY: 0, mounted: false },
-    { pos: [2.6, 4.5, -6.0], rotY: 0, mounted: false },
-  ];
-
-  const flameMeshes = [];
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc46b });
   const flameGeo = new THREE.ConeGeometry(0.12, 0.3, 6);
 
-  torchPositions.forEach((t, idx) => {
-    const file = t.mounted ? "torch_mounted.gltf.glb" : "torch_lit.gltf.glb";
-    place(file, t.pos[0], t.pos[1], t.pos[2], t.rotY, 1.15, false, false);
-    const flame = new THREE.Mesh(flameGeo, flameMat);
-    flame.position.set(t.pos[0], t.pos[1] + (t.mounted ? 0.42 : 0.65), t.pos[2]);
-    hallGroup.add(flame);
-    flameMeshes.push({ mesh: flame, phase: idx * 1.37 });
-  });
+  function addInstancedFlames(group, torchList) {
+    if (!torchList.length) return;
+    const inst = new THREE.InstancedMesh(flameGeo, flameMat, torchList.length);
+    const dummy = new THREE.Object3D();
+    const entries = [];
+    torchList.forEach((t, idx) => {
+      const fy = t.pos[1] + (t.mounted ? 0.42 : 0.65);
+      dummy.position.set(t.pos[0], fy, t.pos[2]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+      entries.push({ idx, x: t.pos[0], y: fy, z: t.pos[2], phase: idx * 1.37 });
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    group.add(inst);
+    totalInstancedMeshes += 1;
+    flameInstances.push({ inst, entries, group });
+  }
 
-  // Just 2 warm fill PointLights for the whole interior -> 60 FPS!
-  const warmFillHall = new THREE.PointLight(0xff9e44, 7.5, 22, 1.5);
-  warmFillHall.position.set(0, 4.5, 0);
-  hallGroup.add(warmFillHall);
+  // =========================================================================
+  // AREA 1 LOADER: HALAMAN GERBANG KUIL (z = +10 .. +28, y = 0) — Immediate Boot!
+  // =========================================================================
+  async function loadArea1() {
+    if (loadedAreas.has(1)) return;
+    const b = new InstancedAreaBuilder(area1Group, "A1");
+    for (let gx = -10; gx <= 10; gx += 4) {
+      for (let gz = 12; gz <= 26; gz += 4) {
+        b.add("floor_tile_large.gltf.glb", gx, 0, gz, 0, 1, false, true);
+      }
+    }
+    for (let gz = 12; gz <= 24; gz += 4) {
+      b.add("barrier.gltf.glb", -12, 0, gz, Math.PI / 2, 1, true, true);
+      b.add("barrier.gltf.glb", 12, 0, gz, -Math.PI / 2, 1, true, true);
+    }
+    for (const gz of [14, 22]) {
+      b.add("pillar_decorated.gltf.glb", -11.5, 0, gz, Math.PI / 2, 0.9, true, true);
+      b.add("pillar_decorated.gltf.glb", 11.5, 0, gz, -Math.PI / 2, 0.9, true, true);
+    }
+    for (const gx of [-10, -6, -2, 2, 6, 10]) {
+      b.add("barrier.gltf.glb", gx, 0, 27.6, 0, 1, false, true);
+    }
 
-  const warmFillBalcony = new THREE.PointLight(0xffb35c, 6.0, 18, 1.5);
-  warmFillBalcony.position.set(0, 6.5, -11);
-  hallGroup.add(warmFillBalcony);
+    // Dividing Facade Wall between Area 1 & Area 2 at z = +10.1 (auto-cutaway)
+    const bd = new InstancedAreaBuilder(southDivideGroup, "A1Div");
+    bd.add("wall_doorway_sides.gltf.glb", 0, 0, 10.1, 0, 1.15, true, true);
+    for (const gx of [-10, -6, 6, 10]) {
+      bd.add("wall_archedwindow_open.gltf.glb", gx, 0, 10.1, 0, 1, true, true);
+    }
+    bd.add("banner_patternA_yellow.gltf.glb", -3.4, 2.5, 10.7, 0, 1.0, false, false);
+    bd.add("banner_patternA_blue.gltf.glb", 3.4, 2.5, 10.7, 0, 1.0, false, false);
+    const a1Torches = [
+      { pos: [-3.3, 1.8, 10.6], rotY: 0, mounted: false },
+      { pos: [3.3, 1.8, 10.6], rotY: 0, mounted: false },
+    ];
+    for (const t of a1Torches) {
+      bd.add("torch_lit.gltf.glb", t.pos[0], t.pos[1], t.pos[2], t.rotY, 1.15, false, false);
+    }
 
-  // Subtle Floating Golden Dust Motes (90 lightweight points)
-  const particleCount = 90;
+    // Distant Backdrop Spires (single InstancedMesh!)
+    const bBg = new InstancedAreaBuilder(backdropGroup, "BgSpires");
+    for (const [dx, dy, dz, sc] of [
+      [-18, -2, -28, 2.2],
+      [18, -2, -28, 2.2],
+      [-26, -3, -12, 2.0],
+      [26, -3, -12, 2.0],
+      [-24, -3, 16, 1.9],
+      [24, -3, 16, 1.9],
+    ]) {
+      bBg.add("column.gltf.glb", dx, dy, dz, 0, [sc, sc * 2.4, sc], false, false);
+    }
+
+    const [c1, c2, c3, gateProto] = await Promise.all([
+      b.flush(),
+      bd.flush(),
+      bBg.flush(),
+      loadDungeonAsset("wall_gated.gltf.glb"),
+    ]);
+    totalInstancedMeshes += c1 + c2 + c3;
+    addInstancedFlames(southDivideGroup, a1Torches);
+
+    // Dynamic sliding courtyard gate (needs animation, so single clone)
+    courtyardGate = gateProto.clone(true);
+    courtyardGate.position.set(0, courtyardGateYTarget, 10.1);
+    courtyardGate.scale.set(1.28, 1, 0.8);
+    enableShadows(courtyardGate, true, true);
+    southDivideGroup.add(courtyardGate);
+
+    loadedAreas.add(1);
+  }
+
+  // =========================================================================
+  // AREA 2 LOADER: AULA PILAR & ANJUNGAN CAHAYA (z = +10 .. -14, y = 0..4)
+  // Lazy-loaded per area!
+  // =========================================================================
+  async function loadArea2() {
+    if (loadedAreas.has(2)) return;
+    if (loadingAreas.has(2)) return loadingAreas.get(2);
+
+    const job = (async () => {
+      const b = new InstancedAreaBuilder(area2Group, "A2");
+
+      for (let gx = -10; gx <= 10; gx += 4) {
+        for (let gz = -8; gz <= 8; gz += 4) {
+          b.add("floor_tile_large.gltf.glb", gx, 0, gz, 0, 1, false, true);
+        }
+        b.add("floor_tile_large.gltf.glb", gx, 4.0, -8, 0, 1, true, true);
+        b.add("floor_tile_large.gltf.glb", gx, 4.0, -12, 0, 1, true, true);
+      }
+
+      for (const gx of [-10, -6, 6, 10]) {
+        b.add("wall_arched.gltf.glb", gx, 0, -6.0, 0, 1, true, true);
+        b.add("barrier.gltf.glb", gx, 4.0, -6.0, 0, 1, true, true);
+      }
+      b.add("wall_cracked.gltf.glb", -3.4, 0, -6.0, 0, [0.55, 1, 1], true, true);
+      b.add("wall_cracked.gltf.glb", 3.4, 0, -6.0, 0, [0.55, 1, 1], true, true);
+      for (const gx of [-8, -4, 4, 8]) {
+        b.add("barrier_column.gltf.glb", gx, 4.0, -6.0, 0, 1, true, true);
+      }
+      b.add("stairs_walled.gltf.glb", 0, 0, -6.0, 0, 1, true, true);
+
+      for (const [px, pz] of [
+        [-6, 2],
+        [6, 2],
+        [-6, -3],
+        [6, -3],
+      ]) {
+        b.add("pillar_decorated.gltf.glb", px, 0, pz, 0, 1, true, true);
+        b.add("pillar_decorated.gltf.glb", px, 4, pz, 0, 1, true, true);
+      }
+      b.add("pillar_decorated.gltf.glb", -8, 4, -10, 0, 1, true, true);
+      b.add("pillar_decorated.gltf.glb", 8, 4, -10, 0, 1, true, true);
+
+      for (let gz = -12; gz <= 8; gz += 4) {
+        const wLow = gz === 0 ? "wall_archedwindow_open.gltf.glb" : "wall_arched.gltf.glb";
+        b.add(wLow, -12, 0, gz, Math.PI / 2, 1, true, true);
+        b.add("wall_archedwindow_open.gltf.glb", -12, 4, gz, Math.PI / 2, 1, true, true);
+
+        const eLow = gz === 0 ? "wall_gated.gltf.glb" : "wall_arched.gltf.glb";
+        b.add(eLow, 12, 0, gz, -Math.PI / 2, 1, true, true);
+        b.add("wall_archedwindow_open.gltf.glb", 12, 4, gz, -Math.PI / 2, 1, true, true);
+      }
+
+      b.add("chest_gold.glb", -9.5, 4.0, -9.2, Math.PI * 0.22, 1.0, true, true);
+      b.add("crates_stacked.gltf.glb", -10.2, 0, 7.6, 0.3, 1.0, true, true);
+      b.add("rubble_half.gltf.glb", -9.8, 0, -4.6, -0.7, 0.95, true, true);
+
+      const a2Torches = [
+        { pos: [-5.1, 2.7, 2.0], rotY: Math.PI / 2, mounted: true },
+        { pos: [5.1, 2.7, 2.0], rotY: -Math.PI / 2, mounted: true },
+        { pos: [-5.1, 2.7, -3.0], rotY: Math.PI / 2, mounted: true },
+        { pos: [5.1, 2.7, -3.0], rotY: -Math.PI / 2, mounted: true },
+        { pos: [-2.6, 4.5, -6.0], rotY: 0, mounted: false },
+        { pos: [2.6, 4.5, -6.0], rotY: 0, mounted: false },
+      ];
+      for (const t of a2Torches) {
+        b.add(
+          t.mounted ? "torch_mounted.gltf.glb" : "torch_lit.gltf.glb",
+          t.pos[0],
+          t.pos[1],
+          t.pos[2],
+          t.rotY,
+          1.15,
+          false,
+          false
+        );
+      }
+
+      // North Balcony Dividing Wall (auto-cutaway into Area 3 Chasm)
+      const bn = new InstancedAreaBuilder(northDivideGroup, "A2Div");
+      bn.add("wall_archedwindow_open.gltf.glb", -4.3, 4, -14, 0, 1, true, true);
+      bn.add("wall_archedwindow_open.gltf.glb", 4.3, 4, -14, 0, 1, true, true);
+      bn.add("wall_arched.gltf.glb", -8.3, 4, -14, 0, 1, true, true);
+      bn.add("wall_arched.gltf.glb", 8.3, 4, -14, 0, 1, true, true);
+      bn.add("banner_patternA_yellow.gltf.glb", -2.8, 5.2, -13.35, 0, 1.1, false, false);
+      bn.add("banner_patternA_blue.gltf.glb", 2.8, 5.2, -13.35, 0, 1.1, false, false);
+
+      const [c1, c2, doorProto] = await Promise.all([
+        b.flush(),
+        bn.flush(),
+        loadDungeonAsset("wall_doorway.glb"),
+      ]);
+      totalInstancedMeshes += c1 + c2;
+      addInstancedFlames(area2Group, a2Torches);
+
+      const northDoorway = doorProto.clone(true);
+      northDoorway.position.set(0, 4, -14);
+      northDoorway.scale.setScalar(1.15);
+      enableShadows(northDoorway, true, true);
+      northDoorway.traverse((c) => {
+        if (c.name === "wall_doorway_door") northDoorLeaf = c;
+      });
+      northDivideGroup.add(northDoorway);
+
+      warmFillHall = new THREE.PointLight(0xff9e44, 7.2, 22, 1.5);
+      warmFillHall.position.set(0, 4.5, 0);
+      area2Group.add(warmFillHall);
+
+      warmFillBalcony = new THREE.PointLight(0xffb35c, 5.8, 18, 1.5);
+      warmFillBalcony.position.set(0, 6.5, -11);
+      warmFillBalcony.visible = currentQuality === "high";
+      area2Group.add(warmFillBalcony);
+
+      loadedAreas.add(2);
+    })();
+
+    loadingAreas.set(2, job);
+    await job;
+    loadingAreas.delete(2);
+  }
+
+  // Subtle Floating Golden Dust Motes (auto-scaled in low mode)
+  const particleCount = 72;
   const pPos = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
     pPos[i * 3] = (Math.random() - 0.5) * 22;
@@ -287,7 +323,7 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     color: 0xffd27d,
     size: 0.11,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.62,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -296,15 +332,28 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
 
   let doorOpenTarget = 0;
   let courtyardGateYTarget = 0;
+  let currentQuality = quality;
+  const dummyFlame = new THREE.Object3D();
+
+  // Boot loads Area 1 immediately (fast startup!), Area 2 streams on demand!
+  await Promise.all([loadArea1(), loadHdriPromise]);
+
+  function ensureAreaLoaded(areaId) {
+    if (areaId === 1) return loadArea1();
+    if (areaId === 2) return loadArea2();
+    return Promise.resolve();
+  }
 
   function setQuality(mode) {
+    currentQuality = mode;
     const isHigh = mode === "high";
     sun.shadow.mapSize.set(isHigh ? 1024 : 512, isHigh ? 1024 : 512);
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
       sun.shadow.map = null;
     }
-    warmFillBalcony.visible = isHigh;
+    particles.visible = isHigh;
+    if (warmFillBalcony) warmFillBalcony.visible = isHigh;
   }
 
   function setShadowMode(active) {
@@ -338,11 +387,17 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
   }
 
   function trackFocusZ(focusZ) {
-    // Keep directional shadow frustum centered on active party zone!
     sun.position.set(-14, 24, focusZ + 14);
     sun.target.position.set(0, 1, focusZ);
     sun.target.updateMatrixWorld();
-    // Auto-cutaway dividing walls behind the party so the shared camera never stares at a wall's back!
+
+    // Per-Area Streaming & Distance Culling!
+    if (focusZ < 19.5 && !loadedAreas.has(2)) {
+      loadArea2();
+    }
+    area1Group.visible = focusZ > -18.0;
+    area2Group.visible = focusZ < 24.5 && focusZ > -31.0;
+
     southDivideGroup.visible = focusZ > 8.8;
     northDivideGroup.visible = focusZ > -14.2;
   }
@@ -355,9 +410,28 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
       courtyardGate.position.y +=
         (courtyardGateYTarget - courtyardGate.position.y) * Math.min(1, dt * 5.5);
     }
-    for (const fm of flameMeshes) {
-      fm.mesh.scale.y = 0.88 + Math.sin(elapsed * 11 + fm.phase) * 0.16;
+    for (const batch of flameInstances) {
+      if (!batch.group.visible) continue;
+      for (const e of batch.entries) {
+        dummyFlame.position.set(e.x, e.y, e.z);
+        dummyFlame.rotation.set(0, 0, 0);
+        dummyFlame.scale.set(1, 0.88 + Math.sin(elapsed * 11 + e.phase) * 0.16, 1);
+        dummyFlame.updateMatrix();
+        batch.inst.setMatrixAt(e.idx, dummyFlame.matrix);
+      }
+      batch.inst.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  function getPerfInfo() {
+    const visible = [];
+    if (area1Group.visible && loadedAreas.has(1)) visible.push(1);
+    if (area2Group.visible && loadedAreas.has(2)) visible.push(2);
+    return {
+      loadedAreas: Array.from(loadedAreas),
+      visibleAreas: visible,
+      instancedMeshes: totalInstancedMeshes,
+    };
   }
 
   setQuality(quality);
@@ -370,5 +444,7 @@ export async function buildTempleHall(scene, renderer, quality = "high") {
     setNorthGateOpen,
     setCourtyardGateOpen,
     trackFocusZ,
+    ensureAreaLoaded,
+    getPerfInfo,
   };
 }
