@@ -358,7 +358,7 @@ const httpServer = http.createServer((req, res) => {
   }
 
   if (pathname === "/health") {
-    return sendJson(res, 200, { ok: true, game: "Adventure Ayah & Anak", stage: 5 });
+    return sendJson(res, 200, { ok: true, game: "Laskar Birrul Walidain", stage: 9 });
   }
 
   if (pathname.startsWith("/api/")) {

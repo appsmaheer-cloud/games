@@ -25,7 +25,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
   - 5 area dalam & luar (durasi 45–60 menit), 5 misi utama, 3 sampingan, 5 teka-teki makin sulit (petunjuk 3 tingkat), Bos, dan api unggun dengan ajakan berterima kasih.
 - [x] **Langkah 8 — ADMIN**
   - Kelola soal, angka keseimbangan game, XP, barang, room aktif, dan simpanan.
-- [ ] **Langkah 9 — VPS**
+- [x] **Langkah 9 — VPS**
   - Docker, volume data persisten, domain, HTTPS, dan backup otomatis.
 - [ ] **Langkah 10 — DUNIA LAIN (satu per satu)**
   - Hutan Kabut, Tebing Naga, Gua Kristal, Istana Bayangan.
