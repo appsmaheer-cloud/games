@@ -11,6 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <title>Laskar Birrul Walidain — Main Sama Keluarga</title>
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles/rpg-overhaul.css" />
   <script type="importmap">
     {
       "imports": {
@@ -36,7 +37,7 @@
         </div>
         <h1 class="landing-hero-title">Laskar Birrul Walidain</h1>
         <p class="landing-hero-lead">
-          Main Sama Keluarga! Ayah membuka jalan dengan kekuatan ksatria, Ibu menyembuhkan &amp; membaca prasasti kuno, Anak menembus Dunia Bayang, dan Kakak/Adik menjaga dari jauh. Peran kosong dibantu pendamping otomatis.
+          Main Sama Keluarga! Ayah membuka jalan &amp; membalik balok raksasa, Ibu menyembuhkan &amp; membaca prasasti kuno, Anak menembus Dunia Bayang, dan Kakak/Adik menjaga dari jauh.
         </p>
       </div>
 
@@ -178,19 +179,27 @@
       </div>
 
       <div class="cs-join-row">
-        <div class="cs-room-box">
-          <label for="input-room">Kode Room</label>
-          <input id="input-room" type="text" maxlength="12" value="KUIL01" />
-        </div>
-        <div class="cs-name-box">
-          <label for="input-name">Nama di Atas Kepala</label>
-          <input id="input-name" type="text" maxlength="18" value="Ayah" />
+        <div class="cs-server-name-grid">
+          <div class="cs-room-box">
+            <label for="select-server">Pilih Server</label>
+            <select id="select-server" class="cs-server-select">
+              <option value="KUIL01">Server 1 — Kastil Surya</option>
+              <option value="CAHAYA02">Server 2 — Pelataran Cahaya</option>
+              <option value="KELUARGA03">Server 3 — Aula Keluarga</option>
+              <option value="PRIVAT01">Server 4 — Ruang Privat</option>
+            </select>
+            <input id="input-room" type="hidden" value="KUIL01" />
+          </div>
+          <div class="cs-name-box">
+            <label for="input-name">Nama Panggilan</label>
+            <input id="input-name" type="text" maxlength="18" value="Ayah" />
+          </div>
         </div>
         <label class="cs-fresh-chk" title="Mulai ulang room dari Bab 1">
           <input id="chk-fresh" type="checkbox" />
-          <span>Ulang Bab 1</span>
+          <span>Ulang dari Bab 1</span>
         </label>
-        <button id="btn-join" class="btn-start-3d" type="button">Mulai Petualangan ▶</button>
+        <button id="btn-join" class="btn-start-3d" type="button">Masuk Dunia ▶</button>
       </div>
 
       <div id="cs-live-rooms" class="cs-live-rooms"></div>
@@ -355,11 +364,15 @@
       </div>
 
       <div class="col-body">
-        <!-- Left: Clean 3D Character Viewport + 3 Core Stats (HP, ATK, DEF) -->
+        <!-- Left: RPG Paper-Doll 3D Character Viewport + 4 Equipped Slots + 3 Core Stats -->
         <div class="col-preview-col">
-          <div class="col-preview-stage">
-            <canvas id="col-preview-canvas" width="220" height="230"></canvas>
-            <div class="col-preview-hint">Geser untuk putar 3D</div>
+          <div class="paperdoll-layout">
+            <div id="pd-slots-left" class="pd-side-slots"></div>
+            <div class="col-preview-stage">
+              <canvas id="col-preview-canvas" width="200" height="220"></canvas>
+              <div class="col-preview-hint">Putar 3D</div>
+            </div>
+            <div id="pd-slots-right" class="pd-side-slots"></div>
           </div>
           <div id="col-stat-summary" class="col-stat-summary"></div>
         </div>
@@ -477,9 +490,22 @@
     </div>
   </div>
 
+  <!-- Illustrated Ancient Inscription Tablet Modal ("Baca Prasasti") -->
+  <div id="inscription-modal" class="keypad-modal hidden">
+    <div class="inscription-panel">
+      <div id="insc-symbol" class="insc-rune-crest">☀</div>
+      <div>
+        <div id="insc-sub" class="insc-sub">Petunjuk Misi Aktif</div>
+        <h3 id="insc-title" class="insc-title">Prasasti Gerbang Pelataran</h3>
+      </div>
+      <div id="insc-body" class="insc-body"></div>
+      <button id="btn-insc-close" class="btn-primary" type="button">Mengerti · Lanjutkan Misi</button>
+    </div>
+  </div>
+
   <!-- Ergonomic Mobile & PC Action Controls (Langkah 4) -->
   <div id="touch-controls" class="touch-controls hidden">
-    <div class="joy-wrap">
+    <div id="joy-wrap" class="joy-wrap">
       <div id="joy-zone" class="joy-zone">
         <div class="joy-base">
           <div id="joy-knob" class="joy-knob"></div>
@@ -489,6 +515,11 @@
     </div>
 
     <div class="mobile-arc">
+      <!-- Legacy of Kain 90° Rune Block Flip Button (auto-shown near Rune Block!) -->
+      <button id="btn-flip-block" class="m-flip-btn hidden" type="button">
+        <span>🔄 Balik Balok 90° [F]</span>
+      </button>
+
       <!-- Golden Contextual Interaction Button (auto-shown only when near interactive object/ally!) -->
       <button id="btn-touch-action" class="m-context-btn hidden" type="button">
         <span id="btn-context-label">Baca Prasasti [G]</span>

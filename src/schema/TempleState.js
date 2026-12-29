@@ -137,6 +137,7 @@ export class PuzzleState extends Schema {
     // Zona 1: Courtyard Push/Pull Heavy Block + Rolling Drum -> Courtyard Entrance Gate
     this.blockX = -5.6;
     this.blockZ = 19.6;
+    this.blockFace = 0;
     this.blockSolved = false;
 
     this.drumX = 5.6;
@@ -185,6 +186,7 @@ export class PuzzleState extends Schema {
 defineTypes(PuzzleState, {
   blockX: "float32",
   blockZ: "float32",
+  blockFace: "uint8",
   blockSolved: "boolean",
   drumX: "float32",
   drumZ: "float32",

@@ -1,0 +1,436 @@
+/* ==========================================================================
+   MODULAR RPG UI OVERHAUL (Launcher Landing, Split Hero Stage, Paper-Doll Bag & Inscription)
+   Pearl-White & Sun-Gold RPG Aesthetic — Crisp, Uncluttered, Zero Blur-Lag
+   ========================================================================== */
+
+:root {
+  --rpg-pearl: rgba(255, 255, 255, 0.92);
+  --rpg-well: #f3f5f8;
+  --rpg-ink: #172033;
+  --rpg-muted: #5b677d;
+  --rpg-border: #dbe2ec;
+  --rpg-gold: #c98a2c;
+  --rpg-gold-bright: #f59e0b;
+  --rpg-cobalt: #2457c5;
+}
+
+/* 1. OFFICIAL RPG LAUNCHER LANDING PAGE */
+.landing-overlay:not(.hidden) {
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.05) 52%, rgba(15, 23, 42, 0.25) 100%) !important;
+  padding: clamp(16px, 3vw, 34px) !important;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+}
+
+.landing-showcase {
+  max-width: 440px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.landing-brand {
+  background: rgba(17, 24, 39, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  padding: 16px 20px;
+  pointer-events: auto;
+}
+
+.landing-hero-title {
+  font-size: clamp(24px, 3.2vw, 36px) !important;
+  letter-spacing: -0.02em;
+  color: #fffbeb !important;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  margin: 6px 0 6px !important;
+}
+
+.landing-hero-lead {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  color: rgba(248, 250, 252, 0.88) !important;
+  max-width: 38ch;
+}
+
+.landing-director {
+  pointer-events: auto;
+  gap: 8px !important;
+}
+.director-caption, .landing-roles-strip { display: none !important; }
+.director-reels {
+  display: inline-flex !important;
+  gap: 6px !important;
+  background: rgba(17, 24, 39, 0.58);
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  width: fit-content;
+}
+.reel-btn {
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  border: none !important;
+  min-width: 0 !important;
+}
+.reel-btn.active {
+  background: rgba(255, 255, 255, 0.94) !important;
+}
+.reel-btn.active .reel-title { color: #172033 !important; }
+.reel-sub, .reel-bar { display: none !important; }
+.reel-title { font-size: 11px !important; font-weight: 700 !important; color: #f8fafc !important; }
+
+.auth-panel {
+  width: min(360px, 92vw) !important;
+  align-self: center !important;
+  border-radius: 14px !important;
+  padding: 22px 22px !important;
+}
+
+/* 2. SPLIT-STAGE RPG CHARACTER SELECT (Unobstructed 3D Heroes on Left + Dossier on Right!) */
+.charselect-screen:not(.hidden) {
+  display: grid !important;
+  grid-template-columns: 1fr 356px;
+  grid-template-rows: auto 1fr;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+  gap: 10px;
+  align-items: start;
+}
+
+.cs-topbar {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.cs-header {
+  grid-column: 1;
+  align-self: end;
+  justify-self: start;
+  max-width: 410px;
+  margin: 0 0 8px 0 !important;
+  text-align: left !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+}
+.cs-header h2 { font-size: 15px !important; margin-bottom: 2px !important; }
+.cs-header p { font-size: 12px !important; }
+
+.cs-bottom-bar {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  width: 100% !important;
+  max-width: 356px !important;
+  margin: 0 !important;
+  padding: 14px !important;
+  border-radius: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+.cs-hero-pills {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 6px !important;
+}
+
+.cs-hero-btn {
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+
+.cs-join-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+
+.cs-server-name-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 8px;
+}
+
+.cs-room-box, .cs-name-box {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.cs-server-select {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #172033;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-start-3d {
+  width: 100% !important;
+  justify-content: center !important;
+  padding: 11px 16px !important;
+  border-radius: 10px !important;
+  font-size: 14px !important;
+}
+
+/* 3. AUTHENTIC RPG PAPER-DOLL & 64x64 ICON SLOT GRID BAG */
+.col-body {
+  grid-template-columns: 274px 1fr !important;
+}
+
+.paperdoll-layout {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.pd-side-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pd-slot {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--rpg-well);
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  color: #334155;
+  padding: 2px;
+}
+.pd-slot.rarity-langka { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+.pd-slot.rarity-legendaris { border-color: #f59e0b; background: #fffbeb; color: #b45309; }
+.pd-slot-lbl { font-size: 8px; font-weight: 700; color: #64748b; margin-top: 2px; }
+.pd-slot-up {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #172033;
+  color: #fde68a;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.rpg-bag-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.rpg-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 8px;
+}
+
+.rpg-item-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  background: var(--rpg-well);
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  position: relative;
+  cursor: pointer;
+  color: #172033;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+.rpg-item-tile:hover { border-color: #64748b; transform: translateY(-1px); }
+.rpg-item-tile.rarity-langka { border-color: #60a5fa; background: #f0f7ff; }
+.rpg-item-tile.rarity-legendaris { border-color: #f59e0b; background: #fffbeb; }
+.rpg-item-tile.selected {
+  outline: 2px solid var(--rpg-cobalt);
+  outline-offset: 1px;
+  background: #ffffff;
+}
+.rpg-item-tile.locked { opacity: 0.48; }
+
+.rpg-tile-name {
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.rpg-tile-eq {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rpg-tile-up {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #172033;
+  color: #fde68a;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.rpg-inspector-bar {
+  margin-top: auto;
+  background: #f8fafc;
+  border: 1px solid #dbe2ec;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.rpg-insp-info { flex: 1; min-width: 180px; }
+.rpg-insp-title { font-size: 13px; font-weight: 700; color: #172033; display: flex; align-items: center; gap: 6px; }
+.rpg-insp-desc { font-size: 11px; color: #475569; margin-top: 2px; }
+.rpg-insp-src { font-size: 10px; color: #64748b; margin-top: 1px; }
+.rpg-insp-actions { display: flex; gap: 6px; }
+
+/* 4. ILLUSTRATED ANCIENT INSCRIPTION MODAL ("Baca Prasasti") & FLIP BLOCK BUTTON */
+.inscription-panel {
+  width: min(460px, 92vw);
+  background: var(--rpg-pearl);
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  color: #172033;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.insc-rune-crest {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fef3c7 0%, #fde68a 70%, #f59e0b 100%);
+  border: 2px solid #d97706;
+  color: #78350f;
+  font-size: 34px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.3);
+}
+
+.insc-title { font-size: 17px; font-weight: 800; color: #172033; }
+.insc-sub { font-size: 11px; font-weight: 700; color: #b45309; text-transform: uppercase; letter-spacing: 0.04em; }
+.insc-body {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1e293b;
+  text-align: left;
+  white-space: pre-line;
+}
+
+.m-flip-btn {
+  position: absolute;
+  right: 76px;
+  bottom: 184px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 2px solid #38bdf8;
+  background: linear-gradient(135deg, #0369a1, #0284c7);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.38);
+}
+
+.joy-wrap.is-floating {
+  z-index: 35;
+  pointer-events: none;
+}
+
+/* On Desktop (when touch controls are toggled off), still show contextual golden & flip prompts near objects! */
+body:not(.touch-active) #touch-controls .joy-wrap,
+body:not(.touch-active) #touch-controls .m-btn {
+  display: none !important;
+}
+
+/* Mobile Landscape Split Adjustments */
+@media (max-width: 960px), (max-height: 480px) {
+  .landing-showcase { max-width: 310px !important; }
+  .landing-hero-lead { display: none !important; }
+  .auth-panel { padding: 12px 16px !important; width: min(320px, 52vw) !important; }
+  .auth-panel .field-row { margin-bottom: 6px !important; }
+
+  .charselect-screen:not(.hidden) {
+    grid-template-columns: 1fr 296px !important;
+    padding: 8px 12px !important;
+    gap: 6px !important;
+  }
+  .cs-header { display: none !important; }
+  .cs-bottom-bar {
+    max-width: 296px !important;
+    padding: 9px 10px !important;
+    gap: 6px !important;
+    max-height: calc(100vh - 54px);
+    overflow-y: auto;
+  }
+  .cs-hero-btn { padding: 5px 7px !important; font-size: 11px !important; }
+  .btn-start-3d { padding: 8px 12px !important; font-size: 12px !important; }
+
+  .col-body { grid-template-columns: 204px 1fr !important; }
+  .paperdoll-layout { grid-template-columns: 38px 1fr 38px; gap: 4px; }
+  .pd-slot { width: 38px; height: 38px; }
+  .pd-slot-lbl { display: none; }
+  .rpg-slot-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+  .rpg-inspector-bar { padding: 7px 9px; }
+  .m-flip-btn { bottom: 206px !important; right: 64px; font-size: 10px; padding: 5px 10px; }
+}

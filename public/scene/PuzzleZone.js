@@ -172,7 +172,31 @@ export async function buildPuzzleZone(scene) {
     ]);
 
     blockGroup = new THREE.Group();
-    blockGroup.add(clonePrepared(boxProto, 1.22));
+    const blockPivot = new THREE.Group();
+    const blockMesh = clonePrepared(boxProto, 1.22);
+    blockMesh.position.y = -0.82;
+    blockPivot.position.y = 0.82;
+    blockPivot.add(blockMesh);
+    blockGroup.add(blockPivot);
+    blockGroup.userData.pivot = blockPivot;
+
+    // Top Rune Crest Sprite showing active Rune Face (☾ Bulan / ✦ Bintang / ☀ Surya / 〰 Kabut)
+    const runeCanvas = document.createElement("canvas");
+    runeCanvas.width = 160;
+    runeCanvas.height = 160;
+    const runeTex = new THREE.CanvasTexture(runeCanvas);
+    runeTex.colorSpace = THREE.SRGBColorSpace;
+    const runeCap = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.18, 1.18).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, depthWrite: false })
+    );
+    runeCap.position.y = 1.69;
+    blockGroup.add(runeCap);
+    blockGroup.userData.runeCanvas = runeCanvas;
+    blockGroup.userData.runeTex = runeTex;
+    blockGroup.userData.lastFace = -1;
+    blockGroup.userData.targetRollX = 0;
+
     blockGroup.position.copy(targetBlockPos);
     area1Group.add(blockGroup);
 
@@ -650,10 +674,53 @@ export async function buildPuzzleZone(scene) {
     if (lightTablet) lightTablet.group.visible = !localInShadow;
   }
 
+  function drawBlockRuneFace(faceIdx, solved) {
+    if (!blockGroup?.userData?.runeCanvas) return;
+    const faces = [
+      { sym: "☾", lbl: "BULAN", col: "#60a5fa" },
+      { sym: "✦", lbl: "BINTANG", col: "#c084fc" },
+      { sym: "☀", lbl: "SURYA", col: "#f59e0b" },
+      { sym: "〰", lbl: "KABUT", col: "#94a3b8" },
+    ];
+    const f = faces[faceIdx % 4] || faces[0];
+    const c = blockGroup.userData.runeCanvas;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 160, 160);
+    ctx.fillStyle = solved ? "rgba(6, 78, 59, 0.88)" : "rgba(23, 32, 51, 0.88)";
+    ctx.strokeStyle = solved ? "#34d399" : f.col;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(80, 80, 68, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = solved ? "#6ee7b7" : f.col;
+    ctx.font = "bold 56px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(f.sym, 80, 66);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 18px Segoe UI, sans-serif";
+    ctx.fillText(f.lbl, 80, 118);
+    blockGroup.userData.runeTex.needsUpdate = true;
+  }
+
   function syncPuzzleState(pz) {
     if (!pz) return;
     lastSyncedPz = pz;
     targetBlockPos.set(pz.blockX, 0, pz.blockZ);
+    if (blockGroup) {
+      const fIdx = pz.blockFace ?? 0;
+      if (blockGroup.userData.lastFace !== fIdx || blockGroup.userData.lastSolved !== Boolean(pz.blockSolved)) {
+        if (blockGroup.userData.lastFace !== -1 && blockGroup.userData.lastFace !== fIdx) {
+          blockGroup.userData.targetRollX += Math.PI / 2;
+        }
+        blockGroup.userData.lastFace = fIdx;
+        blockGroup.userData.lastSolved = Boolean(pz.blockSolved);
+        drawBlockRuneFace(fIdx, Boolean(pz.blockSolved));
+      }
+    }
     targetDrumPos.set(pz.drumX, 0, pz.drumZ);
 
     if (blockPlateRing) blockPlateRing.material.color.setHex(pz.blockSolved ? 0x4ade80 : 0xf59e0b);
@@ -722,6 +789,10 @@ export async function buildPuzzleZone(scene) {
   function update(dt, elapsed) {
     if (blockGroup && area1Group.visible) {
       blockGroup.position.lerp(targetBlockPos, 1 - Math.exp(-16 * dt));
+      const piv = blockGroup.userData.pivot;
+      if (piv) {
+        piv.rotation.x += ((blockGroup.userData.targetRollX || 0) - piv.rotation.x) * Math.min(1, dt * 11);
+      }
     }
     const shrine = area1Group.userData.saveShrine;
     if (shrine?.userData?.crystal && area1Group.visible) {

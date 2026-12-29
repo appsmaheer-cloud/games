@@ -9,6 +9,10 @@ import { preloadCharacterModels, CharacterRig } from "/scene/CharacterRig.js";
 import { preloadEnemyModels, EnemyRig } from "/scene/EnemyRig.js";
 import { CombatVfxManager } from "/scene/CombatVfx.js";
 import { SoundEngine } from "/audio/SoundEngine.js";
+import { initFloatingJoystick } from "/client/controls/FloatingJoystick.js";
+import { SlashTrailVfx } from "/client/combat/SlashTrailVfx.js";
+import { WaypointArrow3D } from "/client/guidance/WaypointArrow3D.js";
+import { populateServerDropdown, renderPaperDollAndBag } from "/client/ui/RpgScreens.js";
 import {
   CORE_ROLES,
   HERO_ROSTER,
@@ -277,6 +281,34 @@ composer.addPass(
 composer.addPass(new OutputPass());
 
 const vfx = new CombatVfxManager(scene);
+const slashTrail = new SlashTrailVfx(scene);
+const waypointArrow = new WaypointArrow3D(scene);
+let hasReadCourtyardInscription = false;
+
+const selectServer = document.getElementById("select-server");
+const joyWrap = document.getElementById("joy-wrap");
+const btnFlipBlock = document.getElementById("btn-flip-block");
+const inscriptionModal = document.getElementById("inscription-modal");
+const inscSymbol = document.getElementById("insc-symbol");
+const inscSub = document.getElementById("insc-sub");
+const inscTitle = document.getElementById("insc-title");
+const inscBody = document.getElementById("insc-body");
+const btnInscClose = document.getElementById("btn-insc-close");
+const pdSlotsLeft = document.getElementById("pd-slots-left");
+const pdSlotsRight = document.getElementById("pd-slots-right");
+
+selectServer?.addEventListener("change", () => {
+  inputRoom.value = selectServer.value;
+});
+btnInscClose?.addEventListener("click", () => {
+  inscriptionModal?.classList.add("hidden");
+  hasReadCourtyardInscription = true;
+});
+btnFlipBlock?.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  room?.send("flip_block");
+});
 
 let hallApi = null;
 let puzzleApi = null;
@@ -553,7 +585,7 @@ async function refreshLandingOnlineBadge() {
       landingOnlineText.textContent =
         playersOnline > 0
           ? `Server Aktif · ${playersOnline} Pemain di ${data.rooms.length} Room`
-          : "Server Kuil Aktif · Siap Mabar 2–3 Pemain";
+          : "Server Kuil Aktif · 1–4 Pemain Asli Online";
     }
   } catch {}
 }
@@ -924,18 +956,29 @@ async function refreshLiveRoomsList() {
   try {
     const res = await fetch("/api/rooms");
     const data = await res.json();
+    const rooms = data.ok && Array.isArray(data.rooms) ? data.rooms : [];
+    populateServerDropdown(selectServer, inputRoom, rooms, currentFamily?.familyCode || currentUser?.email || "");
     csLiveRooms.innerHTML = "";
-    if (data.ok && Array.isArray(data.rooms) && data.rooms.length > 0) {
+    if (rooms.length > 0) {
       const lbl = document.createElement("span");
-      lbl.textContent = "Room Mabar Aktif:";
+      lbl.textContent = "Server Aktif:";
       csLiveRooms.appendChild(lbl);
-      data.rooms.forEach((r) => {
+      rooms.forEach((r) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "live-room-chip";
         chip.textContent = `${r.roomCode} · Bab ${r.chapter} (${r.playerCount}/${r.maxClients || 4})`;
         chip.addEventListener("click", () => {
           inputRoom.value = r.roomCode;
+          if (selectServer) {
+            if (!Array.from(selectServer.options).some((o) => o.value === r.roomCode)) {
+              const opt = document.createElement("option");
+              opt.value = r.roomCode;
+              opt.textContent = `Room ${r.roomCode} (${r.playerCount}/4)`;
+              selectServer.appendChild(opt);
+            }
+            selectServer.value = r.roomCode;
+          }
         });
         csLiveRooms.appendChild(chip);
       });
@@ -1005,11 +1048,16 @@ let touchVisible =
 
 function setTouchControlsVisible(vis) {
   touchVisible = Boolean(vis);
-  if (room) touchControls.classList.toggle("hidden", !touchVisible);
+  if (room) touchControls.classList.remove("hidden");
   document.body.classList.toggle("touch-active", touchVisible);
   btnTouchToggle.classList.toggle("active", touchVisible);
 }
 btnTouchToggle.addEventListener("click", () => setTouchControlsVisible(!touchVisible));
+window.addEventListener("resize", () => {
+  if (window.innerWidth < 900 && !touchVisible) {
+    setTouchControlsVisible(true);
+  }
+});
 
 function showBanner(text, duration = 3.0) {
   hudBanner.textContent = text;
@@ -1403,7 +1451,24 @@ function fireAttackImmediate() {
   if (!room) return;
   const myRig = rigs.get(room.sessionId);
   if (!myRig || myRig.downed) return;
-  const step = myRig.triggerLocalAttackImmediate();
+  const mv = readRawMovement();
+  let steerYaw = null;
+  if (Math.hypot(mv.mx, mv.mz) > 0.1) {
+    steerYaw = Math.atan2(mv.mx, mv.mz);
+  } else {
+    // Soft magnetic aim assist toward nearest nearby enemy (< 3.8m)
+    let bestD = 3.8;
+    enemyRigs.forEach((er) => {
+      const dx = er.root.position.x - myRig.root.position.x;
+      const dz = er.root.position.z - myRig.root.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestD) {
+        bestD = d;
+        steerYaw = Math.atan2(dx, dz);
+      }
+    });
+  }
+  const step = myRig.triggerLocalAttackImmediate(steerYaw);
   if (step > 0) {
     sfx.playAttack(myRig.role, step);
     vfx.spawnSlashArc(
@@ -1414,8 +1479,16 @@ function fireAttackImmediate() {
       myRig.role,
       step
     );
+    slashTrail.spawnSlash(
+      myRig.root.position.x,
+      myRig.root.position.y,
+      myRig.root.position.z,
+      myRig.model.rotation.y,
+      myRig.role,
+      step
+    );
+    room.send("attack_now", { yaw: myRig.model.rotation.y });
   }
-  room.send("attack_now", { yaw: myRig.model.rotation.y });
 }
 
 window.addEventListener("keydown", (e) => {
@@ -1431,7 +1504,18 @@ window.addEventListener("keydown", (e) => {
   } else if ((e.code === "KeyE" || e.code === "KeyK") && !isRepeat) {
     coopQueued = true;
   } else if (e.code === "KeyG" && !isRepeat) {
-    interactQueued = true;
+    const meRig = room ? rigs.get(room.sessionId) : null;
+    if (meRig && Math.hypot(-7.6 - meRig.root.position.x, 21.8 - meRig.root.position.z) <= 2.9) {
+      room?.send("read_inscription");
+    } else {
+      interactQueued = true;
+    }
+  } else if (e.code === "KeyF" && !isRepeat) {
+    const meRig = room ? rigs.get(room.sessionId) : null;
+    const pz = room?.state?.puzzle;
+    if (meRig && pz && !pz.blockSolved && Math.hypot(pz.blockX - meRig.root.position.x, pz.blockZ - meRig.root.position.z) <= 2.75) {
+      room?.send("flip_block");
+    }
   } else if ((e.code === "KeyQ" || e.code === "Tab") && !isRepeat) {
     e.preventDefault();
     room?.send("toggle_shadow");
@@ -1447,45 +1531,21 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 
-// Virtual Joystick
-let joyPointerId = null;
-let joyCenter = { x: 0, y: 0 };
-const JOY_MAX = 44;
-
-joyZone.addEventListener("pointerdown", (e) => {
-  joyPointerId = e.pointerId;
-  joyZone.setPointerCapture(e.pointerId);
-  const rect = joyZone.getBoundingClientRect();
-  joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  updateJoystick(e.clientX, e.clientY);
+// eFootball-Style Dynamic Floating Follow-Thumb Joystick!
+const floatingJoy = initFloatingJoystick({
+  joyWrap,
+  joyZone,
+  joyKnob,
+  touchState,
+  isBlockedFn: () =>
+    !room ||
+    !keypadModal.classList.contains("hidden") ||
+    !quizModal.classList.contains("hidden") ||
+    !worldmapModal.classList.contains("hidden") ||
+    (collectionModal && !collectionModal.classList.contains("hidden")) ||
+    (campfireModal && !campfireModal.classList.contains("hidden")) ||
+    (inscriptionModal && !inscriptionModal.classList.contains("hidden")),
 });
-joyZone.addEventListener("pointermove", (e) => {
-  if (e.pointerId !== joyPointerId) return;
-  updateJoystick(e.clientX, e.clientY);
-});
-function resetJoystick() {
-  joyPointerId = null;
-  touchState.mx = 0;
-  touchState.mz = 0;
-  touchState.run = false;
-  joyKnob.style.transform = "translate(0px, 0px)";
-}
-joyZone.addEventListener("pointerup", resetJoystick);
-joyZone.addEventListener("pointercancel", resetJoystick);
-
-function updateJoystick(cx, cy) {
-  let dx = cx - joyCenter.x;
-  let dy = cy - joyCenter.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist > JOY_MAX) {
-    dx = (dx / dist) * JOY_MAX;
-    dy = (dy / dist) * JOY_MAX;
-  }
-  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  touchState.mx = dx / JOY_MAX;
-  touchState.mz = dy / JOY_MAX;
-  touchState.run = dist / JOY_MAX > 0.68;
-}
 
 btnTouchAttack.addEventListener("pointerdown", (e) => { e.preventDefault(); fireAttackImmediate(); });
 btnTouchJump.addEventListener("pointerdown", (e) => { e.preventDefault(); touchState.jumpQueued = true; });
@@ -1511,6 +1571,11 @@ btnTouchHeal?.addEventListener("pointerdown", (e) => { e.preventDefault(); room?
 btnHeal?.addEventListener("click", () => room?.send("cast_heal"));
 btnTouchAction.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  const meRig = room ? rigs.get(room.sessionId) : null;
+  if (meRig && Math.hypot(-7.6 - meRig.root.position.x, 21.8 - meRig.root.position.z) <= 2.9) {
+    room?.send("read_inscription");
+    return;
+  }
   touchState.actionHeld = true;
   touchState.interactQueued = true;
   btnTouchAction.classList.add("active");
@@ -1633,11 +1698,13 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener("pointerdown", (e) => {
   if (!room) return;
   if (
+    floatingJoy.isPointerOwned(e.pointerId) ||
     !keypadModal.classList.contains("hidden") ||
     !quizModal.classList.contains("hidden") ||
     !worldmapModal.classList.contains("hidden") ||
     (collectionModal && !collectionModal.classList.contains("hidden")) ||
-    (campfireModal && !campfireModal.classList.contains("hidden"))
+    (campfireModal && !campfireModal.classList.contains("hidden")) ||
+    (inscriptionModal && !inscriptionModal.classList.contains("hidden"))
   ) {
     return;
   }
@@ -1800,11 +1867,17 @@ function updateContextAndZoneHud() {
     if (id !== room.sessionId && p.downed && Math.hypot(p.x - x, p.z - z) <= 3.0) downedNear = true;
   });
 
+  const nearBlock = !pz.blockSolved && Math.hypot(pz.blockX - x, pz.blockZ - z) <= 2.55;
+  btnFlipBlock?.classList.toggle("hidden", !nearBlock);
+
   if (downedNear) {
     ctxLabel = "Tolong Teman [F]";
     ctxIco = "💚";
-  } else if (!pz.blockSolved && Math.hypot(pz.blockX - x, pz.blockZ - z) <= 2.35) {
-    ctxLabel = myRig.role === "ayah" ? "Tarik / Dorong Balok [G]" : "Balok Khusus Ayah";
+  } else if (Math.hypot(-7.6 - x, 21.8 - z) <= 2.9) {
+    ctxLabel = "Baca Prasasti Petunjuk [G]";
+    ctxIco = "📖";
+  } else if (nearBlock) {
+    ctxLabel = "Tarik / Dorong Balok [G]";
     ctxIco = "📦";
   } else if (!pz.drumSolved && Math.hypot(pz.drumX - x, pz.drumZ - z) <= 2.25) {
     ctxLabel = "Tarik / Dorong Drum [G]";
@@ -2026,6 +2099,22 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       showBanner(data?.text || "Api Unggun: HP & Energi Keluarga 100%!");
     });
 
+    room.onMessage("open_inscription", (entry) => {
+      if (!entry || !inscriptionModal) return;
+      hasReadCourtyardInscription = true;
+      if (inscSymbol) inscSymbol.textContent = entry.symbol || "☀";
+      if (inscSub) inscSub.textContent = entry.subtitle || "Petunjuk Misi";
+      if (inscTitle) inscTitle.textContent = entry.title || "Prasasti Kuno";
+      if (inscBody) inscBody.textContent = entry.body || "";
+      inscriptionModal.classList.remove("hidden");
+      sfx.playSaveChime();
+    });
+
+    room.onMessage("block_flipped", (ev) => {
+      sfx.playHit(false);
+      vfx.spawnSmokeCloud(ev.x, 0.3, ev.z);
+    });
+
     room.onMessage("shadow_secret", (data) => {
       if (data?.shadowDigit != null) localShadowDigit = data.shadowDigit;
       renderHudState();
@@ -2077,7 +2166,9 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
 
     room.onMessage("combat_event", (ev) => {
       if (!ev) return;
-      if (ev.type === "hit") {
+      if (ev.type === "player_slash" && ev.playerId !== room.sessionId) {
+        slashTrail.spawnSlash(ev.x, ev.y, ev.z, ev.yaw, ev.role, ev.comboStep || 1);
+      } else if (ev.type === "hit") {
         sfx.playHit(ev.comboStep >= 3);
         vfx.spawnHitSpark(ev.x, ev.y, ev.z, ev.comboStep || 1);
         enemyRigs.get(ev.targetId)?.flashHit();
@@ -2173,14 +2264,21 @@ const camDesiredPos = new THREE.Vector3(0, 3.0, 27.2);
 
 function updateSharedCamera(dt, elapsed) {
   if (inCharSelectStage && !room) {
-    // Showcase all 4 Family Heroes on Courtyard Pedestals (adapts cleanly on portrait phones!)
-    const sway = Math.sin(elapsed * 0.45) * 0.28;
+    // Split-Stage RPG Hero Showcase: frame all 4 heroes cleanly in the left-center 68% of the screen!
+    const sway = Math.sin(elapsed * 0.45) * 0.18;
     const isPortrait = camera.aspect < 1.0;
     const focusEntry = stagePreviewRigs.get(selectedRole);
-    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 0;
-    const camZ = isPortrait ? 26.8 : 28.4;
-    camera.position.lerp(new THREE.Vector3(focusX + sway, 2.65, camZ), 1 - Math.exp(-6 * dt));
-    camTarget.lerp(new THREE.Vector3(focusX, 1.15, 22.3), 1 - Math.exp(-6 * dt));
+    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 1.95;
+    const camZ = isPortrait ? 26.8 : 30.8;
+    const desiredStagePos = new THREE.Vector3(focusX + sway, 2.55, camZ);
+    const desiredStageLook = new THREE.Vector3(focusX, 1.15, 22.3);
+    if (camera.position.distanceTo(desiredStagePos) > 10) {
+      camera.position.copy(desiredStagePos);
+      camTarget.copy(desiredStageLook);
+    } else {
+      camera.position.lerp(desiredStagePos, 1 - Math.exp(-6 * dt));
+      camTarget.lerp(desiredStageLook, 1 - Math.exp(-6 * dt));
+    }
     camera.lookAt(camTarget);
     hallApi?.trackFocusZ(22.0);
     return;
@@ -2359,6 +2457,11 @@ function animate(now) {
   rigs.forEach((rig) => rig.update(dt, elapsed));
   enemyRigs.forEach((erig) => erig.update(dt));
   vfx.update(dt);
+  slashTrail.update(dt);
+  if (room) {
+    const meRig = rigs.get(room.sessionId);
+    waypointArrow.update(elapsed, meRig?.root?.position, room.state.puzzle, hasReadCourtyardInscription);
+  }
   updateSharedCamera(dt, elapsed);
 
   if (bannerTimer > 0) {
@@ -2509,12 +2612,14 @@ function ensureColPreview3D() {
       alpha: true,
       antialias: true,
     });
+    const initW = colPreviewCanvas.clientWidth || 160;
+    const initH = colPreviewCanvas.clientHeight || 210;
     colPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    colPreviewRenderer.setSize(colPreviewCanvas.clientWidth || 220, colPreviewCanvas.clientHeight || 220, false);
+    colPreviewRenderer.setSize(initW, initH, false);
 
     colPreviewScene = new THREE.Scene();
-    colPreviewCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
-    colPreviewCamera.position.set(0, 1.45, 3.6);
+    colPreviewCamera = new THREE.PerspectiveCamera(36, initW / Math.max(1, initH), 0.1, 40);
+    colPreviewCamera.position.set(0, 1.38, 4.1);
     colPreviewCamera.lookAt(0, 0.9, 0);
 
     colPreviewScene.add(new THREE.HemisphereLight(0xfff1d6, 0x3b334f, 1.4));
@@ -2587,11 +2692,12 @@ function syncColPreviewRig(me) {
 
 function renderColPreviewFrame(dt) {
   if (!colPreviewRenderer || !collectionModal || collectionModal.classList.contains("hidden")) return;
-  const w = colPreviewCanvas.clientWidth || 220;
-  const h = colPreviewCanvas.clientHeight || 220;
-  if (colPreviewCanvas.width !== w || colPreviewCanvas.height !== h) {
+  const w = colPreviewCanvas.clientWidth || 160;
+  const h = colPreviewCanvas.clientHeight || 210;
+  const targetAspect = w / Math.max(1, h);
+  if (Math.abs(colPreviewCamera.aspect - targetAspect) > 0.01) {
     colPreviewRenderer.setSize(w, h, false);
-    colPreviewCamera.aspect = w / Math.max(1, h);
+    colPreviewCamera.aspect = targetAspect;
     colPreviewCamera.updateProjectionMatrix();
   }
   if (!colPreviewDragging) colPreviewYaw += dt * 0.65;
@@ -2740,91 +2846,30 @@ function renderCollectionModal() {
 
   colTabContent.innerHTML = "";
 
-  if (activeColTab === "inventory") {
-    const t1 = document.createElement("div");
-    t1.className = "col-section-title";
-    t1.textContent = `Senjata ${hero.label} (Saat ini +${me.weaponUpgrade || 0})`;
-    colTabContent.appendChild(t1);
+  // Authentic RPG Paper-Doll + 64x64 Icon Slot Grid for Perlengkapan & Kostum tabs!
+  const handledByPaperDoll = renderPaperDollAndBag({
+    tab: activeColTab,
+    me,
+    room,
+    hero,
+    ARMOR_SETS,
+    RARITY_META,
+    COSMETIC_CLOAKS,
+    ACHIEVEMENTS,
+    MAX_UPGRADE_LEVEL,
+    SVG_ICONS,
+    shards,
+    unlockedCosmetics,
+    achievements,
+    getAppearancesForRole,
+    getUpgradeCost,
+    colTabContent,
+    paperDollLeftEl: pdSlotsLeft,
+    paperDollRightEl: pdSlotsRight,
+  });
 
-    const wGrid = document.createElement("div");
-    wGrid.className = "col-grid";
-    hero.weapons.forEach((w) => {
-      const isEq = me.weaponId === w.id;
-      const rMeta = RARITY_META[w.rarity] || RARITY_META.biasa;
-      const upLv = isEq ? me.weaponUpgrade || 0 : 0;
-      const cost = getUpgradeCost(upLv);
-      const card = document.createElement("div");
-      card.className = "col-card" + (isEq ? " equipped" : "");
-      card.innerHTML = `
-        <div class="col-card-head">
-          <div class="col-card-name">${SVG_ICONS.sword}<span>${w.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
-          <span class="col-rarity ${w.rarity || "biasa"}">${rMeta.label}</span>
-        </div>
-        <div class="col-card-desc">${w.desc}</div>
-        <div class="col-card-src">${w.source || "Kuil Kuno"}</div>
-        <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isEq ? "active-state" : "primary"}" data-equip-w="${w.id}">${isEq ? `${SVG_ICONS.check} Dipakai` : "Pakai"}</button>
-          ${
-            isEq
-              ? `<button type="button" class="col-act-btn primary" data-up-w="${w.id}" ${
-                  upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
-                }>${upLv >= MAX_UPGRADE_LEVEL ? "Maks +5" : `${SVG_ICONS.anvil} +${upLv + 1} (${cost})`}</button>`
-              : ""
-          }
-        </div>
-      `;
-      wGrid.appendChild(card);
-    });
-    colTabContent.appendChild(wGrid);
-
-    const t2 = document.createElement("div");
-    t2.className = "col-section-title";
-    t2.textContent = `Zirah & Jubah (Saat ini +${me.armorUpgrade || 0})`;
-    colTabContent.appendChild(t2);
-
-    const aGrid = document.createElement("div");
-    aGrid.className = "col-grid";
-    Object.values(ARMOR_SETS).forEach((a) => {
-      const isEq = me.armorId === a.id;
-      const rMeta = RARITY_META[a.rarity] || RARITY_META.biasa;
-      const upLv = isEq ? me.armorUpgrade || 0 : 0;
-      const cost = getUpgradeCost(upLv);
-      const card = document.createElement("div");
-      card.className = "col-card" + (isEq ? " equipped" : "");
-      card.innerHTML = `
-        <div class="col-card-head">
-          <div class="col-card-name">${SVG_ICONS.shield}<span>${a.name}${isEq && upLv > 0 ? ` +${upLv}` : ""}</span></div>
-          <span class="col-rarity ${a.rarity || "biasa"}">${rMeta.label}</span>
-        </div>
-        <div class="col-card-desc">${a.desc}</div>
-        <div class="col-card-src">${a.source || "Kuil Kuno"}</div>
-        <div class="col-card-actions">
-          <button type="button" class="col-act-btn ${isEq ? "active-state" : "primary"}" data-equip-a="${a.id}">${isEq ? `${SVG_ICONS.check} Dipakai` : "Pakai"}</button>
-          ${
-            isEq
-              ? `<button type="button" class="col-act-btn primary" data-up-a="${a.id}" ${
-                  upLv >= MAX_UPGRADE_LEVEL || shards < cost ? "disabled" : ""
-                }>${upLv >= MAX_UPGRADE_LEVEL ? "Maks +5" : `${SVG_ICONS.anvil} +${upLv + 1} (${cost})`}</button>`
-              : ""
-          }
-        </div>
-      `;
-      aGrid.appendChild(card);
-    });
-    colTabContent.appendChild(aGrid);
-
-    colTabContent.querySelectorAll("[data-equip-w]").forEach((b) =>
-      b.addEventListener("click", () => room.send("change_loadout", { weaponId: b.dataset.equipW }))
-    );
-    colTabContent.querySelectorAll("[data-up-w]").forEach((b) =>
-      b.addEventListener("click", () => room.send("upgrade_weapon", { weaponId: b.dataset.upW }))
-    );
-    colTabContent.querySelectorAll("[data-equip-a]").forEach((b) =>
-      b.addEventListener("click", () => room.send("change_loadout", { armorId: b.dataset.equipA }))
-    );
-    colTabContent.querySelectorAll("[data-up-a]").forEach((b) =>
-      b.addEventListener("click", () => room.send("upgrade_armor", { armorId: b.dataset.upA }))
-    );
+  if (handledByPaperDoll) {
+    return;
   } else if (activeColTab === "skills") {
     const tree = getSkillTreeForRole(me.role);
     const branches = [];

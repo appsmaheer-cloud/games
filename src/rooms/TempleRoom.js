@@ -16,6 +16,12 @@ import {
 } from "../physics/HallLayout.js";
 import { store, verifyToken } from "../data/Store.js";
 import {
+  RUNE_FACES,
+  TARGET_BLOCK_FACE,
+  ANCIENT_INSCRIPTIONS,
+  tryFlipRuneBlock,
+} from "./systems/PuzzleBlockFlipSystem.js";
+import {
   CORE_ROLES,
   HERO_ROSTER,
   APPEARANCES,
@@ -335,6 +341,17 @@ export class TempleRoom extends Room {
 
     this.onMessage("campfire_gratitude", (client, data) => {
       this.handleCampfireGratitude(client.sessionId, data?.message);
+    });
+
+    // Legacy of Kain 90° Rune Block Flip & Illustrated Ancient Inscription Reader
+    this.onMessage("flip_block", (client) => {
+      tryFlipRuneBlock(this, client.sessionId, PUZZLE_POS, setKinematicPos);
+    });
+
+    this.onMessage("read_inscription", (client, data) => {
+      const ch = Math.max(1, Math.min(5, Number(data?.chapter || this.state.puzzle.chapter || 1)));
+      const entry = ANCIENT_INSCRIPTIONS[ch] || ANCIENT_INSCRIPTIONS[1];
+      client.send("open_inscription", entry);
     });
 
     this.onMessage("cycle_item", (client) => {
@@ -2726,12 +2743,23 @@ export class TempleRoom extends Room {
         pz[xKey] = plate.x;
         pz[zKey] = plate.z;
         setKinematicPos(body, pz[xKey], centerY, pz[zKey]);
-        pz[solvedKey] = true;
-        this.broadcast("combat_event", {
-          type: "puzzle_solved",
-          puzzle: solvedKey,
-          text: solvedText,
-        });
+        if (solvedKey === "blockSolved" && !this.isEphemeralTestRoom && pz.blockFace !== TARGET_BLOCK_FACE) {
+          if (phys.pushNoticeCooldown <= 0) {
+            phys.pushNoticeCooldown = 2.2;
+            const face = RUNE_FACES[pz.blockFace || 0];
+            phys.client?.send("puzzle_notice", {
+              text: `Balok sudah di Pelat Kiri (Sisi atas: ${face.symbol} ${face.name}). Tekan [Balik Balok 90°] sampai ☀ SURYA menghadap atas!`,
+            });
+          }
+        } else {
+          if (solvedKey === "blockSolved") pz.blockFace = TARGET_BLOCK_FACE;
+          pz[solvedKey] = true;
+          this.broadcast("combat_event", {
+            type: "puzzle_solved",
+            puzzle: solvedKey,
+            text: solvedText,
+          });
+        }
       }
     });
   }
@@ -3041,16 +3069,28 @@ export class TempleRoom extends Room {
         this.tryTriggerCoopSkill(sessionId, player, phys);
       }
 
-      // Snappy Zero-Delay 3-Hit Combo!
+      // Fluid Full-Followthrough 3-Hit Action Combo (with Steering & Forward Lunge!)
+      const hasMoveDir = Math.hypot(inp.mx, inp.mz) > 0.08;
       if (inp.attackQueued && phys.standupTimer <= 0 && phys.coopTimer <= 0) {
         inp.attackQueued = false;
-        if (phys.attackTimer <= 0) {
+        if (phys.attackTimer <= 0.1) {
+          if (hasMoveDir) player.yaw = Math.atan2(inp.mx, inp.mz);
           phys.comboStep = phys.comboWindowTimer > 0 ? (phys.comboStep % 3) + 1 : 1;
           player.comboStep = phys.comboStep;
-          phys.attackTimer = phys.comboStep === 3 ? 0.36 : 0.28;
-          phys.attackWindupTimer = 0.035; // Near-instant strike!
+          phys.attackTimer = phys.comboStep === 3 ? 0.52 : phys.comboStep === 2 ? 0.42 : 0.4;
+          phys.attackWindupTimer = 0.055;
           phys.attackStruck = false;
-          phys.comboWindowTimer = 0.9;
+          phys.comboWindowTimer = 1.05;
+          this.broadcast("combat_event", {
+            type: "player_slash",
+            playerId: sessionId,
+            role: player.role,
+            comboStep: phys.comboStep,
+            x: player.x,
+            y: player.y,
+            z: player.z,
+            yaw: player.yaw,
+          });
         } else if (phys.comboStep < 3) {
           phys.queuedNextCombo = true;
         }
@@ -3067,14 +3107,25 @@ export class TempleRoom extends Room {
             this.performPlayerStrike(sessionId, player, phys);
           }
         }
-        if (phys.attackTimer === 0 && phys.queuedNextCombo) {
+        if (phys.attackTimer <= 0.04 && phys.queuedNextCombo) {
           phys.queuedNextCombo = false;
+          if (hasMoveDir) player.yaw = Math.atan2(inp.mx, inp.mz);
           phys.comboStep = Math.min(3, phys.comboStep + 1);
           player.comboStep = phys.comboStep;
-          phys.attackTimer = phys.comboStep === 3 ? 0.36 : 0.28;
-          phys.attackWindupTimer = 0.035;
+          phys.attackTimer = phys.comboStep === 3 ? 0.52 : 0.42;
+          phys.attackWindupTimer = 0.055;
           phys.attackStruck = false;
-          phys.comboWindowTimer = 0.9;
+          phys.comboWindowTimer = 1.05;
+          this.broadcast("combat_event", {
+            type: "player_slash",
+            playerId: sessionId,
+            role: player.role,
+            comboStep: phys.comboStep,
+            x: player.x,
+            y: player.y,
+            z: player.z,
+            yaw: player.yaw,
+          });
         }
       }
 
@@ -3113,9 +3164,10 @@ export class TempleRoom extends Room {
       phys.vx = approach(phys.vx, targetVx, rate * clampedDt);
       phys.vz = approach(phys.vz, targetVz, rate * clampedDt);
 
-      if (phys.attackTimer > 0.16 && !hasInput) {
-        phys.vx = Math.sin(player.yaw) * 2.4;
-        phys.vz = Math.cos(player.yaw) * 2.4;
+      if (phys.attackTimer > 0.2) {
+        const lungeSpd = phys.comboStep === 3 ? 3.8 : 3.1;
+        phys.vx = hasInput ? phys.vx * 0.55 + Math.sin(player.yaw) * lungeSpd * 0.55 : Math.sin(player.yaw) * lungeSpd;
+        phys.vz = hasInput ? phys.vz * 0.55 + Math.cos(player.yaw) * lungeSpd * 0.55 : Math.cos(player.yaw) * lungeSpd;
       }
 
       if (inp.jumpQueued && phys.wasGrounded && phys.standupTimer <= 0) {

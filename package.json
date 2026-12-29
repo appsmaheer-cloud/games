@@ -17,7 +17,8 @@
     "test:langkah5": "node test/test_langkah5_koleksi.mjs",
     "test:langkah6": "node test/test_langkah6_simpan.mjs",
     "test:langkah7": "node test/test_langkah7_kastil.mjs",
-    "test:langkah8": "node test/test_langkah8_admin.mjs"
+    "test:langkah8": "node test/test_langkah8_admin.mjs",
+    "test:overhaul": "node test/test_rpg_overhaul.mjs"
   },
   "dependencies": {
     "@colyseus/schema": "^2.0.0",

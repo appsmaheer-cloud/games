@@ -444,31 +444,37 @@ export class CharacterRig {
     const next = this.actions.get(nextAnim);
     next.reset();
     if (nextAnim.startsWith("attack")) {
-      next.time = 0.08;
-      next.timeScale = 1.95;
+      next.time = 0.04;
+      next.timeScale = nextAnim === "attack3" ? 1.28 : 1.38;
     }
     next.enabled = true;
     next.setEffectiveWeight(1);
     if (prev) {
-      const fadeDur = nextAnim.startsWith("attack") ? 0.05 : 0.13;
+      const fadeDur = nextAnim.startsWith("attack") ? 0.08 : 0.15;
       prev.crossFadeTo(next, fadeDur, true);
     }
     next.play();
     this.currentAnim = nextAnim;
   }
 
-  triggerLocalAttackImmediate() {
+  triggerLocalAttackImmediate(steerYaw = null) {
     if (this.downed) return 0;
+    // Prevent mid-swing animation clipping when mashing button; allow smooth chain in final 35% of swing!
+    if (this.localAttackLock > 0.13) return 0;
+    if (typeof steerYaw === "number" && !Number.isNaN(steerYaw)) {
+      this.model.rotation.y = steerYaw;
+      this.serverYaw = steerYaw;
+    }
     this.localCombo = this.localComboReset > 0 ? (this.localCombo % 3) + 1 : 1;
-    this.localComboReset = 0.9;
-    this.localAttackLock = 0.28;
+    this.localComboReset = 1.05;
+    this.localAttackLock = this.localCombo === 3 ? 0.5 : 0.39;
     const key = `attack${this.localCombo}`;
     if (this.currentAnim === key) {
       const act = this.actions.get(key);
       if (act) {
         act.reset();
-        act.time = 0.08;
-        act.timeScale = 1.95;
+        act.time = 0.04;
+        act.timeScale = 1.38;
         act.play();
       }
     } else {
