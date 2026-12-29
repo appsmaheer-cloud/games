@@ -19,7 +19,7 @@ Melanjutkan game 3D co-op di `d:\Mabar\adventure-ayah-anak` (tanpa bangun ulang)
   - Damage kecil seimbang (musuh 6–8 pukulan, pemain 12 kena), kombo, tangkis (*block*), jurus keluarga.
 - [x] **Langkah 5 — KOLEKSI**
   - XP & Level 1–30 (XP dibagi rata seluruh keluarga), pohon jurus (6 jurus per peran), senjata & zirah (Biasa / Langka / Legendaris + upgrade), kosmetik non-stat, buku koleksi & inventaris berikon + pratinjau 3D.
-- [ ] **Langkah 6 — SIMPAN**
+- [x] **Langkah 6 — SIMPAN**
   - Prasasti Cahaya + simpan otomatis, Lanjutkan / Baru / Pilih Bab, 3 slot, kode keluarga + PIN ter-hash (tanpa email), backup, seluruh koleksi tersimpan.
 - [ ] **Langkah 7 — KASTIL TUA**
   - 5 area dalam & luar (durasi 45–60 menit), 5 misi utama, 3 sampingan, 5 teka-teki makin sulit (petunjuk 3 tingkat), Bos, dan api unggun dengan ajakan berterima kasih.

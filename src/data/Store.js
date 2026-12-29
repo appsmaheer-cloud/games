@@ -7,6 +7,7 @@ import { getLevelInfoFromXp } from "../../public/shared/EquipmentCatalog.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, "..", "..", "data");
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
 const DB_FILE = path.join(DATA_DIR, "game_db.json");
 
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
@@ -143,9 +144,11 @@ export function verifyToken(token) {
 class GameStore {
   constructor() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
     this.data = {
-      users: {}, // emailLower -> { email, name, passwordHash, preferredRole, level, xp, highestChapter, chaptersCleared, bossesDefeated, createdAt, updatedAt }
-      roomSaves: {}, // roomCode -> { chapter, courtyardGateOpen, leverLatched, mirrorSolved, bridgeSolved, keypadSolved, sealQuestionsSolved, bossDefeated, updatedAt }
+      users: {}, // legacy email users
+      families: {}, // Langkah 6 (SIMPAN): familyCodeUpper -> { familyCode, familyName, pinHash, slots: {1,2,3}, createdAt, updatedAt }
+      roomSaves: {}, // roomCode -> { chapter, ... }
       questions: DEFAULT_QUESTIONS,
     };
     this.load();
@@ -160,6 +163,7 @@ class GameStore {
       const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
       if (parsed && typeof parsed === "object") {
         this.data.users = parsed.users || {};
+        this.data.families = parsed.families || {};
         this.data.roomSaves = parsed.roomSaves || {};
         this.data.questions =
           Array.isArray(parsed.questions) && parsed.questions.length > 0
@@ -309,6 +313,232 @@ class GameStore {
       exp: Date.now() + 1000 * 60 * 60 * 24 * 14, // 14 days
     });
     return { token, user: this.sanitizeUser(u) };
+  }
+
+  // --- LANGKAH 6 (SIMPAN): KODE KELUARGA + PIN TER-HASH (TANPA EMAIL) + 3 SLOT + BACKUP ---
+  normalizeFamilyCode(code) {
+    return String(code || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "")
+      .slice(0, 16);
+  }
+
+  createDefaultSlot(slotId, chapter = 1) {
+    const ch = Math.max(1, Math.min(6, Math.floor(Number(chapter) || 1)));
+    return {
+      slotId,
+      label: `Slot ${slotId}`,
+      chapter: ch,
+      highestChapter: ch,
+      familyLevel: 1,
+      familyXp: 0,
+      lightShards: 40,
+      unlockedSkillsByRole: { ayah: [], ibu: [], anak: [], kakak: [] },
+      weaponUpgrades: {},
+      armorUpgrades: {},
+      achievements: ["ach_first_step"],
+      unlockedCosmetics: ["aura_default"],
+      preferredAppearances: {},
+      preferredWeapons: {},
+      preferredArmors: {},
+      preferredCosmeticAuras: {},
+      puzzle: {
+        chapter: ch,
+        courtyardGateOpen: ch >= 2,
+        leverLatched: ch >= 3,
+        mirrorSolved: ch >= 3,
+        bridgeSolved: ch >= 4,
+        keypadSolved: ch >= 5,
+        sealSolvedCount: ch >= 6 ? 2 : 0,
+        bossDoorOpen: ch >= 6,
+        bossDefeated: false,
+      },
+      savedVia: "Baru",
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  registerFamily({ familyCode, pin, familyName = "" }) {
+    const code = this.normalizeFamilyCode(familyCode);
+    if (code.length < 3) {
+      throw new Error("Kode Keluarga minimal 3 huruf/angka (contoh: KELUARGA01)");
+    }
+    const pinStr = String(pin || "").trim();
+    if (!/^\d{4,8}$/.test(pinStr)) {
+      throw new Error("PIN Keluarga harus berupa 4–8 angka (contoh: 1234)");
+    }
+    if (this.data.families[code]) {
+      throw new Error("Kode Keluarga sudah terdaftar, silakan pilih Masuk.");
+    }
+    const cleanName = String(familyName || `Keluarga ${code}`).trim().slice(0, 24) || `Keluarga ${code}`;
+    const fam = {
+      familyCode: code,
+      familyName: cleanName,
+      pinHash: hashPassword(pinStr),
+      slots: {
+        "1": this.createDefaultSlot(1, 1),
+        "2": null,
+        "3": null,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.families[code] = fam;
+    this.save();
+    this.writeFamilyBackupFile(code);
+    return this.buildFamilyAuthResponse(fam);
+  }
+
+  loginFamily({ familyCode, pin }) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    if (!fam || !verifyPassword(String(pin || "").trim(), fam.pinHash)) {
+      throw new Error("Kode Keluarga atau PIN belum sesuai");
+    }
+    return this.buildFamilyAuthResponse(fam);
+  }
+
+  sanitizeFamily(fam) {
+    if (!fam) return null;
+    return {
+      familyCode: fam.familyCode,
+      familyName: fam.familyName,
+      slots: {
+        "1": fam.slots?.["1"] || null,
+        "2": fam.slots?.["2"] || null,
+        "3": fam.slots?.["3"] || null,
+      },
+      createdAt: fam.createdAt,
+      updatedAt: fam.updatedAt,
+    };
+  }
+
+  buildFamilyAuthResponse(fam) {
+    const token = signToken({
+      kind: "family",
+      familyCode: fam.familyCode,
+      exp: Date.now() + 1000 * 60 * 60 * 24 * 30, // 30 days
+    });
+    return { token, family: this.sanitizeFamily(fam) };
+  }
+
+  getFamilyProfile(familyCode) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    return fam ? this.sanitizeFamily(fam) : null;
+  }
+
+  getFamilySlot(familyCode, slotId = 1) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const key = ["1", "2", "3"].includes(String(slotId)) ? String(slotId) : "1";
+    const fam = this.data.families[code];
+    if (!fam) return null;
+    return fam.slots?.[key] || null;
+  }
+
+  startNewFamilySlot(familyCode, slotId = 1, chapter = 1) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const key = ["1", "2", "3"].includes(String(slotId)) ? String(slotId) : "1";
+    const fam = this.data.families[code];
+    if (!fam) throw new Error("Keluarga tidak ditemukan");
+    if (fam.slots?.[key]) {
+      this.writeFamilyBackupFile(code, `pre_reset_slot${key}`);
+    }
+    fam.slots = fam.slots || { "1": null, "2": null, "3": null };
+    fam.slots[key] = this.createDefaultSlot(Number(key), chapter);
+    fam.updatedAt = new Date().toISOString();
+    this.save();
+    this.writeFamilyBackupFile(code);
+    return fam.slots[key];
+  }
+
+  saveFamilySlot(familyCode, slotId = 1, snapshot = {}, savedVia = "Otomatis") {
+    const code = this.normalizeFamilyCode(familyCode);
+    const key = ["1", "2", "3"].includes(String(slotId)) ? String(slotId) : "1";
+    const fam = this.data.families[code];
+    if (!fam) return null;
+    fam.slots = fam.slots || { "1": null, "2": null, "3": null };
+    const prev = fam.slots[key] || this.createDefaultSlot(Number(key), 1);
+    const nextChapter = Math.max(1, Math.min(6, Number(snapshot.chapter || prev.chapter || 1)));
+    const merged = {
+      ...prev,
+      ...snapshot,
+      slotId: Number(key),
+      chapter: nextChapter,
+      highestChapter: Math.max(prev.highestChapter || 1, nextChapter, Number(snapshot.highestChapter || 1)),
+      familyXp: Math.max(0, Number(snapshot.familyXp ?? prev.familyXp ?? 0)),
+      familyLevel: getLevelInfoFromXp(snapshot.familyXp ?? prev.familyXp ?? 0).level,
+      lightShards: Math.max(0, Number(snapshot.lightShards ?? prev.lightShards ?? 40)),
+      unlockedSkillsByRole: {
+        ...(prev.unlockedSkillsByRole || {}),
+        ...(snapshot.unlockedSkillsByRole || {}),
+      },
+      weaponUpgrades: { ...(prev.weaponUpgrades || {}), ...(snapshot.weaponUpgrades || {}) },
+      armorUpgrades: { ...(prev.armorUpgrades || {}), ...(snapshot.armorUpgrades || {}) },
+      achievements: Array.from(new Set([...(prev.achievements || ["ach_first_step"]), ...(snapshot.achievements || [])])),
+      unlockedCosmetics: Array.from(new Set([...(prev.unlockedCosmetics || ["aura_default"]), ...(snapshot.unlockedCosmetics || [])])),
+      puzzle: { ...(prev.puzzle || {}), ...(snapshot.puzzle || {}), chapter: nextChapter },
+      savedVia,
+      updatedAt: new Date().toISOString(),
+    };
+    fam.slots[key] = merged;
+    fam.updatedAt = merged.updatedAt;
+    this.save();
+    this.writeFamilyBackupFile(code);
+    return merged;
+  }
+
+  writeFamilyBackupFile(familyCode, tag = "latest") {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    if (!fam) return null;
+    try {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      const payload = {
+        format: "laskar-birrul-walidain-backup-v1",
+        exportedAt: new Date().toISOString(),
+        family: this.sanitizeFamily(fam),
+      };
+      const file = path.join(BACKUP_DIR, `${code}_${tag}.json`);
+      fs.writeFileSync(file, JSON.stringify(payload, null, 2), "utf8");
+      return file;
+    } catch (err) {
+      console.warn("Backup write warning:", err.message);
+      return null;
+    }
+  }
+
+  exportFamilyBackup(familyCode) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    if (!fam) throw new Error("Keluarga tidak ditemukan");
+    this.writeFamilyBackupFile(code, "latest");
+    return {
+      format: "laskar-birrul-walidain-backup-v1",
+      exportedAt: new Date().toISOString(),
+      family: this.sanitizeFamily(fam),
+    };
+  }
+
+  restoreFamilyBackup(familyCode, backupObj) {
+    const code = this.normalizeFamilyCode(familyCode);
+    const fam = this.data.families[code];
+    if (!fam) throw new Error("Keluarga tidak ditemukan");
+    const slots = backupObj?.family?.slots || backupObj?.slots;
+    if (!slots || typeof slots !== "object") {
+      throw new Error("Format file backup tidak valid");
+    }
+    this.writeFamilyBackupFile(code, "pre_restore");
+    for (const k of ["1", "2", "3"]) {
+      if (slots[k] && typeof slots[k] === "object") {
+        fam.slots[k] = { ...this.createDefaultSlot(Number(k), 1), ...slots[k], slotId: Number(k) };
+      }
+    }
+    fam.updatedAt = new Date().toISOString();
+    this.save();
+    this.writeFamilyBackupFile(code, "latest");
+    return this.sanitizeFamily(fam);
   }
 
   // --- ROOM CAMPAIGN PROGRESS PERSISTENCE ---

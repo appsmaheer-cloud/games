@@ -1473,6 +1473,7 @@ html, body {
 /* Compact Non-Overlapping Mobile Landscape HUD */
 @media (max-width: 920px), (max-height: 460px) {
   .fps-pill,
+  #hud-family-lv,
   #btn-heal-hud,
   #btn-mobile-mode,
   #btn-camera-reset,
@@ -2022,6 +2023,60 @@ html, body {
   .skill-node-title { font-size: 11px; }
   .skill-node-desc { font-size: 10px; }
 }
+
+/* Langkah 6 (SIMPAN): 3 Save Slots + Lanjutkan / Baru / Pilih Bab + Backup */
+.cs-save-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cs-slot-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cs-slot-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 20, 28, 0.72);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-slot-btn.selected {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fef08a;
+}
+
+.cs-save-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cs-mini-select, .cs-mini-btn {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 20, 28, 0.85);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-mini-btn:hover { border-color: #fbbf24; color: #fef08a; }
 
 @media (max-width: 760px) {
   .wm-body { grid-template-columns: 1fr; }

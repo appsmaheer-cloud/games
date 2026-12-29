@@ -73,34 +73,34 @@
 
     <aside class="lobby-panel auth-panel">
       <div class="portal-head">
-        <h2 class="portal-title">Mulai Ekspedisi</h2>
-        <p class="portal-sub">Simpan level, trofi bos, dan progres bab keluargamu</p>
+        <h2 class="portal-title">Portal Keluarga</h2>
+        <p class="portal-sub">Masuk ramah anak dengan Kode Keluarga &amp; PIN (tanpa email) · 3 Slot Simpanan</p>
       </div>
 
       <div class="auth-tabs">
-        <button id="tab-login" type="button" class="auth-tab active">Masuk Akun</button>
-        <button id="tab-register" type="button" class="auth-tab">Daftar via Email</button>
+        <button id="tab-login" type="button" class="auth-tab active">Masuk Keluarga</button>
+        <button id="tab-register" type="button" class="auth-tab">Buat Kode Baru</button>
       </div>
 
       <form id="auth-form">
         <div id="row-reg-name" class="field-row hidden">
-          <label class="field-label" for="auth-name">Nama Panggilan Keluarga</label>
-          <input id="auth-name" class="text-input" type="text" maxlength="18" placeholder="Contoh: Ayah Budi / Raka" />
+          <label class="field-label" for="auth-name">Nama Keluarga</label>
+          <input id="auth-name" class="text-input" type="text" maxlength="24" placeholder="Contoh: Keluarga Budi" />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-email">Alamat Email</label>
-          <input id="auth-email" class="text-input" type="email" placeholder="nama@keluarga.id" required />
+          <label class="field-label" for="auth-email">Kode Keluarga</label>
+          <input id="auth-email" class="text-input" type="text" maxlength="16" placeholder="Contoh: KELUARGA01" required />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-password">Password</label>
-          <input id="auth-password" class="text-input" type="password" placeholder="Minimal 4 karakter" required />
+          <label class="field-label" for="auth-password">PIN Keluarga (4–8 Angka)</label>
+          <input id="auth-password" class="text-input" type="password" inputmode="numeric" maxlength="8" placeholder="Contoh: 1234" required />
         </div>
 
         <div id="auth-status" class="lobby-status"></div>
 
-        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D</button>
+        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Slot Simpanan</button>
       </form>
 
       <div class="guest-divider"><span>atau ingin langsung mencoba</span></div>
@@ -157,6 +157,28 @@
       </div>
 
       <div class="cs-appearance-row" id="cs-appearance-row"></div>
+
+      <!-- Langkah 6 (SIMPAN): 3 Slot Simpanan + Lanjutkan / Baru / Pilih Bab + Backup -->
+      <div class="cs-save-strip" id="cs-save-strip">
+        <div class="cs-slot-tabs" id="cs-slot-tabs">
+          <button type="button" class="cs-slot-btn selected" data-slot="1">Slot 1 · Bab 1</button>
+          <button type="button" class="cs-slot-btn" data-slot="2">Slot 2 · Kosong</button>
+          <button type="button" class="cs-slot-btn" data-slot="3">Slot 3 · Kosong</button>
+        </div>
+        <div class="cs-save-controls">
+          <select id="select-chapter" class="cs-mini-select" title="Pilih Bab untuk mulai">
+            <option value="">Lanjutkan Progres</option>
+            <option value="1">Pilih Bab 1: Gerbang</option>
+            <option value="2">Pilih Bab 2: Aula Pilar</option>
+            <option value="3">Pilih Bab 3: Jurang Bayang</option>
+            <option value="4">Pilih Bab 4: Segel Angka</option>
+            <option value="5">Pilih Bab 5: Segel Ilmu</option>
+            <option value="6">Pilih Bab 6: Singgasana Bos</option>
+          </select>
+          <button id="btn-slot-new" class="cs-mini-btn" type="button" title="Mulai baru di slot ini">Baru</button>
+          <button id="btn-backup-export" class="cs-mini-btn" type="button" title="Unduh Backup JSON seluruh slot &amp; koleksi">Backup</button>
+        </div>
+      </div>
 
       <div class="cs-join-row">
         <div class="cs-room-box">
@@ -231,7 +253,8 @@
         <button id="btn-fullscreen" class="hud-btn" type="button" title="Layar Penuh">⛶</button>
         <button id="btn-cam-reset" class="hud-btn" type="button" title="Pusatkan Kamera 360°">🎥</button>
         <button id="btn-sound" class="hud-btn active" type="button" title="Suara &amp; Musik">🔊</button>
-        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Buku Koleksi, Inventaris &amp; Pohon Jurus (I)">🎒 Koleksi [I]</button>
+        <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">🎒 Koleksi [I]</button>
+        <button id="btn-save-shrine" class="hud-btn" type="button" title="Simpan di Prasasti Cahaya (P)">Prasasti [P]</button>
         <button id="btn-arena" class="hud-btn" type="button" title="Mulai Gelombang 4-6-8 &amp; Duel Bos">⚔️</button>
         <button id="btn-heal" class="hud-btn btn-heal hidden" type="button" title="Sembuhkan Keluarga (H)">✚ Sembuh</button>
         <button id="btn-shadow" class="hud-btn btn-shadow hidden" type="button">Bayang</button>

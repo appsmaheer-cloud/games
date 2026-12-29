@@ -204,6 +204,49 @@ export async function buildPuzzleZone(scene) {
     drumPlateGroup.position.set(5.6, 0.02, 13.6);
     area1Group.add(drumPlateGroup);
 
+    // Langkah 6 (SIMPAN): Prasasti Cahaya 3D Save Shrine in Courtyard (x: -7.6, z: 21.8, clear of Character Select)
+    const shrineGroup = new THREE.Group();
+    shrineGroup.position.set(-7.6, 0.02, 21.8);
+    const steleBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.68, 0.85, 0.24, 16),
+      new THREE.MeshStandardMaterial({ color: 0x5c5569, roughness: 0.7, metalness: 0.15 })
+    );
+    steleBase.position.y = 0.12;
+    steleBase.receiveShadow = true;
+    shrineGroup.add(steleBase);
+
+    const stelePillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 1.55, 0.34),
+      new THREE.MeshStandardMaterial({ color: 0x70687d, roughness: 0.62, metalness: 0.18 })
+    );
+    stelePillar.position.y = 1.0;
+    stelePillar.castShadow = true;
+    stelePillar.receiveShadow = true;
+    shrineGroup.add(stelePillar);
+
+    const shrineCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.28, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xfde68a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+        metalness: 0.3,
+      })
+    );
+    shrineCrystal.position.y = 2.22;
+    shrineGroup.add(shrineCrystal);
+    shrineGroup.userData.crystal = shrineCrystal;
+
+    const shrineRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1.16, 28).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    shrineRing.position.y = 0.06;
+    shrineGroup.add(shrineRing);
+    area1Group.add(shrineGroup);
+    area1Group.userData.saveShrine = shrineGroup;
+
     loadedAreas.add(1);
     if (lastSyncedPz) syncPuzzleState(lastSyncedPz);
   }
@@ -639,6 +682,11 @@ export async function buildPuzzleZone(scene) {
   function update(dt, elapsed) {
     if (blockGroup && area1Group.visible) {
       blockGroup.position.lerp(targetBlockPos, 1 - Math.exp(-16 * dt));
+    }
+    const shrine = area1Group.userData.saveShrine;
+    if (shrine?.userData?.crystal && area1Group.visible) {
+      shrine.userData.crystal.rotation.y = elapsed * 1.3;
+      shrine.userData.crystal.position.y = 2.22 + Math.sin(elapsed * 2.4) * 0.1;
     }
     if (drumGroup && drumModel && area1Group.visible) {
       const prevDrumZ = drumGroup.position.z;

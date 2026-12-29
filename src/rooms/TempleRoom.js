@@ -189,6 +189,15 @@ export class TempleRoom extends Room {
     this.familyCosmetics = new Set(["aura_default"]);
     this.weaponUpgrades = {};
     this.armorUpgrades = {};
+    this.unlockedSkillsByRole = { ayah: [], ibu: [], anak: [], kakak: [] };
+    this.activeFamilyCode = null;
+    this.activeSlotId = ["1", "2", "3"].includes(String(options?.slotId)) ? Number(options.slotId) : 1;
+    if (options?.familyToken) {
+      const famTok = verifyToken(String(options.familyToken));
+      if (famTok?.kind === "family" && famTok.familyCode) {
+        this.activeFamilyCode = famTok.familyCode;
+      }
+    }
     liveRooms.set(this.roomId, this);
 
     this.state.puzzle.lightDigit = 4;
@@ -218,7 +227,7 @@ export class TempleRoom extends Room {
 
     this.buildStaticWorld();
     this.buildDynamicPuzzleBodies();
-    this.restoreSavedProgressIfAny(options?.freshStart);
+    this.restoreSavedProgressIfAny(options?.freshStart, options?.startChapter);
     if (!this.state.puzzle.courtyardGateOpen) {
       this.spawnZoneEnemies("courtyard");
     } else if (!this.state.puzzle.bridgeSolved) {
@@ -312,6 +321,11 @@ export class TempleRoom extends Room {
 
     this.onMessage("equip_cosmetic", (client, data) => {
       this.handleEquipCosmetic(client.sessionId, data?.cosmeticAuraId);
+    });
+
+    // Langkah 6 (SIMPAN): Prasasti Cahaya (Save Shrine + Backup + Full Collections)
+    this.onMessage("save_shrine", (client) => {
+      this.handleSaveShrine(client.sessionId);
     });
 
     this.onMessage("cycle_item", (client) => {
@@ -517,9 +531,42 @@ export class TempleRoom extends Room {
     this.setSimulationInterval((dtMs) => this.stepSimulation(dtMs / 1000), 1000 / 60);
   }
 
-  restoreSavedProgressIfAny(freshStart = false) {
-    if (freshStart || this.isEphemeralTestRoom) return;
-    const saved = store.getRoomSave(this.state.roomCode);
+  restoreSavedProgressIfAny(freshStart = false, startChapter = null) {
+    let saved = null;
+    if (this.activeFamilyCode) {
+      let slot = freshStart
+        ? store.startNewFamilySlot(this.activeFamilyCode, this.activeSlotId, startChapter || 1)
+        : store.getFamilySlot(this.activeFamilyCode, this.activeSlotId);
+      if (!slot) {
+        slot = store.startNewFamilySlot(this.activeFamilyCode, this.activeSlotId, startChapter || 1);
+      }
+      this.loadedFamilySlot = slot;
+      this.state.familyXp = slot.familyXp || 0;
+      this.state.familyLevel = getLevelInfoFromXp(this.state.familyXp).level;
+      this.state.lightShards = typeof slot.lightShards === "number" ? slot.lightShards : 40;
+      this.weaponUpgrades = { ...(slot.weaponUpgrades || {}) };
+      this.armorUpgrades = { ...(slot.armorUpgrades || {}) };
+      this.unlockedSkillsByRole = {
+        ayah: [...(slot.unlockedSkillsByRole?.ayah || [])],
+        ibu: [...(slot.unlockedSkillsByRole?.ibu || [])],
+        anak: [...(slot.unlockedSkillsByRole?.anak || [])],
+        kakak: [...(slot.unlockedSkillsByRole?.kakak || [])],
+      };
+      this.familyAchievements = new Set(slot.achievements || ["ach_first_step"]);
+      this.familyCosmetics = new Set(slot.unlockedCosmetics || ["aura_default"]);
+      this.state.achievementsJson = JSON.stringify(Array.from(this.familyAchievements));
+      this.state.unlockedCosmeticsJson = JSON.stringify(Array.from(this.familyCosmetics));
+      saved = startChapter
+        ? { chapter: Math.max(1, Math.min(6, Number(startChapter) || 1)) }
+        : slot.puzzle || { chapter: slot.chapter || 1 };
+    } else if (!freshStart && !this.isEphemeralTestRoom) {
+      saved = store.getRoomSave(this.state.roomCode);
+      if (startChapter) {
+        saved = { ...(saved || {}), chapter: Math.max(1, Math.min(6, Number(startChapter) || 1)) };
+      }
+    } else if (startChapter && !this.isEphemeralTestRoom) {
+      saved = { chapter: Math.max(1, Math.min(6, Number(startChapter) || 1)) };
+    }
     if (!saved) return;
     const pz = this.state.puzzle;
     if (saved.courtyardGateOpen || saved.chapter >= 2) {
@@ -578,6 +625,93 @@ export class TempleRoom extends Room {
     return 1;
   }
 
+  saveToActiveFamilySlot(savedVia = "Otomatis") {
+    if (!this.activeFamilyCode) return null;
+    const pz = this.state.puzzle;
+    const preferredAppearances = {};
+    const preferredWeapons = {};
+    const preferredArmors = {};
+    const preferredCosmeticAuras = {};
+    this.state.players.forEach((p, sid) => {
+      const phys = this.bodies.get(sid);
+      if (phys && Array.isArray(phys.unlockedSkills)) {
+        this.unlockedSkillsByRole[p.role] = [...new Set(phys.unlockedSkills)];
+      }
+      preferredAppearances[p.role] = p.appearanceId;
+      preferredWeapons[p.role] = p.weaponId;
+      preferredArmors[p.role] = p.armorId;
+      preferredCosmeticAuras[p.role] = p.cosmeticAuraId;
+    });
+    return store.saveFamilySlot(
+      this.activeFamilyCode,
+      this.activeSlotId,
+      {
+        chapter: pz.chapter || 1,
+        familyXp: this.state.familyXp || 0,
+        lightShards: this.state.lightShards ?? 40,
+        unlockedSkillsByRole: this.unlockedSkillsByRole,
+        weaponUpgrades: this.weaponUpgrades,
+        armorUpgrades: this.armorUpgrades,
+        achievements: Array.from(this.familyAchievements),
+        unlockedCosmetics: Array.from(this.familyCosmetics),
+        preferredAppearances,
+        preferredWeapons,
+        preferredArmors,
+        preferredCosmeticAuras,
+        puzzle: {
+          chapter: pz.chapter || 1,
+          courtyardGateOpen: pz.courtyardGateOpen,
+          leverLatched: pz.leverLatched,
+          mirrorSolved: pz.mirrorSolved,
+          bridgeSolved: pz.bridgeSolved,
+          keypadSolved: pz.keypadSolved,
+          sealSolvedCount: pz.sealSolvedCount,
+          bossDoorOpen: pz.bossDoorOpen,
+          bossDefeated: pz.bossDefeated,
+        },
+      },
+      savedVia
+    );
+  }
+
+  handleSaveShrine(sessionId) {
+    const player = this.state.players.get(sessionId);
+    if (!player) return;
+    const pz = this.state.puzzle;
+    pz.chapter = this.computeChapter();
+    // Always also persist room save + family slot if logged in
+    if (!this.isEphemeralTestRoom) {
+      store.saveRoomProgress(this.state.roomCode, {
+        chapter: pz.chapter,
+        courtyardGateOpen: pz.courtyardGateOpen,
+        leverLatched: pz.leverLatched,
+        mirrorSolved: pz.mirrorSolved,
+        bridgeSolved: pz.bridgeSolved,
+        keypadSolved: pz.keypadSolved,
+        sealSolvedCount: pz.sealSolvedCount,
+        bossDoorOpen: pz.bossDoorOpen,
+        bossDefeated: pz.bossDefeated,
+      });
+    }
+    const savedSlot = this.saveToActiveFamilySlot("Prasasti Cahaya");
+    // Restore family HP at Prasasti Cahaya (classic RPG save shrine!)
+    this.state.players.forEach((p) => {
+      if (!p.downed) p.hp = p.maxHp;
+    });
+    this.broadcast("shrine_saved", {
+      by: player.name,
+      slotId: this.activeSlotId,
+      familyCode: this.activeFamilyCode || this.state.roomCode,
+      chapter: pz.chapter,
+      familyLevel: this.state.familyLevel || 1,
+      lightShards: this.state.lightShards ?? 40,
+      savedAt: savedSlot?.updatedAt || new Date().toISOString(),
+      text: this.activeFamilyCode
+        ? `Prasasti Cahaya: Progres Bab ${pz.chapter} & seluruh koleksi tersimpan di Slot ${this.activeSlotId} (${this.activeFamilyCode})!`
+        : `Prasasti Cahaya: Progres Bab ${pz.chapter} tersimpan & HP keluarga pulih penuh!`,
+    });
+  }
+
   syncFamilyProgressionToAllPlayers() {
     const info = getLevelInfoFromXp(this.state.familyXp);
     this.state.familyLevel = info.level;
@@ -612,6 +746,9 @@ export class TempleRoom extends Room {
         });
       }
     });
+    if (this.activeFamilyCode) {
+      this.saveToActiveFamilySlot("Otomatis");
+    }
   }
 
   awardFamilyXpAndShards(xpGain = 0, shardGain = 0, reason = "", achievementId = null) {
@@ -1847,11 +1984,17 @@ export class TempleRoom extends Room {
       }
     }
 
-    const unlockedSkills = Array.isArray(accountProfile?.unlockedSkills)
-      ? accountProfile.unlockedSkills.filter((id) =>
-          getSkillTreeForRole(role).some((s) => s.id === id)
-        )
+    const slotSkills = Array.isArray(this.unlockedSkillsByRole?.[role])
+      ? this.unlockedSkillsByRole[role]
       : [];
+    const unlockedSkills = Array.from(
+      new Set(
+        [
+          ...slotSkills,
+          ...(Array.isArray(accountProfile?.unlockedSkills) ? accountProfile.unlockedSkills : []),
+        ].filter((id) => getSkillTreeForRole(role).some((s) => s.id === id))
+      )
+    );
     const armorUp = this.armorUpgrades[chosenArmorId] || 0;
     const weaponUp = this.weaponUpgrades[chosenWeapon.id] || 0;
     const famInfo = getLevelInfoFromXp(this.state.familyXp);
@@ -1866,11 +2009,16 @@ export class TempleRoom extends Room {
     player.name = name;
     player.role = role;
     player.isBot = false;
-    player.appearanceId = chosenAppearance.id;
-    player.weaponId = chosenWeapon.id;
-    player.armorId = chosenArmorId;
-    player.cosmeticAuraId = this.familyCosmetics.has(accountProfile?.cosmeticAuraId)
-      ? accountProfile.cosmeticAuraId
+    player.appearanceId =
+      this.loadedFamilySlot?.preferredAppearances?.[role] || chosenAppearance.id;
+    player.weaponId =
+      this.loadedFamilySlot?.preferredWeapons?.[role] || chosenWeapon.id;
+    player.armorId =
+      this.loadedFamilySlot?.preferredArmors?.[role] || chosenArmorId;
+    player.cosmeticAuraId = this.familyCosmetics.has(
+      this.loadedFamilySlot?.preferredCosmeticAuras?.[role] || accountProfile?.cosmeticAuraId
+    )
+      ? this.loadedFamilySlot?.preferredCosmeticAuras?.[role] || accountProfile?.cosmeticAuraId
       : "aura_default";
     player.weaponUpgrade = weaponUp;
     player.armorUpgrade = armorUp;

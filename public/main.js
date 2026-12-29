@@ -195,7 +195,10 @@ selectQuality.value = qualityMode;
 
 let authMode = "login"; // "login" | "register"
 let authToken = localStorage.getItem("aaa_player_token") || "";
+let familyToken = localStorage.getItem("lbw_family_token") || "";
 let currentUser = null;
+let currentFamily = null;
+let selectedSlotId = 1;
 let inCharSelectStage = false;
 
 const ROLE_COLORS = { ayah: "#f59e0b", ibu: "#34d399", anak: "#38bdf8", kakak: "#a78bfa", pemanah: "#a78bfa" };
@@ -794,21 +797,116 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   }
 });
 
-// --- EMAIL AUTHENTICATION FLOW ---
+// --- LANGKAH 6 (SIMPAN): KODE KELUARGA + PIN TER-HASH (TANPA EMAIL) + 3 SLOT + BACKUP ---
+const csSlotBtns = Array.from(document.querySelectorAll(".cs-slot-btn"));
+const selectChapter = document.getElementById("select-chapter");
+const btnSlotNew = document.getElementById("btn-slot-new");
+const btnBackupExport = document.getElementById("btn-backup-export");
+const btnSaveShrine = document.getElementById("btn-save-shrine");
+
 function setAuthTab(mode) {
   authMode = mode;
   tabLogin.classList.toggle("active", mode === "login");
   tabRegister.classList.toggle("active", mode === "register");
   rowRegName.classList.toggle("hidden", mode === "login");
   btnAuthSubmit.textContent =
-    mode === "login" ? "Masuk & Pilih Karakter 3D" : "Daftar Akun & Pilih Karakter 3D";
+    mode === "login" ? "Masuk & Pilih Slot Simpanan" : "Buat Kode Keluarga & Masuk";
   authStatus.textContent = "";
 }
 tabLogin.addEventListener("click", () => setAuthTab("login"));
 tabRegister.addEventListener("click", () => setAuthTab("register"));
 
-async function enter3DCharacterSelect(user) {
-  currentUser = user;
+function renderFamilySlotsUi() {
+  const slots = currentFamily?.slots || {};
+  csSlotBtns.forEach((btn) => {
+    const sid = Number(btn.dataset.slot) || 1;
+    const sData = slots[String(sid)];
+    btn.classList.toggle("selected", sid === selectedSlotId);
+    if (sData) {
+      btn.textContent = `Slot ${sid} · Bab ${sData.chapter || 1} · Lv.${sData.familyLevel || 1}`;
+    } else {
+      btn.textContent = `Slot ${sid} · Kosong`;
+    }
+  });
+  const activeSlot = slots[String(selectedSlotId)];
+  if (currentFamily && csUserMeta) {
+    csUserMeta.textContent = activeSlot
+      ? `Slot ${selectedSlotId} · Lv.${activeSlot.familyLevel || 1} · Bab ${activeSlot.chapter || 1}`
+      : `Slot ${selectedSlotId} · Baru`;
+  }
+}
+
+csSlotBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedSlotId = Number(btn.dataset.slot) || 1;
+    renderFamilySlotsUi();
+  });
+});
+
+btnSlotNew?.addEventListener("click", async () => {
+  if (!familyToken) {
+    if (chkFresh) chkFresh.checked = true;
+    lobbyStatus.textContent = `Slot ${selectedSlotId} siap dimulai dari baru.`;
+    return;
+  }
+  try {
+    const ch = Number(selectChapter?.value) || 1;
+    const res = await fetch("/api/family/slot/new", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + familyToken,
+      },
+      body: JSON.stringify({ slotId: selectedSlotId, chapter: ch }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Gagal membuat slot baru");
+    currentFamily = data.family;
+    renderFamilySlotsUi();
+    lobbyStatus.textContent = `Slot ${selectedSlotId} diatur ulang ke Bab ${ch} (backup lama tersimpan otomatis).`;
+  } catch (err) {
+    lobbyStatus.textContent = err.message;
+  }
+});
+
+btnBackupExport?.addEventListener("click", async () => {
+  if (!familyToken) {
+    lobbyStatus.textContent = "Masuk dengan Kode Keluarga terlebih dahulu untuk mengunduh Backup.";
+    return;
+  }
+  try {
+    const res = await fetch("/api/family/backup", {
+      headers: { Authorization: "Bearer " + familyToken },
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Gagal membuat backup");
+    const blob = new Blob([JSON.stringify(data.backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `backup_${currentFamily?.familyCode || "keluarga"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    lobbyStatus.textContent = "Backup seluruh 3 slot & koleksi berhasil diunduh!";
+  } catch (err) {
+    lobbyStatus.textContent = err.message;
+  }
+});
+
+async function enter3DCharacterSelect(userOrFamily) {
+  if (userOrFamily?.familyCode) {
+    currentFamily = userOrFamily;
+    currentUser = {
+      name: userOrFamily.familyName || userOrFamily.familyCode,
+      email: userOrFamily.familyCode,
+      preferredRole: "ayah",
+      level: userOrFamily.slots?.[String(selectedSlotId)]?.familyLevel || 1,
+      highestChapter: userOrFamily.slots?.[String(selectedSlotId)]?.chapter || 1,
+      lastRoomCode: userOrFamily.familyCode,
+    };
+  } else {
+    currentUser = userOrFamily;
+  }
   attractGroup.visible = false;
   authOverlay.classList.add("hidden");
   charSelectScreen.classList.remove("hidden");
@@ -816,12 +914,15 @@ async function enter3DCharacterSelect(user) {
   build3DCharacterSelectStage();
   stageGroup.visible = true;
 
-  csUserName.textContent = `${user.name} (${user.email})`;
-  csUserMeta.textContent = `Lv.${user.level || 1} · Bab ${user.highestChapter || 1}`;
-  inputName.value = user.name;
+  csUserName.textContent = currentFamily
+    ? `${currentFamily.familyName} (${currentFamily.familyCode})`
+    : `${currentUser.name}`;
+  csUserMeta.textContent = `Lv.${currentUser.level || 1} · Bab ${currentUser.highestChapter || 1}`;
+  inputName.value = currentUser.name;
   inputName.dataset.edited = "1";
-  if (user.lastRoomCode) inputRoom.value = user.lastRoomCode;
-  syncRoleSelection(user.preferredRole || selectedRole, true);
+  if (currentUser.lastRoomCode) inputRoom.value = currentUser.lastRoomCode;
+  renderFamilySlotsUi();
+  syncRoleSelection(currentUser.preferredRole || selectedRole, true);
   refreshLiveRoomsList();
 }
 
@@ -850,25 +951,24 @@ async function refreshLiveRoomsList() {
 
 authForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  authStatus.textContent = "Memproses akun...";
+  authStatus.textContent = "Memverifikasi Kode Keluarga & PIN...";
   btnAuthSubmit.disabled = true;
   try {
-    const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+    const endpoint = authMode === "register" ? "/api/family/register" : "/api/family/login";
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: authEmail.value,
-        password: authPassword.value,
-        name: authName.value,
-        preferredRole: selectedRole,
+        familyCode: authEmail.value,
+        pin: authPassword.value,
+        familyName: authName.value,
       }),
     });
     const data = await res.json();
-    if (!res.ok || !data.ok) throw new Error(data.error || "Gagal memproses akun");
-    authToken = data.token;
-    localStorage.setItem("aaa_player_token", authToken);
-    await enter3DCharacterSelect(data.user);
+    if (!res.ok || !data.ok) throw new Error(data.error || "Gagal memproses Kode Keluarga");
+    familyToken = data.token;
+    localStorage.setItem("lbw_family_token", familyToken);
+    await enter3DCharacterSelect(data.family);
   } catch (err) {
     authStatus.textContent = err.message;
   } finally {
@@ -878,6 +978,9 @@ authForm.addEventListener("submit", async (e) => {
 
 btnLogoutUser.addEventListener("click", () => {
   authToken = "";
+  familyToken = "";
+  currentFamily = null;
+  localStorage.removeItem("lbw_family_token");
   currentUser = null;
   localStorage.removeItem("aaa_player_token");
   inCharSelectStage = false;
@@ -1310,6 +1413,8 @@ window.addEventListener("keydown", (e) => {
     toggleWorldMap();
   } else if (e.code === "KeyI" && !isRepeat) {
     toggleCollectionModal();
+  } else if (e.code === "KeyP" && !isRepeat) {
+    room?.send("save_shrine");
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1765,6 +1870,9 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       appearanceId,
       roomCode: roomCode.trim().toUpperCase() || "KUIL01",
       authToken,
+      familyToken,
+      slotId: selectedSlotId,
+      startChapter: Number(selectChapter?.value) || null,
       freshStart,
     });
 
@@ -1831,6 +1939,11 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       proj.onChange(() => vfx.syncProjectile(proj));
     });
     room.state.projectiles.onRemove((_proj, projId) => vfx.removeProjectile(projId));
+
+    room.onMessage("shrine_saved", (data) => {
+      sfx.playSaveChime();
+      showBanner(data?.text || "Prasasti Cahaya: Progres & koleksi tersimpan!");
+    });
 
     room.onMessage("shadow_secret", (data) => {
       if (data?.shadowDigit != null) localShadowDigit = data.shadowDigit;
@@ -2229,7 +2342,19 @@ async function boot() {
       return;
     }
 
-    // Resume saved email login automatically if token valid!
+    // Resume saved Family Code session automatically if token valid!
+    if (familyToken) {
+      const res = await fetch("/api/family/me", {
+        headers: { Authorization: "Bearer " + familyToken },
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.family) {
+        await enter3DCharacterSelect(data.family);
+        return;
+      }
+    }
+
+    // Legacy fallback: resume saved email login if token valid
     if (authToken) {
       const res = await fetch("/api/auth/me", {
         headers: { Authorization: "Bearer " + authToken },
@@ -2405,6 +2530,7 @@ function toggleCollectionModal(forceState) {
 }
 
 btnCollection?.addEventListener("click", () => toggleCollectionModal());
+btnSaveShrine?.addEventListener("click", () => room?.send("save_shrine"));
 btnColClose?.addEventListener("click", () => toggleCollectionModal(false));
 colTabBtns.forEach((btn) => {
   btn.addEventListener("click", () => {

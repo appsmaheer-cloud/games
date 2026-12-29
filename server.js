@@ -211,7 +211,52 @@ function safeResolve(baseDir, relPath) {
 
 async function handleApi(req, res, pathname) {
   try {
-    // --- PLAYER EMAIL AUTH & PROFILE ---
+    // --- LANGKAH 6 (SIMPAN): KODE KELUARGA + PIN TER-HASH (TANPA EMAIL) + 3 SLOT + BACKUP ---
+    if (pathname === "/api/family/register" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      const result = store.registerFamily(body);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (pathname === "/api/family/login" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      const result = store.loginFamily(body);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (pathname === "/api/family/me" && req.method === "GET") {
+      const payload = getBearerPayload(req, "family");
+      if (!payload) return sendJson(res, 401, { ok: false, error: "Sesi keluarga berakhir" });
+      const family = store.getFamilyProfile(payload.familyCode);
+      if (!family) return sendJson(res, 401, { ok: false, error: "Kode Keluarga tidak ditemukan" });
+      return sendJson(res, 200, { ok: true, family });
+    }
+
+    if (pathname === "/api/family/slot/new" && req.method === "POST") {
+      const payload = getBearerPayload(req, "family");
+      if (!payload) return sendJson(res, 401, { ok: false, error: "Login keluarga diperlukan" });
+      const body = await readJsonBody(req);
+      const slot = store.startNewFamilySlot(payload.familyCode, body?.slotId || 1, body?.chapter || 1);
+      const family = store.getFamilyProfile(payload.familyCode);
+      return sendJson(res, 200, { ok: true, slot, family });
+    }
+
+    if (pathname === "/api/family/backup" && req.method === "GET") {
+      const payload = getBearerPayload(req, "family");
+      if (!payload) return sendJson(res, 401, { ok: false, error: "Login keluarga diperlukan" });
+      const backup = store.exportFamilyBackup(payload.familyCode);
+      return sendJson(res, 200, { ok: true, backup });
+    }
+
+    if (pathname === "/api/family/backup/restore" && req.method === "POST") {
+      const payload = getBearerPayload(req, "family");
+      if (!payload) return sendJson(res, 401, { ok: false, error: "Login keluarga diperlukan" });
+      const body = await readJsonBody(req);
+      const family = store.restoreFamilyBackup(payload.familyCode, body?.backup || body);
+      return sendJson(res, 200, { ok: true, family });
+    }
+
+    // --- LEGACY PLAYER EMAIL AUTH & PROFILE (backward compatibility) ---
     if (pathname === "/api/auth/register" && req.method === "POST") {
       const body = await readJsonBody(req);
       const result = store.registerUser(body);
