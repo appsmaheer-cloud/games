@@ -11,8 +11,10 @@ import { CombatVfxManager } from "/scene/CombatVfx.js";
 import { SoundEngine } from "/audio/SoundEngine.js";
 import { initFloatingJoystick } from "/client/controls/FloatingJoystick.js";
 import { SlashTrailVfx } from "/client/combat/SlashTrailVfx.js";
+import { DigimonTacticalArena } from "/client/combat/DigimonTacticalArena.js";
 import { WaypointArrow3D } from "/client/guidance/WaypointArrow3D.js";
 import { populateServerDropdown, renderPaperDollAndBag } from "/client/ui/RpgScreens.js";
+import { renderFullSagaWorldModal } from "/client/ui/WorldSagaMap.js";
 import {
   CORE_ROLES,
   HERO_ROSTER,
@@ -283,7 +285,36 @@ composer.addPass(new OutputPass());
 const vfx = new CombatVfxManager(scene);
 const slashTrail = new SlashTrailVfx(scene);
 const waypointArrow = new WaypointArrow3D(scene);
+const tacticalArena = new DigimonTacticalArena(scene, camera, sfx);
 let hasReadCourtyardInscription = false;
+
+const btnRpgMode = document.getElementById("btn-rpg-mode");
+const btnBgmQuick = document.getElementById("btn-bgm-quick");
+const wmMissionsContainer = document.getElementById("wm-missions-container");
+
+btnRpgMode?.addEventListener("click", () => {
+  const on = tacticalArena.toggleMode();
+  btnRpgMode.classList.toggle("active", on);
+  btnRpgMode.textContent = on ? "⚔️ RPG" : "⚡ Bebas";
+  showBanner(
+    on
+      ? "Mode Tarung RPG Taktis (ala Digimon PS1 + Kontrol Bebas) Aktif!"
+      : "Mode Aksi Bebas Aktif!",
+    2.2
+  );
+});
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyV" && room && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+    btnRpgMode?.click();
+  }
+});
+
+btnBgmQuick?.addEventListener("click", () => {
+  const on = sfx.toggleBgmOnly();
+  btnBgmQuick.classList.toggle("active", on);
+  btnBgmQuick.textContent = on ? "🎵" : "🔇";
+  showBanner(on ? "Musik Akustik Tenang Aktif" : "Musik Latar Dimatikan (Efek Suara Tetap Aktif)", 1.8);
+});
 
 const selectServer = document.getElementById("select-server");
 const joyWrap = document.getElementById("joy-wrap");
@@ -1286,65 +1317,16 @@ function drawTempleMapCanvas(ctx, w, h) {
 
 function renderWorldMapModal() {
   if (!room) return;
-  drawTempleMapCanvas(worldmapCtx, worldmapCanvas.width, worldmapCanvas.height);
-
-  const pz = room.state.puzzle;
-  const curChap = pz?.chapter || 1;
-  wmChapterList.innerHTML = "";
-
-  CAMPAIGN_CHAPTERS.forEach((ch) => {
-    const isDone = curChap > ch.chapter || (ch.chapter === 6 && pz?.bossDefeated);
-    const isActive = curChap === ch.chapter;
-    const unlocked = curChap >= ch.chapter;
-
-    const row = document.createElement("div");
-    row.className = "wm-chap-item" + (isDone ? " done" : isActive ? " active" : "");
-
-    const info = document.createElement("div");
-    info.className = "wm-chap-info";
-    info.innerHTML = `<strong>${isDone ? "✓ " : isActive ? "▶ " : "🔒 "}${ch.title}</strong><small>${ch.desc}</small>`;
-    row.appendChild(info);
-
-    if (unlocked) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "hud-btn";
-      btn.textContent = "Ke Lokasi";
-      btn.addEventListener("click", () => {
-        room.send("fast_travel", { zone: ch.zone });
-        worldmapModal.classList.add("hidden");
-      });
-      row.appendChild(btn);
-    }
-    wmChapterList.appendChild(row);
+  renderFullSagaWorldModal({
+    room,
+    worldmapCanvas,
+    worldmapCtx,
+    wmMissionsContainer,
+    rigs,
+    enemyRigs,
+    roleColors: RADAR_ROLE_COLORS,
+    onClose: () => worldmapModal.classList.add("hidden"),
   });
-
-  if (wmSideList) {
-    wmSideList.innerHTML = "";
-    const sideMissions = [
-      {
-        title: "Sampingan 1 — Peti Relik Rahasia",
-        desc: "Temukan & buka Peti Relik tersembunyi di Aula Pilar (+25 Max HP tim).",
-        done: Boolean(pz?.secretRelicFound),
-      },
-      {
-        title: "Sampingan 2 — Penjaga Pelataran",
-        desc: "Kalahkan minimal 4 musuh gelombang Kastil Tua bersama keluarga (+35 XP).",
-        done: Boolean(pz?.sideWavesCleared),
-      },
-      {
-        title: "Sampingan 3 — Momen Syukur Api Unggun",
-        desc: "Berkumpul di Api Unggun [C] & saling mengucapkan terima kasih (+40 XP & +20 Serpihan).",
-        done: Boolean(pz?.sideCampfireDone),
-      },
-    ];
-    sideMissions.forEach((sm) => {
-      const row = document.createElement("div");
-      row.className = "wm-chap-item" + (sm.done ? " done" : " active");
-      row.innerHTML = `<div class="wm-chap-info"><strong>${sm.done ? "✓ " : "○ "}${sm.title}</strong><small>${sm.desc}</small></div>`;
-      wmSideList.appendChild(row);
-    });
-  }
 }
 
 // --- CO-OP EDUCATIONAL QUIZ SEAL UI ---
@@ -2164,6 +2146,7 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       rigs.get(msg.senderId)?.showChatBubble(msg.text);
     });
 
+    tacticalArena.bindRoom(room);
     room.onMessage("combat_event", (ev) => {
       if (!ev) return;
       if (ev.type === "player_slash" && ev.playerId !== room.sessionId) {
@@ -2172,6 +2155,13 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
         sfx.playHit(ev.comboStep >= 3);
         vfx.spawnHitSpark(ev.x, ev.y, ev.z, ev.comboStep || 1);
         enemyRigs.get(ev.targetId)?.flashHit();
+        tacticalArena.spawnPopup(
+          ev.x,
+          (ev.y || 1.0) + 0.65,
+          ev.z,
+          `-${ev.damage || (ev.comboStep >= 3 ? 24 : 16)}`,
+          ev.comboStep >= 3 ? "crit" : "dmg"
+        );
         if (ev.comboStep >= 3) {
           camShakeTimer = 0.12;
           camShakeAmp = 0.16;
@@ -2461,6 +2451,7 @@ function animate(now) {
   if (room) {
     const meRig = rigs.get(room.sessionId);
     waypointArrow.update(elapsed, meRig?.root?.position, room.state.puzzle, hasReadCourtyardInscription);
+    tacticalArena.update(dt, elapsed, meRig, enemyRigs);
   }
   updateSharedCamera(dt, elapsed);
 

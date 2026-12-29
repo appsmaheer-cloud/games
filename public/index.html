@@ -32,7 +32,7 @@
         <div class="landing-status-row">
           <span class="landing-live-pill">
             <span class="landing-pulse-dot"></span>
-            <span id="landing-online-text">Server Kuil Aktif · 6 Bab Co-op 3D</span>
+            <span id="landing-online-text">Server Aktif · Saga 5 Dunia · 30+ Misi Co-op</span>
           </span>
         </div>
         <h1 class="landing-hero-title">Laskar Birrul Walidain</h1>
@@ -45,19 +45,20 @@
         <div class="director-caption" id="landing-scene-caption">
           Cuplikan Langsung 3D: Pertarungan Co-op di Halaman Gerbang Kuno
         </div>
-        <div class="director-reels" id="landing-scene-btns" role="tablist" aria-label="Cuplikan dunia game">
+        <div class="director-reels" id="landing-scene-btns" role="tablist" aria-label="Cuplikan kamera dunia game">
+          <span class="reel-saga-tag">🗺️ 5 Dunia · 30+ Misi</span>
           <button type="button" class="reel-btn active" data-scene="0">
-            <span class="reel-title">Tarung Co-op</span>
+            <span class="reel-title">🎥 Pelataran</span>
             <span class="reel-sub">Kombo 3 pukulan &amp; jurus keluarga</span>
             <span class="reel-bar"></span>
           </button>
           <button type="button" class="reel-btn" data-scene="1">
-            <span class="reel-title">Sinar &amp; Dua Dunia</span>
+            <span class="reel-title">🎥 Aula Cermin</span>
             <span class="reel-sub">Teka-teki tuas cermin &amp; jurang bayang</span>
             <span class="reel-bar"></span>
           </button>
           <button type="button" class="reel-btn" data-scene="2">
-            <span class="reel-title">Singgasana Bos</span>
+            <span class="reel-title">🎥 Singgasana</span>
             <span class="reel-sub">Panglima Kabut Kuno &amp; Kristal Cahaya</span>
             <span class="reel-bar"></span>
           </button>
@@ -256,6 +257,8 @@
     <div class="hud-top-right">
       <div class="top-right-btns">
         <span class="fps-pill" id="hud-fps">-- FPS</span>
+        <button id="btn-rpg-mode" class="hud-btn active" type="button" title="Mode Tarung RPG Digimon (Tetap Bisa Dikontrol) [V]">⚔️ RPG</button>
+        <button id="btn-bgm-quick" class="hud-btn active" type="button" title="Musik Latar Akustik Tenang / Mati">🎵</button>
         <button id="btn-collection" class="hud-btn btn-collection" type="button" title="Inventaris &amp; Jurus (I)">Tas</button>
         <button id="btn-hint" class="hud-btn" type="button" title="Petunjuk Teka-Teki">?</button>
         <button id="btn-hud-menu" class="hud-btn hud-menu-toggle" type="button" title="Menu Cepat">☰</button>
@@ -408,17 +411,15 @@
     <div class="worldmap-panel">
       <div class="wm-header">
         <div>
-          <h3>🗺️ Peta Keseluruhan Kuil &amp; Misi Ekspedisi</h3>
-          <p>Klik zona yang sudah terbuka untuk berpindah cepat (Checkpoint), atau pantau posisi teman</p>
+          <h3>🗺️ Peta Saga 5 Dunia &amp; 30 Misi Ekspedisi Keluarga</h3>
+          <p>Pilih Dunia 1–5 untuk melihat alur cerita penuh, atau klik "Ke Lokasi" untuk pindah cepat</p>
         </div>
         <button id="btn-wm-close" class="hud-btn" type="button">Tutup [M]</button>
       </div>
       <div class="wm-body">
         <canvas id="worldmap-canvas" width="320" height="440"></canvas>
-        <div class="wm-missions">
-          <h4>Misi Utama Kastil Tua (5 Misi)</h4>
+        <div class="wm-missions" id="wm-missions-container">
           <div id="wm-chapter-list" class="wm-chapter-list"></div>
-          <h4 style="margin-top:10px">Misi Sampingan Keluarga (3 Misi)</h4>
           <div id="wm-side-list" class="wm-chapter-list"></div>
         </div>
       </div>

@@ -22,6 +22,10 @@ import {
   tryFlipRuneBlock,
 } from "./systems/PuzzleBlockFlipSystem.js";
 import {
+  handleTacticalCommand,
+  stepTacticalBattleSystem,
+} from "./systems/TacticalBattleSystem.js";
+import {
   CORE_ROLES,
   HERO_ROSTER,
   APPEARANCES,
@@ -346,6 +350,10 @@ export class TempleRoom extends Room {
     // Legacy of Kain 90° Rune Block Flip & Illustrated Ancient Inscription Reader
     this.onMessage("flip_block", (client) => {
       tryFlipRuneBlock(this, client.sessionId, PUZZLE_POS, setKinematicPos);
+    });
+
+    this.onMessage("tactical_command", (client, data) => {
+      handleTacticalCommand(this, client, data || {});
     });
 
     this.onMessage("read_inscription", (client, data) => {
@@ -2988,6 +2996,7 @@ export class TempleRoom extends Room {
   }
 
   stepPlayers(clampedDt) {
+    stepTacticalBattleSystem(this, clampedDt);
     let livingCount = 0;
     let totalCount = 0;
 

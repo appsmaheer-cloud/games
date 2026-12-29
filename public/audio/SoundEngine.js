@@ -1,103 +1,81 @@
-// Pure WebAudio API Multi-Track JRPG Fantasy Online Soundtrack & SFX Engine
-// Inspired by classic Japanese online RPGs (Ragnarok / Zelda / Ghibli vibe)
-// 100% original synthesized WebAudio — zero external MP3 files required!
+// Soothing Acoustic Felt-Piano, Warm Harp & Gentle Chime Audio Engine
+// Redesigned for zero ear-fatigue / zero dizziness during long family sessions:
+// - Zero harsh sawtooth BGM oscillators, zero pitch-wobble vibrato LFO, zero shrill high octave-5 loops!
+// - Sparse pentatonic phrases every 1.6s–2.2s with generous peaceful silence (like Breath of the Wild / File City Twilight).
 
 const NOTE = {
   _: 0,
-  D2: 73.42, E2: 82.41, Fs2: 92.5, G2: 98.0, A2: 110.0, B2: 123.47, Cs3: 138.59,
+  D2: 73.42, E2: 82.41, Fs2: 92.5, G2: 98.0, A2: 110.0, B2: 123.47,
   D3: 146.83, E3: 164.81, F3: 174.61, Fs3: 185.0, G3: 196.0, A3: 220.0, Bb3: 233.08, B3: 246.94,
-  C4: 261.63, Cs4: 277.18, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, A4: 440.0, Bb4: 466.16, B4: 493.88,
-  C5: 523.25, Cs5: 554.37, D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.0, B5: 987.77,
+  C4: 261.63, Cs4: 277.18, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88,
+  C5: 523.25, D5: 587.33,
 };
 
-// 32-step (4-bar, 8th notes @ ~134 BPM) JRPG Adventure Theme in D Major (Prontera / Ghibli energy!)
-const LIGHT_TRACK = {
-  stepMs: 224,
-  // Heroic flute/ocarina lead melody
-  lead: [
-    NOTE.Fs5, NOTE._, NOTE.A5, NOTE.G5, NOTE.Fs5, NOTE.E5, NOTE.D5, NOTE._,
-    NOTE.E5, NOTE._, NOTE.Fs5, NOTE.E5, NOTE.D5, NOTE._, NOTE.B4, NOTE._,
-    NOTE.G5, NOTE._, NOTE.A5, NOTE.B5, NOTE.A5, NOTE.Fs5, NOTE.D5, NOTE._,
-    NOTE.E5, NOTE.Fs5, NOTE.G5, NOTE.Fs5, NOTE.E5, NOTE._, NOTE.A4, NOTE._,
+// Calm Exploration Theme (1.65s per step = 26.4s peaceful cycle with ~45% rests!)
+const CALM_LIGHT_PHRASES = {
+  stepMs: 1650,
+  piano: [
+    NOTE.A4, NOTE._, NOTE.Fs4, NOTE.D4,
+    NOTE._, NOTE.E4, NOTE.Fs4, NOTE._,
+    NOTE.B4, NOTE._, NOTE.A4, NOTE.Fs4,
+    NOTE.E4, NOTE._, NOTE.D4, NOTE._,
   ],
-  // Sparkling koto / harp arpeggio (Dmaj -> A -> Bm -> F#m -> G -> D -> Em -> A7)
-  arp: [
-    NOTE.D4, NOTE.Fs4, NOTE.A4, NOTE.D5, NOTE.Cs4, NOTE.E4, NOTE.A4, NOTE.Cs5,
-    NOTE.B3, NOTE.D4, NOTE.Fs4, NOTE.B4, NOTE.Fs3, NOTE.A3, NOTE.Cs4, NOTE.Fs4,
-    NOTE.G3, NOTE.B3, NOTE.D4, NOTE.G4, NOTE.D4, NOTE.Fs4, NOTE.A4, NOTE.D5,
-    NOTE.E3, NOTE.G3, NOTE.B3, NOTE.E4, NOTE.A3, NOTE.Cs4, NOTE.E4, NOTE.A4,
+  harp: [
+    NOTE.D3, NOTE.A3, NOTE._, NOTE.Fs3,
+    NOTE.G3, NOTE._, NOTE.D3, NOTE.A3,
+    NOTE.B3, NOTE.Fs3, NOTE._, NOTE.D4,
+    NOTE.A3, NOTE.E3, NOTE._, NOTE._,
   ],
-  // Warm bassline (every 2 steps)
-  bass: [
-    NOTE.D2, NOTE._, NOTE.A2, NOTE._, NOTE.Cs3, NOTE._, NOTE.A2, NOTE._,
-    NOTE.B2, NOTE._, NOTE.Fs2, NOTE._, NOTE.Fs2, NOTE._, NOTE.Cs3, NOTE._,
-    NOTE.G2, NOTE._, NOTE.D3, NOTE._, NOTE.Fs2, NOTE._, NOTE.D3, NOTE._,
-    NOTE.E2, NOTE._, NOTE.B2, NOTE._, NOTE.A2, NOTE._, NOTE.E2, NOTE._,
-  ],
-  // Warm strings pad chord root every 4 steps
-  pad: [
-    NOTE.D3, NOTE.Cs3, NOTE.B2, NOTE.Fs3, NOTE.G3, NOTE.D3, NOTE.E3, NOTE.A2,
-  ],
+  pad: [NOTE.D3, NOTE.G3, NOTE.B2, NOTE.A2],
 };
 
-// 32-step Mystical JRPG Shrine / Shadow World Theme (Dorian / Japanese Yo-scale music box + koto)
-const SHADOW_TRACK = {
-  stepMs: 260,
-  lead: [
-    NOTE.A4, NOTE._, NOTE.C5, NOTE._, NOTE.D5, NOTE.E5, NOTE.C5, NOTE._,
-    NOTE.G4, NOTE._, NOTE.A4, NOTE._, NOTE.E4, NOTE._, NOTE._, NOTE._,
-    NOTE.E5, NOTE._, NOTE.G5, NOTE._, NOTE.A5, NOTE.G5, NOTE.E5, NOTE.D5,
-    NOTE.C5, NOTE._, NOTE.B4, NOTE.A4, NOTE.A4, NOTE._, NOTE._, NOTE._,
+// Calm Mystical Shadow Realm Theme (1.85s per step, warm A-minor pentatonic)
+const CALM_SHADOW_PHRASES = {
+  stepMs: 1850,
+  piano: [
+    NOTE.E4, NOTE._, NOTE.G4, NOTE.A4,
+    NOTE._, NOTE.D4, NOTE.E4, NOTE._,
+    NOTE.C5, NOTE._, NOTE.A4, NOTE.G4,
+    NOTE._, NOTE.E4, NOTE._, NOTE._,
   ],
-  arp: [
-    NOTE.A3, NOTE.E4, NOTE.A4, NOTE.C5, NOTE.G3, NOTE.D4, NOTE.G4, NOTE.B4,
-    NOTE.F3, NOTE.C4, NOTE.F4, NOTE.A4, NOTE.E3, NOTE.B3, NOTE.E4, NOTE.G4,
-    NOTE.A3, NOTE.E4, NOTE.A4, NOTE.C5, NOTE.G3, NOTE.D4, NOTE.G4, NOTE.B4,
-    NOTE.D3, NOTE.A3, NOTE.D4, NOTE.F4, NOTE.E3, NOTE.B3, NOTE.E4, NOTE.A4,
+  harp: [
+    NOTE.A3, NOTE._, NOTE.E3, NOTE.C4,
+    NOTE.G3, NOTE._, NOTE.D3, NOTE._,
+    NOTE.F3, NOTE.C4, NOTE._, NOTE.E3,
+    NOTE.A3, NOTE._, NOTE._, NOTE._,
   ],
-  bass: [
-    NOTE.A2, NOTE._, NOTE._, NOTE._, NOTE.G2, NOTE._, NOTE._, NOTE._,
-    NOTE.G2, NOTE._, NOTE._, NOTE._, NOTE.E2, NOTE._, NOTE._, NOTE._,
-    NOTE.A2, NOTE._, NOTE._, NOTE._, NOTE.G2, NOTE._, NOTE._, NOTE._,
-    NOTE.D2, NOTE._, NOTE._, NOTE._, NOTE.E2, NOTE._, NOTE._, NOTE._,
-  ],
-  pad: [NOTE.A3, NOTE.G3, NOTE.F3, NOTE.E3, NOTE.A3, NOTE.G3, NOTE.D3, NOTE.E3],
+  pad: [NOTE.A2, NOTE.G2, NOTE.F3 / 2, NOTE.E2],
 };
 
-// 32-step Energetic JRPG Boss Battle Theme (D Minor fast heroic orchestral pulse!)
-const BOSS_TRACK = {
-  stepMs: 165,
-  lead: [
-    NOTE.D5, NOTE.D5, NOTE.F5, NOTE.G5, NOTE.A5, NOTE._, NOTE.G5, NOTE.F5,
-    NOTE.E5, NOTE._, NOTE.C5, NOTE.E5, NOTE.G5, NOTE._, NOTE.F5, NOTE.E5,
-    NOTE.D5, NOTE.F5, NOTE.A5, NOTE.Bb4, NOTE.A5, NOTE.G5, NOTE.F5, NOTE.E5,
-    NOTE.F5, NOTE.E5, NOTE.D5, NOTE.Cs5, NOTE.D5, NOTE._, NOTE.A4, NOTE._,
+// Warm Tactical RPG Battle / Boss Pulse (0.85s per step — heroic warm marimba + cello, zero piercing highs!)
+const TACTICAL_BATTLE_PHRASES = {
+  stepMs: 820,
+  piano: [
+    NOTE.D4, NOTE._, NOTE.F4, NOTE.G4,
+    NOTE.A4, NOTE._, NOTE.G4, NOTE.F4,
+    NOTE.E4, NOTE._, NOTE.C4, NOTE.E4,
+    NOTE.D4, NOTE._, NOTE.A3, NOTE._,
   ],
-  arp: [
-    NOTE.D4, NOTE.A4, NOTE.F4, NOTE.A4, NOTE.D4, NOTE.A4, NOTE.F4, NOTE.A4,
-    NOTE.C4, NOTE.G4, NOTE.E4, NOTE.G4, NOTE.C4, NOTE.G4, NOTE.E4, NOTE.G4,
-    NOTE.Bb3, NOTE.F4, NOTE.D4, NOTE.F4, NOTE.A3, NOTE.E4, NOTE.Cs4, NOTE.E4,
-    NOTE.D4, NOTE.F4, NOTE.A4, NOTE.D5, NOTE.A3, NOTE.Cs4, NOTE.E4, NOTE.A4,
+  harp: [
+    NOTE.D3, NOTE.A3, NOTE.D3, NOTE.A3,
+    NOTE.C4 / 2, NOTE.G3, NOTE.C4 / 2, NOTE.G3,
+    NOTE.Bb3 / 2, NOTE.F3, NOTE.A2, NOTE.E3,
+    NOTE.D3, NOTE.A3, NOTE.D3, NOTE._,
   ],
-  bass: [
-    NOTE.D2, NOTE.D2, NOTE.D3, NOTE.D2, NOTE.D2, NOTE.D2, NOTE.F3, NOTE.E3,
-    NOTE.C4 / 2, NOTE.C4 / 2, NOTE.G2, NOTE.C4 / 2, NOTE.C4 / 2, NOTE.G2, NOTE.A2, NOTE.G2,
-    NOTE.Bb3 / 2, NOTE.Bb3 / 2, NOTE.F3 / 2, NOTE.Bb3 / 2, NOTE.A2, NOTE.A2, NOTE.E2, NOTE.A2,
-    NOTE.D2, NOTE.D2, NOTE.A2, NOTE.A2, NOTE.D2, NOTE.D2, NOTE.A2, NOTE.D2,
-  ],
-  pad: [NOTE.D3, NOTE.D3, NOTE.C4 / 2, NOTE.C4 / 2, NOTE.Bb3, NOTE.A3, NOTE.D3, NOTE.A3],
+  pad: [NOTE.D3, NOTE.C4 / 2, NOTE.Bb3 / 2, NOTE.A2],
 };
 
 export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.bgmMuted = false;
     this.master = null;
     this.bgmGain = null;
     this.sfxGain = null;
     this.bgmTimer = null;
     this.stepIdx = 0;
-    this.mode = "light"; // "light" | "shadow" | "boss"
+    this.mode = "light"; // "light" | "shadow" | "boss" | "tactical"
   }
 
   unlock() {
@@ -107,15 +85,16 @@ export class SoundEngine {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.34;
+      this.master.gain.value = 0.30;
       this.master.connect(this.ctx.destination);
 
+      // Gentle, non-fatiguing background music bus
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = 0.62;
+      this.bgmGain.gain.value = this.bgmMuted ? 0.0001 : 0.24;
       this.bgmGain.connect(this.master);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.95;
+      this.sfxGain.gain.value = 0.92;
       this.sfxGain.connect(this.master);
 
       this.startAmbientLoop();
@@ -129,9 +108,18 @@ export class SoundEngine {
     this.enabled = !this.enabled;
     if (!this.ctx && this.enabled) this.unlock();
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.enabled ? 0.34 : 0.0001, this.ctx.currentTime, 0.08);
+      this.master.gain.setTargetAtTime(this.enabled ? 0.30 : 0.0001, this.ctx.currentTime, 0.1);
     }
     return this.enabled;
+  }
+
+  toggleBgmOnly() {
+    this.bgmMuted = !this.bgmMuted;
+    if (!this.ctx && !this.bgmMuted) this.unlock();
+    if (this.bgmGain && this.ctx) {
+      this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0.0001 : 0.24, this.ctx.currentTime, 0.15);
+    }
+    return !this.bgmMuted;
   }
 
   setAtmosphere(mode) {
@@ -145,121 +133,128 @@ export class SoundEngine {
     }
   }
 
-  // Synthesized JRPG instrument voices
-  playFlute(freq, dur, vol = 0.14) {
-    if (!freq || !this.ctx || !this.bgmGain) return;
+  // Warm Felt-Piano Note (pure sine + soft octave overtone, warm 880Hz lowpass, long natural decay, zero vibrato!)
+  playFeltPiano(freq, dur = 2.4, vol = 0.095) {
+    if (!freq || !this.ctx || !this.bgmGain || this.bgmMuted) return;
+    const t0 = this.ctx.currentTime;
+    const fund = this.ctx.createOscillator();
+    const overtone = this.ctx.createOscillator();
+    const overGain = this.ctx.createGain();
+    const filt = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+
+    fund.type = "sine";
+    fund.frequency.setValueAtTime(freq, t0);
+    overtone.type = "triangle";
+    overtone.frequency.setValueAtTime(freq * 2, t0);
+    overGain.gain.setValueAtTime(0.10, t0);
+    overGain.gain.exponentialRampToValueAtTime(0.01, t0 + 0.35);
+
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(920, t0);
+    filt.frequency.exponentialRampToValueAtTime(420, t0 + dur);
+
+    g.gain.setValueAtTime(0.0005, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.032);
+    g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
+
+    fund.connect(filt);
+    overtone.connect(overGain);
+    overGain.connect(filt);
+    filt.connect(g);
+    g.connect(this.bgmGain);
+
+    fund.start(t0);
+    overtone.start(t0);
+    fund.stop(t0 + dur + 0.05);
+    overtone.stop(t0 + dur + 0.05);
+  }
+
+  // Soft Acoustic Harp Pluck (warm triangle wave through gentle 780Hz filter)
+  playWarmHarp(freq, dur = 1.9, vol = 0.068) {
+    if (!freq || !this.ctx || !this.bgmGain || this.bgmMuted) return;
     const t0 = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
-    const harm = this.ctx.createOscillator();
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
     const filt = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
 
     osc.type = "triangle";
     osc.frequency.setValueAtTime(freq, t0);
-    harm.type = "sine";
-    harm.frequency.setValueAtTime(freq * 2, t0);
-
-    // Gentle flute vibrato
-    lfo.frequency.setValueAtTime(5.4, t0);
-    lfoGain.gain.setValueAtTime(freq * 0.008, t0);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-
     filt.type = "lowpass";
-    filt.frequency.setValueAtTime(2400, t0);
+    filt.frequency.setValueAtTime(780, t0);
+    filt.frequency.exponentialRampToValueAtTime(310, t0 + dur);
 
-    const hGain = this.ctx.createGain();
-    hGain.gain.value = 0.22;
-
-    g.gain.setValueAtTime(0.0008, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.035);
-    g.gain.setValueAtTime(vol * 0.85, t0 + dur * 0.65);
-    g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    g.gain.setValueAtTime(0.0005, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.022);
+    g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
 
     osc.connect(filt);
-    harm.connect(hGain);
-    hGain.connect(filt);
     filt.connect(g);
     g.connect(this.bgmGain);
 
     osc.start(t0);
-    harm.start(t0);
-    lfo.start(t0);
-    osc.stop(t0 + dur + 0.04);
-    harm.stop(t0 + dur + 0.04);
-    lfo.stop(t0 + dur + 0.04);
+    osc.stop(t0 + dur + 0.05);
   }
 
-  playKotoPluck(freq, dur = 0.28, vol = 0.09) {
-    if (!freq || !this.ctx || !this.bgmGain) return;
-    const t0 = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const filt = this.ctx.createBiquadFilter();
-    const g = this.ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(freq, t0);
-    filt.type = "lowpass";
-    filt.frequency.setValueAtTime(2800, t0);
-    filt.frequency.exponentialRampToValueAtTime(550, t0 + dur);
-    g.gain.setValueAtTime(0.0008, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
-    osc.connect(filt);
-    filt.connect(g);
-    g.connect(this.bgmGain);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.03);
-  }
-
-  playStringPad(freq, dur = 0.9, vol = 0.055) {
-    if (!freq || !this.ctx || !this.bgmGain) return;
+  // Deep Soft Ambient Air Pad (pure dual-sine fifth, 460Hz lowpass, ultra-gentle swell)
+  playWarmAirPad(freq, dur = 4.6, vol = 0.034) {
+    if (!freq || !this.ctx || !this.bgmGain || this.bgmMuted) return;
     const t0 = this.ctx.currentTime;
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
-    const filt = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
 
-    osc1.type = "sawtooth";
-    osc2.type = "triangle";
+    osc1.type = "sine";
+    osc2.type = "sine";
     osc1.frequency.setValueAtTime(freq, t0);
-    osc2.frequency.setValueAtTime(freq * 1.5, t0); // Warm fifth interval!
-    filt.type = "lowpass";
-    filt.frequency.setValueAtTime(760, t0);
+    osc2.frequency.setValueAtTime(freq * 1.5, t0);
 
-    g.gain.setValueAtTime(0.0008, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    g.gain.setValueAtTime(0.0005, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
 
-    osc1.connect(filt);
-    osc2.connect(filt);
-    filt.connect(g);
+    osc1.connect(g);
+    osc2.connect(g);
     g.connect(this.bgmGain);
 
     osc1.start(t0);
     osc2.start(t0);
-    osc1.stop(t0 + dur + 0.04);
-    osc2.stop(t0 + dur + 0.04);
+    osc1.stop(t0 + dur + 0.06);
+    osc2.stop(t0 + dur + 0.06);
   }
 
-  playBass(freq, dur = 0.28, vol = 0.12) {
-    if (!freq || !this.ctx || !this.bgmGain) return;
-    const t0 = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, t0);
-    g.gain.setValueAtTime(0.001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(g);
-    g.connect(this.bgmGain);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.03);
+  startAmbientLoop() {
+    if (this.bgmTimer) return;
+    const track =
+      this.mode === "boss" || this.mode === "tactical"
+        ? TACTICAL_BATTLE_PHRASES
+        : this.mode === "shadow"
+        ? CALM_SHADOW_PHRASES
+        : CALM_LIGHT_PHRASES;
+
+    this.bgmTimer = setInterval(() => {
+      if (!this.enabled || this.bgmMuted || !this.ctx || this.ctx.state !== "running") return;
+      const idx = this.stepIdx % 16;
+      this.stepIdx++;
+
+      const pNote = track.piano[idx];
+      const hNote = track.harp[idx];
+      const isBattle = this.mode === "boss" || this.mode === "tactical";
+
+      if (pNote) {
+        this.playFeltPiano(pNote, isBattle ? 1.15 : 2.6, isBattle ? 0.095 : 0.088);
+      }
+      if (hNote) {
+        this.playWarmHarp(hNote, isBattle ? 0.95 : 2.1, isBattle ? 0.075 : 0.062);
+      }
+      if (idx % 4 === 0) {
+        const padFreq = track.pad[Math.floor(idx / 4) % track.pad.length];
+        this.playWarmAirPad(padFreq, (track.stepMs * 4) / 1000, isBattle ? 0.042 : 0.032);
+      }
+    }, track.stepMs);
   }
 
-  tone(freq, dur = 0.18, type = "sine", vol = 0.25, slideTo = null) {
+  tone(freq, dur = 0.18, type = "sine", vol = 0.22, slideTo = null) {
     if (!this.enabled || !this.ctx || !this.sfxGain) return;
     const t0 = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -278,7 +273,7 @@ export class SoundEngine {
     osc.stop(t0 + dur + 0.02);
   }
 
-  noise(dur = 0.2, vol = 0.18, lpFreq = 900, dest = null) {
+  noise(dur = 0.2, vol = 0.16, lpFreq = 850, dest = null) {
     if (!this.enabled || !this.ctx || !this.sfxGain) return;
     const t0 = this.ctx.currentTime;
     const len = Math.floor(this.ctx.sampleRate * dur);
@@ -301,98 +296,65 @@ export class SoundEngine {
     src.start(t0);
   }
 
-  startAmbientLoop() {
-    if (this.bgmTimer) return;
-    const track =
-      this.mode === "boss" ? BOSS_TRACK : this.mode === "shadow" ? SHADOW_TRACK : LIGHT_TRACK;
-
-    this.bgmTimer = setInterval(() => {
-      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
-      const idx = this.stepIdx % 32;
-      this.stepIdx++;
-
-      const leadFreq = track.lead[idx];
-      const arpFreq = track.arp[idx];
-      const bassFreq = track.bass[idx];
-
-      if (leadFreq) {
-        this.playFlute(
-          leadFreq,
-          this.mode === "boss" ? 0.24 : 0.42,
-          this.mode === "boss" ? 0.14 : 0.13
-        );
-      }
-      if (arpFreq) {
-        this.playKotoPluck(arpFreq, this.mode === "shadow" ? 0.44 : 0.28, this.mode === "boss" ? 0.08 : 0.085);
-      }
-      if (bassFreq) {
-        this.playBass(bassFreq, this.mode === "boss" ? 0.2 : 0.36, this.mode === "boss" ? 0.16 : 0.11);
-      }
-      if (idx % 4 === 0) {
-        const padFreq = track.pad[Math.floor(idx / 4) % track.pad.length];
-        this.playStringPad(padFreq, (track.stepMs * 4) / 1000, this.mode === "boss" ? 0.07 : 0.055);
-      }
-
-      // Light JRPG rhythm percussion (soft taiko + shaker)
-      if (this.mode === "boss") {
-        if (idx % 2 === 0) this.noise(0.07, 0.08, 220, this.bgmGain);
-        if (idx % 4 === 2) this.noise(0.05, 0.05, 2200, this.bgmGain);
-      } else if (this.mode === "light") {
-        if (idx % 4 === 0) this.noise(0.06, 0.045, 200, this.bgmGain);
-        if (idx % 4 === 2) this.noise(0.035, 0.028, 3200, this.bgmGain);
-      }
-    }, track.stepMs);
-  }
-
   playAttack(role = "ayah", step = 1) {
     if (role === "anak") {
-      this.tone(520 + step * 90, 0.14, "sine", 0.2, 880);
+      this.tone(420 + step * 70, 0.14, "sine", 0.18, 680);
     } else if (role === "kakak" || role === "pemanah") {
-      this.tone(680, 0.1, "triangle", 0.18, 320);
+      this.tone(540, 0.1, "triangle", 0.16, 290);
     } else {
-      this.noise(0.11, 0.18, 1400 + step * 300);
-      this.tone(240 + step * 40, 0.1, "sawtooth", 0.12, 110);
+      this.noise(0.11, 0.15, 1200 + step * 240);
+      this.tone(220 + step * 35, 0.1, "triangle", 0.12, 110);
     }
   }
 
   playHit(heavy = false) {
-    this.tone(heavy ? 140 : 190, 0.12, "triangle", 0.28, 65);
-    this.noise(0.08, 0.16, 700);
+    this.tone(heavy ? 135 : 185, 0.12, "triangle", 0.24, 65);
+    this.noise(0.08, 0.14, 680);
+  }
+
+  playTacticalCommand() {
+    this.tone(440, 0.09, "sine", 0.16, 587.33);
+  }
+
+  playFinishReady() {
+    [392.0, 523.25, 659.25].forEach((f, i) => {
+      setTimeout(() => this.tone(f, 0.24, "triangle", 0.18), i * 55);
+    });
   }
 
   playJump() {
-    this.tone(220, 0.14, "sine", 0.15, 420);
+    this.tone(220, 0.14, "sine", 0.14, 390);
   }
 
   playSmoke() {
-    this.noise(0.35, 0.18, 480);
+    this.noise(0.32, 0.15, 460);
   }
 
   playCoopBlast() {
     [293.66, 369.99, 440.0, 587.33].forEach((f, i) => {
-      setTimeout(() => this.tone(f, 0.45, "triangle", 0.22), i * 45);
+      setTimeout(() => this.tone(f, 0.42, "triangle", 0.20), i * 45);
     });
   }
 
   playPuzzleSolved() {
-    [392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
-      setTimeout(() => this.tone(f, 0.32, "triangle", 0.2), i * 95);
+    [329.63, 392.0, 493.88, 659.25].forEach((f, i) => {
+      setTimeout(() => this.tone(f, 0.34, "sine", 0.18), i * 95);
     });
   }
 
   playSaveChime() {
-    [440.0, 554.37, 659.25, 880.0].forEach((f, i) => {
-      setTimeout(() => this.tone(f, 0.42, "sine", 0.2), i * 85);
+    [392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
+      setTimeout(() => this.tone(f, 0.40, "sine", 0.17), i * 85);
     });
   }
 
   playBossTelegraph() {
-    this.tone(180, 0.45, "sawtooth", 0.2, 95);
+    this.tone(165, 0.40, "triangle", 0.18, 95);
   }
 
   playVictory() {
-    [293.66, 369.99, 440.0, 587.33, 739.99, 880.0].forEach((f, i) => {
-      setTimeout(() => this.tone(f, 0.55, "triangle", 0.24), i * 120);
+    [293.66, 369.99, 440.0, 587.33, 659.25].forEach((f, i) => {
+      setTimeout(() => this.tone(f, 0.50, "sine", 0.20), i * 115);
     });
   }
 }
