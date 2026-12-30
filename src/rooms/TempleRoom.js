@@ -26,6 +26,11 @@ import {
   stepTacticalBattleSystem,
 } from "./systems/TacticalBattleSystem.js";
 import {
+  startMiniGame,
+  stopMiniGame,
+  stepMiniGame,
+} from "./systems/MiniGameSystem.js";
+import {
   CORE_ROLES,
   HERO_ROSTER,
   APPEARANCES,
@@ -359,6 +364,14 @@ export class TempleRoom extends Room {
 
     this.onMessage("tactical_command", (client, data) => {
       handleTacticalCommand(this, client, data || {});
+    });
+
+    this.onMessage("start_minigame", (_client, data) => {
+      startMiniGame(this, data?.gameId || "star_dash");
+    });
+
+    this.onMessage("stop_minigame", () => {
+      stopMiniGame(this, false);
     });
 
     this.onMessage("read_inscription", (client, data) => {
@@ -3007,6 +3020,7 @@ export class TempleRoom extends Room {
 
   stepPlayers(clampedDt) {
     stepTacticalBattleSystem(this, clampedDt);
+    stepMiniGame(this, clampedDt);
     let livingCount = 0;
     let totalCount = 0;
 

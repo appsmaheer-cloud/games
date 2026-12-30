@@ -16,6 +16,14 @@ import { WaypointArrow3D } from "/client/guidance/WaypointArrow3D.js";
 import { populateServerDropdown, renderPaperDollAndBag } from "/client/ui/RpgScreens.js";
 import { renderFullSagaWorldModal } from "/client/ui/WorldSagaMap.js";
 import {
+  getHeadAccSvg,
+  getBackAccSvg,
+  getAuraSvg,
+  getWeaponSvg,
+  getSkinAvatarSvg,
+} from "/client/ui/AccessoryIconTiles.js";
+import { MiniGameHub } from "/client/ui/MiniGameHub.js";
+import {
   CORE_ROLES,
   HERO_ROSTER,
   APPEARANCES,
@@ -288,7 +296,12 @@ const vfx = new CombatVfxManager(scene);
 const slashTrail = new SlashTrailVfx(scene);
 const waypointArrow = new WaypointArrow3D(scene);
 const tacticalArena = new DigimonTacticalArena(scene, camera, sfx);
+const miniGameHub = new MiniGameHub(scene, sfx);
 let hasReadCourtyardInscription = false;
+
+const btnMiniGames = document.getElementById("btn-minigames");
+btnMiniGames?.addEventListener("click", () => miniGameHub.open());
+window.__OPEN_MINIGAMES__ = () => miniGameHub.open();
 
 const btnRpgMode = document.getElementById("btn-rpg-mode");
 const btnBgmQuick = document.getElementById("btn-bgm-quick");
@@ -780,24 +793,56 @@ function renderAccessoryPicker() {
   csAccGrid.innerHTML = "";
   let list = [];
   if (activeAccTab === "head") {
-    list = HEAD_ACCESSORIES.map((x) => ({ id: x.id, icon: x.icon, name: x.name, color: x.color }));
+    list = HEAD_ACCESSORIES.map((x) => ({
+      id: x.id,
+      name: x.name,
+      color: x.color,
+      svg: getHeadAccSvg(x.id),
+    }));
   } else if (activeAccTab === "back") {
-    list = BACK_ACCESSORIES.map((x) => ({ id: x.id, icon: x.icon, name: x.name, color: x.color }));
+    list = BACK_ACCESSORIES.map((x) => ({
+      id: x.id,
+      name: x.name,
+      color: x.color,
+      svg: getBackAccSvg(x.id),
+    }));
   } else if (activeAccTab === "aura") {
-    list = COSMETIC_CLOAKS.map((x) => ({ id: x.id, icon: x.icon, name: x.name.split(" ")[0], color: "#" + (x.colorHex || 0xfde68a).toString(16).padStart(6, "0") }));
+    list = COSMETIC_CLOAKS.map((x) => {
+      const hex = "#" + (x.colorHex || 0xfde68a).toString(16).padStart(6, "0");
+      return {
+        id: x.id,
+        name: x.name.split(" ")[0],
+        color: hex,
+        svg: getAuraSvg(hex, x.id),
+      };
+    });
   } else {
     const hero = getHeroSpec(selectedRole);
     if (!selectedAcc.weapon || !hero.weapons.some((w) => w.id === selectedAcc.weapon)) {
       selectedAcc.weapon = hero.defaultWeapon;
     }
-    list = hero.weapons.map((w) => ({ id: w.id, icon: "⚔", name: w.name.split(" ").slice(0, 2).join(" "), color: w.rarity === "legendaris" ? "#f59e0b" : w.rarity === "langka" ? "#3b82f6" : "#94a3b8" }));
+    list = hero.weapons.map((w) => {
+      const col = w.rarity === "legendaris" ? "#f59e0b" : w.rarity === "langka" ? "#3b82f6" : "#94a3b8";
+      return {
+        id: w.id,
+        name: w.name.split(" ").slice(0, 2).join(" "),
+        color: col,
+        svg: getWeaponSvg(col),
+      };
+    });
   }
   const curVal = selectedAcc[activeAccTab];
   list.forEach((item) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "cs-acc-chip" + (item.id === curVal ? " active" : "");
-    b.innerHTML = `<span class="acc-dot" style="background:${item.color}"></span><span>${item.icon} ${item.name}</span>`;
+    const isSel = item.id === curVal;
+    b.className = "cs-pic-card" + (isSel ? " active" : "");
+    b.title = item.name;
+    b.innerHTML = `
+      ${isSel ? '<span class="pic-check">✓</span>' : ""}
+      <div class="pic-art">${item.svg}</div>
+      <span class="pic-lbl">${item.name}</span>
+    `;
     b.addEventListener("click", () => {
       selectedAcc[activeAccTab] = item.id;
       const entry = stagePreviewRigs.get(selectedRole);
@@ -826,16 +871,20 @@ function renderAppearanceButtons(role) {
   csAppearanceRow.innerHTML = "";
   const lbl = document.createElement("span");
   lbl.className = "cs-app-label";
-  lbl.textContent = `Tampilan ${ROLE_LABELS[role]} (8 total):`;
+  lbl.textContent = `Skin ${ROLE_LABELS[role]}:`;
   csAppearanceRow.appendChild(lbl);
 
   list.forEach((app) => {
     const isSel = app.id === activeId;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cs-app-btn" + (isSel ? " selected" : "");
+    btn.className = "cs-skin-card" + (isSel ? " selected" : "");
     btn.dataset.appearance = app.id;
-    btn.innerHTML = `<span class="cs-app-swatch" style="background:${app.swatch}"></span><span>${isSel ? "✓ " : "☐ "}${app.name}</span>`;
+    btn.innerHTML = `
+      ${isSel ? '<span class="pic-check">✓</span>' : ""}
+      <div class="skin-art">${getSkinAvatarSvg(app.swatch, app.name)}</div>
+      <span>${app.name}</span>
+    `;
     btn.addEventListener("click", () => selectAppearanceForRole(role, app.id, true));
     csAppearanceRow.appendChild(btn);
   });
@@ -2246,6 +2295,7 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
     });
 
     tacticalArena.bindRoom(room);
+    miniGameHub.bindRoom(room);
     room.onMessage("combat_event", (ev) => {
       if (!ev) return;
       if (ev.type === "player_slash" && ev.playerId !== room.sessionId) {
@@ -2547,6 +2597,7 @@ function animate(now) {
   enemyRigs.forEach((erig) => erig.update(dt));
   vfx.update(dt);
   slashTrail.update(dt);
+  miniGameHub.update(elapsed);
   if (room) {
     const meRig = rigs.get(room.sessionId);
     waypointArrow.update(elapsed, meRig?.root?.position, room.state.puzzle, hasReadCourtyardInscription);
