@@ -309,6 +309,11 @@ export class TempleRoom extends Room {
 
     // Live Equipment & Item Swapping (Weapon, Armor, Appearance, Active Consumable)
     this.onMessage("change_loadout", (client, data) => {
+      const p = this.state.players.get(client.sessionId);
+      if (p && data) {
+        if (typeof data.headAccId === "string") p.headAccId = data.headAccId.slice(0, 32);
+        if (typeof data.backAccId === "string") p.backAccId = data.backAccId.slice(0, 32);
+      }
       this.applyPlayerLoadout(client.sessionId, data || {});
     });
 
@@ -2143,6 +2148,11 @@ export class TempleRoom extends Room {
       this.loadedFamilySlot?.preferredWeapons?.[role] || chosenWeapon.id;
     player.armorId =
       this.loadedFamilySlot?.preferredArmors?.[role] || chosenArmorId;
+    player.headAccId = String(options?.headAccId || "none").slice(0, 32);
+    player.backAccId = String(options?.backAccId || "none").slice(0, 32);
+    if (options?.cosmeticAuraId) {
+      player.cosmeticAuraId = String(options.cosmeticAuraId).slice(0, 32);
+    }
     player.cosmeticAuraId = this.familyCosmetics.has(
       this.loadedFamilySlot?.preferredCosmeticAuras?.[role] || accountProfile?.cosmeticAuraId
     )

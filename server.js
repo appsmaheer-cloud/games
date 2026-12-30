@@ -224,6 +224,12 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, { ok: true, ...result });
     }
 
+    if (pathname === "/api/family/quick_enter" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      const result = store.quickEnterFamily(body || {});
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
     if (pathname === "/api/family/me" && req.method === "GET") {
       const payload = getBearerPayload(req, "family");
       if (!payload) return sendJson(res, 401, { ok: false, error: "Sesi keluarga berakhir" });

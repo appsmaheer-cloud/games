@@ -631,6 +631,26 @@ export const COSMETIC_CLOAKS = [
   { id: "aura_kasih", icon: "💛", name: "Lencana Birrul Walidain", rarity: "legendaris", source: "Tolong Teman / Main Keluarga", colorHex: 0xf472b6, achievementId: "ach_revive" },
 ];
 
+// === AKSESORI 3D LANGSUNG DI LAYAR PILIH KARAKTER (Kosmetik Murni, Ramah Anak) ===
+export const HEAD_ACCESSORIES = [
+  { id: "none", icon: "—", name: "Polos", color: "#94a3b8" },
+  { id: "mahkota_emas", icon: "👑", name: "Mahkota Emas", color: "#f59e0b" },
+  { id: "tiara_zamrud", icon: "💎", name: "Tiara Zamrud", color: "#10b981" },
+  { id: "topi_bintang", icon: "⭐", name: "Topi Bintang", color: "#3b82f6" },
+  { id: "tanduk_ksatria", icon: "🛡️", name: "Tanduk Ksatria", color: "#e2e8f0" },
+  { id: "pita_cahaya", icon: "🎀", name: "Pita Cahaya", color: "#f472b6" },
+  { id: "lingkar_surya", icon: "☀", name: "Lingkar Surya", color: "#fde047" },
+];
+
+export const BACK_ACCESSORIES = [
+  { id: "none", icon: "—", name: "Polos", color: "#94a3b8" },
+  { id: "jubah_merah", icon: "🧣", name: "Jubah Merah", color: "#dc2626" },
+  { id: "jubah_biru", icon: "🧣", name: "Jubah Biru", color: "#2563eb" },
+  { id: "syal_emas", icon: "🎗", name: "Syal Emas", color: "#f59e0b" },
+  { id: "sayap_cahaya", icon: "🕊", name: "Sayap Cahaya", color: "#fef3c7" },
+  { id: "sayap_bayang", icon: "🌙", name: "Sayap Bayang", color: "#818cf8" },
+];
+
 export const ACHIEVEMENTS = [
   { id: "ach_first_step", icon: "🏰", name: "Langkah Pertama Keluarga", desc: "Memasuki Kuil Kristal Cahaya bersama keluarga", rewardText: "8 Tampilan Dasar Terbuka" },
   { id: "ach_combat", icon: "⚔️", name: "Penjaga Pelataran", desc: "Kalahkan musuh bersama dalam gelombang tarung", rewardText: "+25 Serpihan Cahaya" },

@@ -414,6 +414,26 @@ class GameStore {
     return this.buildFamilyAuthResponse(fam);
   }
 
+  quickEnterFamily({ familyCode = "KUIL01", pin = "1234", familyName = "" }) {
+    const code = this.normalizeFamilyCode(familyCode || "KUIL01") || "KUIL01";
+    const pinStr = String(pin || "1234").trim() || "1234";
+    if (code.length < 2) {
+      throw new Error("Kode Keluarga minimal 2 huruf/angka (contoh: KUIL01)");
+    }
+    if (pinStr.length < 4 || pinStr.length > 24) {
+      throw new Error("Kode PIN minimal 4 karakter (standar: 1234)");
+    }
+    const existing = this.data.families[code];
+    if (existing) {
+      if (!verifyPassword(pinStr, existing.pinHash)) {
+        throw new Error("PIN salah untuk kode keluarga ini (standar baru: 1234)");
+      }
+      return this.buildFamilyAuthResponse(existing);
+    }
+    // Auto-create seamlessly on first login — zero separate register form needed!
+    return this.registerFamily({ familyCode: code, pin: pinStr, familyName });
+  }
+
   sanitizeFamily(fam) {
     if (!fam) return null;
     return {

@@ -14,7 +14,8 @@
     "test:langkah7": "node test/test_langkah7_kastil.mjs",
     "test:langkah8": "node test/test_langkah8_admin.mjs",
     "test:overhaul": "node test/test_rpg_overhaul.mjs",
-    "test:digimon": "node test/test_digimon_saga_music.mjs"
+    "test:digimon": "node test/test_digimon_saga_music.mjs",
+    "test:aksesori": "node test/test_login_aksesori_musik.mjs"
   },
   "dependencies": {
     "@colyseus/schema": "^2.0.0",

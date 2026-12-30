@@ -75,38 +75,38 @@
 
     <aside class="lobby-panel auth-panel">
       <div class="portal-head">
-        <h2 class="portal-title">Masuk &amp; Daftar Akun</h2>
-        <p class="portal-sub">Wajib daftar &amp; login akun — hanya pemain asli yang masuk (tanpa bot AI)</p>
+        <h2 class="portal-title">Masuk Cepat Keluarga</h2>
+        <p class="portal-sub">Tanpa daftar akun — cukup Kode Keluarga &amp; PIN standar <strong>1234</strong></p>
       </div>
 
-      <div class="auth-tabs">
-        <button id="tab-login" type="button" class="auth-tab active">Masuk Akun</button>
-        <button id="tab-register" type="button" class="auth-tab">Daftar Akun</button>
+      <div class="auth-tabs hidden">
+        <button id="tab-login" type="button" class="auth-tab active">Masuk</button>
+        <button id="tab-register" type="button" class="auth-tab">Daftar</button>
       </div>
 
       <form id="auth-form">
         <div id="row-reg-name" class="field-row hidden">
           <label class="field-label" for="auth-name">Nama Panggilan Pemain</label>
-          <input id="auth-name" class="text-input" type="text" maxlength="24" placeholder="Contoh: Ayah Budi / Raka" />
+          <input id="auth-name" class="text-input" type="text" maxlength="24" placeholder="Contoh: Ayah Budi" />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-email">Username / Kode Akun</label>
-          <input id="auth-email" class="text-input" type="text" maxlength="16" placeholder="Contoh: BUDI01" required />
+          <label class="field-label" for="auth-email">Kode Ruang / Keluarga</label>
+          <input id="auth-email" class="text-input" type="text" maxlength="16" value="KUIL01" placeholder="Contoh: KUIL01" required />
         </div>
 
         <div class="field-row">
-          <label class="field-label" for="auth-password">Password / PIN (Min. 4 karakter)</label>
-          <input id="auth-password" class="text-input" type="password" maxlength="24" placeholder="Masukkan password atau PIN" required />
+          <label class="field-label" for="auth-password">Kode PIN (Standar: 1234)</label>
+          <input id="auth-password" class="text-input" type="password" maxlength="24" value="1234" placeholder="1234" required />
         </div>
 
         <div id="auth-status" class="lobby-status"></div>
 
-        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D</button>
+        <button id="btn-auth-submit" class="btn-primary" type="submit">Masuk &amp; Pilih Karakter 3D ▶</button>
       </form>
 
       <div class="auth-footer" style="margin-top:14px">
-        <span>1–4 Pemain Asli (PC &amp; HP)</span>
+        <span>Kode baru otomatis dibuat saat masuk</span>
         <a href="/admin" class="admin-link">Panel Admin</a>
       </div>
     </aside>
@@ -156,6 +156,17 @@
       </div>
 
       <div class="cs-appearance-row" id="cs-appearance-row"></div>
+
+      <!-- Live 3D Accessories Picker (Kepala, Punggung/Sayap, Aura, Senjata) -->
+      <div class="cs-acc-panel" id="cs-acc-panel">
+        <div class="cs-acc-tabs" role="tablist">
+          <button type="button" class="cs-acc-tab active" data-acctab="head">👑 Kepala</button>
+          <button type="button" class="cs-acc-tab" data-acctab="back">🕊 Punggung</button>
+          <button type="button" class="cs-acc-tab" data-acctab="aura">✨ Aura</button>
+          <button type="button" class="cs-acc-tab" data-acctab="weapon">⚔ Senjata</button>
+        </div>
+        <div class="cs-acc-grid" id="cs-acc-grid"></div>
+      </div>
 
       <!-- Langkah 6 (SIMPAN): 3 Slot Simpanan + Lanjutkan / Baru / Pilih Bab + Backup -->
       <div class="cs-save-strip" id="cs-save-strip">

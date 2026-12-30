@@ -4,6 +4,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import {
   HERO_ROSTER,
   APPEARANCES,
+  COSMETIC_CLOAKS,
   getHeroSpec,
   getAppearanceSpec,
   getWeaponSpec,
@@ -275,10 +276,17 @@ export class CharacterRig {
 
     this.weaponId = "";
     this.armorId = "";
+    this.headAccId = "none";
+    this.backAccId = "none";
+    this.cosmeticAuraId = "aura_default";
+    this.headAccGroup = null;
+    this.backAccGroup = null;
+    this.customAuraRing = null;
     this.applyEquipment(
       initialWeaponId || meta.defaultWeapon,
       initialArmorId || meta.defaultArmor
     );
+    this.applyAccessories("none", "none", "aura_default");
 
     this.currentAnim = "idle";
     this.actions.get("idle")?.play();
@@ -329,6 +337,153 @@ export class CharacterRig {
       this.armorId = aSpec.id;
       this.applyAppearanceNodes();
       this.refreshArmorAndShadowMaterials();
+    }
+  }
+
+  // Live 3D Cosmetic Accessories (Headgear, Back Wings/Capes/Scarf, Foot Aura)
+  applyAccessories(headAccId = "none", backAccId = "none", auraId = "aura_default") {
+    const hId = headAccId || "none";
+    const bId = backAccId || "none";
+    const aId = auraId || "aura_default";
+
+    if (hId !== this.headAccId || (hId !== "none" && !this.headAccGroup)) {
+      if (this.headAccGroup) {
+        this.headAccGroup.parent?.remove(this.headAccGroup);
+        this.headAccGroup = null;
+      }
+      this.headAccId = hId;
+      if (hId !== "none") {
+        const g = new THREE.Group();
+        const anchor = this.headBone || this.model;
+        g.position.set(0, this.headBone ? 0.88 : 1.94, 0);
+        g.scale.setScalar(1.22);
+        if (hId === "mahkota_emas") {
+          const mat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.35, metalness: 0.72, roughness: 0.25 });
+          g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.14, 10), mat));
+          for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4), mat);
+            spike.position.set(Math.cos(ang) * 0.22, 0.14, Math.sin(ang) * 0.22);
+            g.add(spike);
+          }
+        } else if (hId === "tiara_zamrud") {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.032, 8, 20), new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.75, roughness: 0.22 }));
+          band.rotation.x = Math.PI / 2;
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.9 }));
+          gem.position.set(0, 0.05, 0.27);
+          g.add(band, gem);
+        } else if (hId === "topi_bintang") {
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.04, 14), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 }));
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.62, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.55 }));
+          cone.position.y = 0.30;
+          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          star.position.set(0, 0.62, 0);
+          g.add(brim, cone, star);
+        } else if (hId === "tanduk_ksatria") {
+          const hMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.35 });
+          [-1, 1].forEach((side) => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.38, 6), hMat);
+            horn.position.set(side * 0.28, 0.14, 0);
+            horn.rotation.z = -side * 0.72;
+            g.add(horn);
+          });
+        } else if (hId === "pita_cahaya") {
+          const pMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.32, roughness: 0.4 });
+          [-1, 1].forEach((side) => {
+            const bow = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 6), pMat);
+            bow.position.set(side * 0.17, 0.04, 0.24);
+            bow.rotation.z = side * Math.PI * 0.5;
+            g.add(bow);
+          });
+          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+          knot.position.set(0, 0.04, 0.26);
+          g.add(knot);
+        } else if (hId === "lingkar_surya") {
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          halo.rotation.x = Math.PI / 2;
+          halo.position.y = 0.28;
+          g.add(halo);
+        }
+        anchor.add(g);
+        this.headAccGroup = g;
+      }
+    }
+
+    if (bId !== this.backAccId || (bId !== "none" && !this.backAccGroup)) {
+      if (this.backAccGroup) {
+        this.backAccGroup.parent?.remove(this.backAccGroup);
+        this.backAccGroup = null;
+      }
+      this.backAccId = bId;
+      if (bId !== "none") {
+        const g = new THREE.Group();
+        g.position.set(0, 0.96, -0.34);
+        if (bId === "jubah_merah" || bId === "jubah_biru") {
+          const col = bId === "jubah_merah" ? 0xdc2626 : 0x2563eb;
+          const cape = new THREE.Mesh(
+            new THREE.BoxGeometry(0.76, 0.96, 0.06),
+            new THREE.MeshStandardMaterial({ color: col, roughness: 0.72, side: THREE.DoubleSide })
+          );
+          cape.rotation.x = 0.16;
+          cape.position.y = -0.18;
+          g.add(cape);
+        } else if (bId === "syal_emas") {
+          const mat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.22, roughness: 0.48 });
+          const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.88, 0.05), mat);
+          tailL.position.set(-0.14, -0.22, -0.02);
+          tailL.rotation.z = 0.18;
+          const tailR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.76, 0.05), mat);
+          tailR.position.set(0.16, -0.18, -0.02);
+          tailR.rotation.z = -0.22;
+          g.add(tailL, tailR);
+        } else if (bId === "sayap_cahaya" || bId === "sayap_bayang") {
+          const isLight = bId === "sayap_cahaya";
+          const wMat = new THREE.MeshStandardMaterial({
+            color: isLight ? 0xfffbeb : 0x6366f1,
+            emissive: isLight ? 0xfde68a : 0x4f46e5,
+            emissiveIntensity: 0.55,
+            transparent: true,
+            opacity: 0.88,
+            side: THREE.DoubleSide,
+          });
+          [-1, 1].forEach((side) => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.46, 0.05), wMat);
+            wing.position.set(side * 0.42, 0.12, -0.06);
+            wing.rotation.y = side * 0.36;
+            wing.rotation.z = side * 0.24;
+            g.add(wing);
+          });
+        }
+        this.model.add(g);
+        this.backAccGroup = g;
+      }
+    }
+
+    if (aId !== this.cosmeticAuraId || !this.customAuraRing) {
+      this.cosmeticAuraId = aId;
+      if (!this.customAuraRing) {
+        const rg = new THREE.RingGeometry(0.62, 0.78, 28);
+        rg.rotateX(-Math.PI / 2);
+        this.customAuraRing = new THREE.Mesh(
+          rg,
+          new THREE.MeshBasicMaterial({
+            color: 0xfde68a,
+            transparent: true,
+            opacity: 0.68,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        this.customAuraRing.position.y = 0.06;
+        this.root.add(this.customAuraRing);
+      }
+      const spec = COSMETIC_CLOAKS.find((c) => c.id === aId);
+      if (aId === "aura_default" || !spec) {
+        this.customAuraRing.visible = false;
+      } else {
+        this.customAuraRing.visible = true;
+        this.customAuraRing.material.color.setHex(spec.colorHex || 0xfde68a);
+      }
     }
   }
 
@@ -559,6 +714,13 @@ export class CharacterRig {
 
     if (p.weaponId || p.armorId) {
       this.applyEquipment(p.weaponId || this.weaponId, p.armorId || this.armorId);
+    }
+    if (
+      (p.headAccId || "none") !== this.headAccId ||
+      (p.backAccId || "none") !== this.backAccId ||
+      (p.cosmeticAuraId || "aura_default") !== this.cosmeticAuraId
+    ) {
+      this.applyAccessories(p.headAccId || "none", p.backAccId || "none", p.cosmeticAuraId || "aura_default");
     }
     this.applyShadowVisual(Boolean(p.inShadow));
 

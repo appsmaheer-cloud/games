@@ -820,6 +820,70 @@ body.touch-active .m-shadow {
 }
 body.touch-active .m-sub { font-size: 10.5px !important; font-weight: 800 !important; }
 
+/* 8. LIVE 3D ACCESSORIES PICKER IN CHARACTER SELECT */
+.cs-acc-panel {
+  background: #f8fafc;
+  border: 1px solid #dbe2ec;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-acc-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.cs-acc-tab {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 5px 2px;
+  font-size: 9.8px;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-acc-tab.active {
+  background: #172033;
+  border-color: #172033;
+  color: #fde68a;
+}
+.cs-acc-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cs-acc-chip {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cs-acc-chip.active {
+  background: #fffbeb;
+  border-color: #d97706;
+  color: #92400e;
+}
+.acc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
 /* Mobile Landscape Split Adjustments */
 @media (max-width: 960px), (max-height: 480px) {
   .landing-showcase { max-width: 310px !important; }

@@ -10,12 +10,12 @@ const NOTE = {
 };
 
 export const MUSIC_PRESETS = [
+  { id: "mati", name: "🔇 Matikan Musik (Default)", desc: "Hanya efek suara (SFX) bersih — tanpa pusing" },
+  { id: "ambient_alam", name: "🍃 Angin Kastil Tenang", desc: "Suara angin alam lembut tanpa melodi berulang" },
   { id: "senja", name: "🌿 Senja Kastil", desc: "Piano lembut & harpa hangat" },
   { id: "sakura", name: "🌸 Taman Sakura", desc: "Petikan koto tenang & lonceng" },
   { id: "hutan", name: "🌊 Hutan Embun", desc: "Alunan alam & pad hangat" },
-  { id: "ps1", name: "⚔️ RPG Klasik PS1", desc: "Marimba petualang & bass lembut" },
   { id: "lentera", name: "🌙 Lentera Malam", desc: "Kotak musik santai fokus teka-teki" },
-  { id: "mati", name: "🔇 Matikan Musik", desc: "Hanya efek suara (SFX)" },
 ];
 
 const TRACK_LIBRARY = {
@@ -85,9 +85,10 @@ export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
-    this.presetId = "senja";
+    // Default OFF so nobody ever gets dizzy! Players can opt-in via Musik button.
+    this.presetId = "mati";
     try {
-      const saved = localStorage.getItem("lbw_bgm_preset");
+      const saved = localStorage.getItem("lbw_bgm_preset_v2");
       if (saved && MUSIC_PRESETS.some((p) => p.id === saved)) {
         this.presetId = saved;
       }
@@ -110,7 +111,7 @@ export class SoundEngine {
     this.presetId = presetId;
     this.bgmMuted = presetId === "mati";
     try {
-      localStorage.setItem("lbw_bgm_preset", presetId);
+      localStorage.setItem("lbw_bgm_preset_v2", presetId);
     } catch {}
     if (!this.ctx && !this.bgmMuted) this.unlock();
     if (this.bgmGain && this.ctx) {
@@ -163,7 +164,7 @@ export class SoundEngine {
 
   toggleBgmOnly() {
     if (this.bgmMuted) {
-      this.setMusicPreset(this.presetId === "mati" ? "senja" : this.presetId);
+      this.setMusicPreset(this.presetId === "mati" ? "ambient_alam" : this.presetId);
       return true;
     }
     this.setMusicPreset("mati");
@@ -263,6 +264,15 @@ export class SoundEngine {
 
   startAmbientLoop() {
     if (this.bgmTimer || this.bgmMuted) return;
+    if (this.presetId === "ambient_alam") {
+      // Pure gentle breeze noise swell — zero looping melody!
+      this.bgmTimer = setInterval(() => {
+        if (!this.enabled || this.bgmMuted || !this.ctx || this.ctx.state !== "running") return;
+        this.noise(3.4, 0.045, 340, this.bgmGain);
+      }, 3600);
+      this.noise(3.4, 0.045, 340, this.bgmGain);
+      return;
+    }
     const track = TRACK_LIBRARY[this.presetId] || TRACK_LIBRARY.senja;
 
     this.bgmTimer = setInterval(() => {

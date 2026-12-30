@@ -31,6 +31,8 @@ export class PlayerState extends Schema {
     this.armorId = "zirah_kuil";
     this.appearanceId = "";
     this.cosmeticAuraId = "aura_default";
+    this.headAccId = "none";
+    this.backAccId = "none";
     this.weaponUpgrade = 0;
     this.armorUpgrade = 0;
     this.skillPoints = 0;
@@ -71,6 +73,8 @@ defineTypes(PlayerState, {
   armorId: "string",
   appearanceId: "string",
   cosmeticAuraId: "string",
+  headAccId: "string",
+  backAccId: "string",
   weaponUpgrade: "uint8",
   armorUpgrade: "uint8",
   skillPoints: "uint8",

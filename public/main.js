@@ -22,6 +22,8 @@ import {
   ARMOR_SETS,
   RARITY_META,
   COSMETIC_CLOAKS,
+  HEAD_ACCESSORIES,
+  BACK_ACCESSORIES,
   ACHIEVEMENTS,
   MAX_UPGRADE_LEVEL,
   normalizeRole,
@@ -768,6 +770,55 @@ function build3DCharacterSelectStage() {
   syncRoleSelection(selectedRole, false);
 }
 
+const selectedAcc = { head: "none", back: "none", aura: "aura_default", weapon: "" };
+let activeAccTab = "head";
+const csAccGrid = document.getElementById("cs-acc-grid");
+const csAccTabs = Array.from(document.querySelectorAll(".cs-acc-tab"));
+
+function renderAccessoryPicker() {
+  if (!csAccGrid) return;
+  csAccGrid.innerHTML = "";
+  let list = [];
+  if (activeAccTab === "head") {
+    list = HEAD_ACCESSORIES.map((x) => ({ id: x.id, icon: x.icon, name: x.name, color: x.color }));
+  } else if (activeAccTab === "back") {
+    list = BACK_ACCESSORIES.map((x) => ({ id: x.id, icon: x.icon, name: x.name, color: x.color }));
+  } else if (activeAccTab === "aura") {
+    list = COSMETIC_CLOAKS.map((x) => ({ id: x.id, icon: x.icon, name: x.name.split(" ")[0], color: "#" + (x.colorHex || 0xfde68a).toString(16).padStart(6, "0") }));
+  } else {
+    const hero = getHeroSpec(selectedRole);
+    if (!selectedAcc.weapon || !hero.weapons.some((w) => w.id === selectedAcc.weapon)) {
+      selectedAcc.weapon = hero.defaultWeapon;
+    }
+    list = hero.weapons.map((w) => ({ id: w.id, icon: "⚔", name: w.name.split(" ").slice(0, 2).join(" "), color: w.rarity === "legendaris" ? "#f59e0b" : w.rarity === "langka" ? "#3b82f6" : "#94a3b8" }));
+  }
+  const curVal = selectedAcc[activeAccTab];
+  list.forEach((item) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cs-acc-chip" + (item.id === curVal ? " active" : "");
+    b.innerHTML = `<span class="acc-dot" style="background:${item.color}"></span><span>${item.icon} ${item.name}</span>`;
+    b.addEventListener("click", () => {
+      selectedAcc[activeAccTab] = item.id;
+      const entry = stagePreviewRigs.get(selectedRole);
+      if (entry) {
+        if (activeAccTab === "weapon") entry.rig.applyEquipment(selectedAcc.weapon, "");
+        entry.rig.applyAccessories(selectedAcc.head, selectedAcc.back, selectedAcc.aura);
+      }
+      renderAccessoryPicker();
+    });
+    csAccGrid.appendChild(b);
+  });
+}
+
+csAccTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    activeAccTab = tab.dataset.acctab || "head";
+    csAccTabs.forEach((t) => t.classList.toggle("active", t === tab));
+    renderAccessoryPicker();
+  });
+});
+
 function renderAppearanceButtons(role) {
   if (!csAppearanceRow) return;
   const list = getAppearancesForRole(role);
@@ -831,6 +882,7 @@ function syncRoleSelection(role, playCheer = true) {
   }
 
   renderAppearanceButtons(selectedRole);
+  renderAccessoryPicker();
 
   stagePreviewRigs.forEach((entry, rKey) => {
     const isSel = rKey === selectedRole;
@@ -1051,17 +1103,18 @@ async function refreshLiveRoomsList() {
 
 authForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  authStatus.textContent = "Memverifikasi Kode Keluarga & PIN...";
+  authStatus.textContent = "Membuka Gerbang Keluarga...";
   btnAuthSubmit.disabled = true;
   try {
-    const endpoint = authMode === "register" ? "/api/family/register" : "/api/family/login";
-    const res = await fetch(endpoint, {
+    const code = (authEmail.value || "KUIL01").trim().toUpperCase();
+    const pin = (authPassword.value || "1234").trim() || "1234";
+    const res = await fetch("/api/family/quick_enter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        familyCode: authEmail.value,
-        pin: authPassword.value,
-        familyName: authName.value,
+        familyCode: code,
+        pin,
+        familyName: authName.value || `Keluarga ${code}`,
       }),
     });
     const data = await res.json();
@@ -2023,6 +2076,10 @@ async function joinTemple(name, role, roomCode, freshStart = false) {
       name: name.trim() || ROLE_LABELS[normalizeRole(role)] || "Petualang",
       role: normalizeRole(role),
       appearanceId,
+      headAccId: selectedAcc.head,
+      backAccId: selectedAcc.back,
+      cosmeticAuraId: selectedAcc.aura,
+      weaponId: selectedAcc.weapon || undefined,
       roomCode: targetRoomCode,
       authToken,
       familyToken,
@@ -2300,8 +2357,8 @@ function updateSharedCamera(dt, elapsed) {
     const sway = Math.sin(elapsed * 0.45) * 0.14;
     const isPortrait = camera.aspect < 1.0;
     const focusEntry = stagePreviewRigs.get(selectedRole);
-    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 1.42;
-    const camZ = isPortrait ? 26.8 : 28.8;
+    const focusX = isPortrait && focusEntry ? focusEntry.baseX : 2.15;
+    const camZ = isPortrait ? 26.8 : 31.8;
     const desiredStagePos = new THREE.Vector3(focusX + sway, 2.55, camZ);
     const desiredStageLook = new THREE.Vector3(focusX, 1.15, 22.3);
     if (camera.position.distanceTo(desiredStagePos) > 10) {
