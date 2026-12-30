@@ -208,6 +208,29 @@ export async function buildPuzzleZone(scene) {
     );
     blockPlateRing.position.y = 0.06;
     blockPlateGroup.add(blockPlateRing);
+    {
+      const sc = document.createElement("canvas");
+      sc.width = 128;
+      sc.height = 128;
+      const sctx = sc.getContext("2d");
+      sctx.fillStyle = "rgba(245, 158, 11, 0.28)";
+      sctx.beginPath();
+      sctx.arc(64, 64, 52, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.fillStyle = "#fef3c7";
+      sctx.font = "bold 56px Segoe UI, sans-serif";
+      sctx.textAlign = "center";
+      sctx.textBaseline = "middle";
+      sctx.fillText("☀", 64, 66);
+      const stex = new THREE.CanvasTexture(sc);
+      stex.colorSpace = THREE.SRGBColorSpace;
+      const sigil = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: stex, transparent: true, depthWrite: false })
+      );
+      sigil.position.y = 0.07;
+      blockPlateGroup.add(sigil);
+    }
     blockPlateGroup.position.set(-5.6, 0.02, 13.6);
     area1Group.add(blockPlateGroup);
 
@@ -225,6 +248,29 @@ export async function buildPuzzleZone(scene) {
     );
     drumPlateRing.position.y = 0.06;
     drumPlateGroup.add(drumPlateRing);
+    {
+      const dc = document.createElement("canvas");
+      dc.width = 128;
+      dc.height = 128;
+      const dctx = dc.getContext("2d");
+      dctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+      dctx.beginPath();
+      dctx.arc(64, 64, 52, 0, Math.PI * 2);
+      dctx.fill();
+      dctx.fillStyle = "#e0f2fe";
+      dctx.font = "bold 50px Segoe UI, sans-serif";
+      dctx.textAlign = "center";
+      dctx.textBaseline = "middle";
+      dctx.fillText("◎", 64, 66);
+      const dtex = new THREE.CanvasTexture(dc);
+      dtex.colorSpace = THREE.SRGBColorSpace;
+      const dsig = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: dtex, transparent: true, depthWrite: false })
+      );
+      dsig.position.y = 0.07;
+      drumPlateGroup.add(dsig);
+    }
     drumPlateGroup.position.set(5.6, 0.02, 13.6);
     area1Group.add(drumPlateGroup);
 
@@ -726,6 +772,28 @@ export async function buildPuzzleZone(scene) {
     if (blockPlateRing) blockPlateRing.material.color.setHex(pz.blockSolved ? 0x4ade80 : 0xf59e0b);
     if (drumPlateRing) drumPlateRing.material.color.setHex(pz.drumSolved ? 0x4ade80 : 0x38bdf8);
     if (leverRing) leverRing.material.color.setHex(pz.leverLatched || pz.leverHeld ? 0x4ade80 : 0x38bdf8);
+    if (mirror1?.base) {
+      if (!mirror1.alignRing) {
+        mirror1.alignRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.75, 0.96, 20).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+        );
+        mirror1.alignRing.position.y = 0.05;
+        mirror1.base.add(mirror1.alignRing);
+      }
+      mirror1.alignRing.material.color.setHex(pz.mirror1Step === 2 ? 0x4ade80 : 0xfbbf24);
+    }
+    if (mirror2?.base) {
+      if (!mirror2.alignRing) {
+        mirror2.alignRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.75, 0.96, 20).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+        );
+        mirror2.alignRing.position.y = 0.05;
+        mirror2.base.add(mirror2.alignRing);
+      }
+      mirror2.alignRing.material.color.setHex(pz.mirror2Step === 7 ? 0x4ade80 : 0xfbbf24);
+    }
 
     targetLeverRotX = pz.leverHeld || pz.leverLatched ? 0.48 : -0.45;
     targetEastGateY = pz.eastGateOpen ? -4.2 : 0;

@@ -5,11 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test:stage1": "node test/test_stage1.js",
-    "test:stage2": "node test/test_stage2.js",
-    "test:stage3": "node test/test_stage3.js",
-    "test:stage4": "node test/test_stage4.js",
-    "test:stage5": "node test/test_stage5.js",
     "test:langkah1": "node test/test_langkah1_performa.mjs",
     "test:langkah2": "node test/test_langkah2_kontrol.mjs",
     "test:langkah3": "node test/test_langkah3_karakter.mjs",

@@ -98,10 +98,13 @@ export class WaypointArrow3D {
       }
     }
     if (!pz.mirrorSolved) {
-      if (!pz.eastGateOpen) {
-        return { x: 4.6, y: 2.1, z: 4.4, label: "▼ INJAK TUAS JERUJI TIMUR" };
+      if (pz.mirror1Step !== 2) {
+        return { x: -3.6, y: 2.4, z: 1.6, label: "▼ PUTAR CERMIN 1 -> KE TIMUR" };
       }
-      return { x: -3.6, y: 2.4, z: 1.6, label: "▼ PUTAR CERMIN CAHAYA" };
+      if (!pz.eastGateOpen) {
+        return { x: 4.6, y: 2.1, z: 4.4, label: "▼ TAHAN TUAS / INJAK PENGATUR" };
+      }
+      return { x: 9.2, y: 2.4, z: 1.6, label: "▼ PUTAR CERMIN 2 -> KRISTAL ATAS" };
     }
     if (!pz.bridgeSolved) {
       return { x: 0, y: 5.5, z: -15.5, label: "▼ DUNIA BAYANG [Q] SEBERANGI JURANG" };
